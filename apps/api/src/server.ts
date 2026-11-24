@@ -11,6 +11,8 @@ import {
 } from "./middleware/auth.js";
 import { handleMarketRoutes } from "./modules/market/routes.js";
 import { MarketService } from "./modules/market/service.js";
+import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
+import { PurchaseService } from "./modules/purchases/service.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
 
@@ -18,6 +20,7 @@ export interface ApiServerDeps {
   auth?: PlayerSessionResolver | undefined;
   wallet?: WalletService | undefined;
   market?: MarketService | undefined;
+  purchases?: PurchaseService | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -25,6 +28,7 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
   const auth = deps.auth ?? new InMemorySessionResolver();
   const wallet = deps.wallet ?? new WalletService();
   const market = deps.market ?? new MarketService(wallet);
+  const purchases = deps.purchases ?? new PurchaseService(market);
 
   return createServer((request, response) => {
     void (async () => {
@@ -59,6 +63,15 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
             market,
             auth,
             now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handlePurchaseRoutes(ctx, {
+            purchases,
+            auth,
           })
         ) {
           return;

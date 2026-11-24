@@ -1,4 +1,5 @@
 export * from "./market.js";
+export * from "./purchases.js";
 export * from "./wallet.js";
 
 export type ISODateTime = string;
