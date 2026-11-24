@@ -14,8 +14,12 @@ import { ActivityService } from "./modules/activities/service.js";
 import { handleDistributionRoutes } from "./modules/distribution/routes.js";
 import { AllocationService } from "./modules/distribution/service.js";
 import { MockProtectedSigner } from "./modules/distribution/signer.js";
+import { handleMarketRoutes } from "./modules/market/routes.js";
+import { MarketService } from "./modules/market/service.js";
 import { handleProgressionRoutes } from "./modules/progression/routes.js";
 import { ProgressionService } from "./modules/progression/service.js";
+import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
+import { PurchaseService } from "./modules/purchases/service.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
 
@@ -25,6 +29,8 @@ export interface ApiServerDeps {
   progression?: ProgressionService | undefined;
   wallet?: WalletService | undefined;
   distribution?: AllocationService | undefined;
+  market?: MarketService | undefined;
+  purchases?: PurchaseService | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -36,6 +42,8 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
   const distribution =
     deps.distribution ??
     new AllocationService(wallet, new MockProtectedSigner());
+  const market = deps.market ?? new MarketService(wallet);
+  const purchases = deps.purchases ?? new PurchaseService(market);
 
   return createServer((request, response) => {
     void (async () => {
@@ -88,6 +96,25 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
         if (
           await handleDistributionRoutes(ctx, {
             distribution,
+            auth,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleMarketRoutes(ctx, {
+            market,
+            auth,
+            now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handlePurchaseRoutes(ctx, {
+            purchases,
             auth,
           })
         ) {
