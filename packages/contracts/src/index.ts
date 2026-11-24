@@ -1,5 +1,7 @@
 export * from "./activities.js";
+export * from "./distribution.js";
 export * from "./progression.js";
+export * from "./wallet.js";
 
 export type ISODateTime = string;
 export type PlayerId = string;
