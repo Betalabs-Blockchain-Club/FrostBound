@@ -1,0 +1,26 @@
+{
+  "name": "frostbound",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run build --workspace @frostbound/contracts && npm run dev --workspace @frostbound/web",
+    "dev:api": "npm run build --workspace @frostbound/contracts && npm run dev --workspace @frostbound/api",
+    "lint": "eslint apps packages",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"*.{json,js}\" \".github/**/*.yml\"",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"*.{json,js}\" \".github/**/*.yml\"",
+    "typecheck": "npm run build --workspace @frostbound/contracts && npm run typecheck --workspace @frostbound/api && npm run typecheck --workspace @frostbound/web",
+    "test": "npm run build --workspace @frostbound/contracts && npm run test --workspace @frostbound/contracts && npm run test --workspace @frostbound/api && npm run test --workspace @frostbound/web",
+    "build": "npm run build --workspace @frostbound/contracts && npm run build --workspace @frostbound/api && npm run build --workspace @frostbound/web"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.3"
+  }
+}

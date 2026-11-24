@@ -1,0 +1,22 @@
+{
+  "name": "@frostbound/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build --workspace @frostbound/contracts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@frostbound/contracts": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.12",
+    "tsx": "^4.20.6",
+    "vitest": "^5.1.1"
+  }
+}
