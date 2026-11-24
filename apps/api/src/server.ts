@@ -9,18 +9,22 @@ import {
   InMemorySessionResolver,
   type PlayerSessionResolver,
 } from "./middleware/auth.js";
+import { handleMarketRoutes } from "./modules/market/routes.js";
+import { MarketService } from "./modules/market/service.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
 
 export interface ApiServerDeps {
   auth?: PlayerSessionResolver | undefined;
   wallet?: WalletService | undefined;
+  market?: MarketService | undefined;
   now?: (() => Date) | undefined;
 }
 
 export function createApiServer(deps: ApiServerDeps = {}): Server {
   const auth = deps.auth ?? new InMemorySessionResolver();
   const wallet = deps.wallet ?? new WalletService();
+  const market = deps.market ?? new MarketService(wallet);
 
   return createServer((request, response) => {
     void (async () => {
@@ -43,6 +47,16 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
         if (
           await handleWalletRoutes(ctx, {
             wallet,
+            auth,
+            now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleMarketRoutes(ctx, {
+            market,
             auth,
             now: deps.now,
           })
