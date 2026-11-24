@@ -32,6 +32,76 @@ h1 {
 .note {
   color: #b9c8df;
 }
+.fb-card {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid #c7dce433;
+  background: #17243b;
+}
+.fb-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.fb-badge {
+  display: inline-block;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: #29465a;
+  color: #e8b95e;
+  border: 1px solid #e8b95e55;
+}
+.fb-tabular {
+  font-variant-numeric: tabular-nums;
+}
+.fb-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin: 1rem 0;
+}
+.fb-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: #ddebf0;
+}
+.fb-form select {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #c7dce455;
+  background: #10182b;
+  color: #ddebf0;
+}
+.fb-btn-primary {
+  padding: 0.55rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid #e8b95e;
+  background: #e8b95e;
+  color: #17243b;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fb-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+.fb-table th,
+.fb-table td {
+  text-align: left;
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid #c7dce426;
+}
+.fb-error {
+  color: #c84f4f;
+}
 :focus-visible {
   outline: 3px solid #f6d78d;
   outline-offset: 3px;
