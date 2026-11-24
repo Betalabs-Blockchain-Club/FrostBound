@@ -11,11 +11,15 @@ import {
 } from "./middleware/auth.js";
 import { handleActivityRoutes } from "./modules/activities/routes.js";
 import { ActivityService } from "./modules/activities/service.js";
+import { MockAmoyRpcClient } from "./modules/chain-indexer/rpc.js";
+import { ChainIndexerService } from "./modules/chain-indexer/service.js";
 import { handleDistributionRoutes } from "./modules/distribution/routes.js";
 import { AllocationService } from "./modules/distribution/service.js";
 import { MockProtectedSigner } from "./modules/distribution/signer.js";
 import { handleMarketRoutes } from "./modules/market/routes.js";
 import { MarketService } from "./modules/market/service.js";
+import { handleObservatoryRoutes } from "./modules/observatory/routes.js";
+import { ObservatoryService } from "./modules/observatory/service.js";
 import { handleProgressionRoutes } from "./modules/progression/routes.js";
 import { ProgressionService } from "./modules/progression/service.js";
 import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
@@ -31,6 +35,8 @@ export interface ApiServerDeps {
   distribution?: AllocationService | undefined;
   market?: MarketService | undefined;
   purchases?: PurchaseService | undefined;
+  indexer?: ChainIndexerService | undefined;
+  observatory?: ObservatoryService | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -44,6 +50,9 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
     new AllocationService(wallet, new MockProtectedSigner());
   const market = deps.market ?? new MarketService(wallet);
   const purchases = deps.purchases ?? new PurchaseService(market);
+  const indexer =
+    deps.indexer ?? new ChainIndexerService(new MockAmoyRpcClient());
+  const observatory = deps.observatory ?? new ObservatoryService(indexer);
 
   return createServer((request, response) => {
     void (async () => {
@@ -115,6 +124,16 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
         if (
           await handlePurchaseRoutes(ctx, {
             purchases,
+            auth,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleObservatoryRoutes(ctx, {
+            observatory,
+            indexer,
             auth,
           })
         ) {
