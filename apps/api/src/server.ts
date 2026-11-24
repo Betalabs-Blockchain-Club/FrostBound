@@ -1,47 +1,71 @@
-import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import {
-  createServer,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from "node:http";
-import type { ApiError, ApiSuccess } from "@frostbound/contracts";
+  ApiRouteError,
+  requestIdFor,
+  sendError,
+  sendSuccess,
+} from "./http/router.js";
+import {
+  InMemorySessionResolver,
+  type PlayerSessionResolver,
+} from "./middleware/auth.js";
+import { handleWalletRoutes } from "./modules/wallet/routes.js";
+import { WalletService } from "./modules/wallet/service.js";
 
-function requestIdFor(request: IncomingMessage): string {
-  const supplied = request.headers["x-request-id"]?.toString();
-  return supplied && /^[A-Za-z0-9._:-]{1,128}$/.test(supplied)
-    ? supplied
-    : `req_${randomUUID()}`;
+export interface ApiServerDeps {
+  auth?: PlayerSessionResolver | undefined;
+  wallet?: WalletService | undefined;
+  now?: (() => Date) | undefined;
 }
 
-function sendJson(
-  response: ServerResponse,
-  status: number,
-  body: ApiSuccess<unknown> | ApiError,
-): void {
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-  });
-  response.end(JSON.stringify(body));
-}
+export function createApiServer(deps: ApiServerDeps = {}): Server {
+  const auth = deps.auth ?? new InMemorySessionResolver();
+  const wallet = deps.wallet ?? new WalletService();
 
-export function createApiServer(): Server {
   return createServer((request, response) => {
-    const requestId = requestIdFor(request);
-    response.setHeader("x-request-id", requestId);
-    if (request.method === "GET" && request.url === "/health") {
-      const body: ApiSuccess<{ status: "ok" }> = {
-        data: { status: "ok" },
-        requestId,
-      };
-      sendJson(response, 200, body);
-      return;
-    }
+    void (async () => {
+      const requestId = requestIdFor(request);
+      response.setHeader("x-request-id", requestId);
 
-    const body: ApiError = {
-      error: { code: "NOT_FOUND", message: "Route not found" },
-      requestId,
-    };
-    sendJson(response, 404, body);
+      try {
+        const url = new URL(
+          request.url ?? "/",
+          `http://${request.headers.host ?? "localhost"}`,
+        );
+
+        if (request.method === "GET" && url.pathname === "/health") {
+          sendSuccess(response, requestId, { status: "ok" });
+          return;
+        }
+
+        const ctx = { request, response, requestId, url };
+
+        if (
+          await handleWalletRoutes(ctx, {
+            wallet,
+            auth,
+            now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        throw new ApiRouteError(404, "NOT_FOUND", "Route not found");
+      } catch (error) {
+        if (error instanceof ApiRouteError) {
+          sendError(response, requestId, error);
+          return;
+        }
+        sendError(
+          response,
+          requestId,
+          new ApiRouteError(
+            500,
+            "INTERNAL_ERROR",
+            "An unexpected server error occurred",
+          ),
+        );
+      }
+    })();
   });
 }
