@@ -9,18 +9,25 @@ import {
   InMemorySessionResolver,
   type PlayerSessionResolver,
 } from "./middleware/auth.js";
+import { handleDistributionRoutes } from "./modules/distribution/routes.js";
+import { AllocationService } from "./modules/distribution/service.js";
+import { MockProtectedSigner } from "./modules/distribution/signer.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
 
 export interface ApiServerDeps {
   auth?: PlayerSessionResolver | undefined;
   wallet?: WalletService | undefined;
+  distribution?: AllocationService | undefined;
   now?: (() => Date) | undefined;
 }
 
 export function createApiServer(deps: ApiServerDeps = {}): Server {
   const auth = deps.auth ?? new InMemorySessionResolver();
   const wallet = deps.wallet ?? new WalletService();
+  const distribution =
+    deps.distribution ??
+    new AllocationService(wallet, new MockProtectedSigner());
 
   return createServer((request, response) => {
     void (async () => {
@@ -45,6 +52,15 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
             wallet,
             auth,
             now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleDistributionRoutes(ctx, {
+            distribution,
+            auth,
           })
         ) {
           return;

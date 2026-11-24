@@ -1,3 +1,4 @@
+export * from "./distribution.js";
 export * from "./wallet.js";
 
 export type ISODateTime = string;
