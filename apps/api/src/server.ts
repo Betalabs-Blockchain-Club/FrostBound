@@ -11,16 +11,20 @@ import {
 } from "./middleware/auth.js";
 import { handleActivityRoutes } from "./modules/activities/routes.js";
 import { ActivityService } from "./modules/activities/service.js";
+import { handleProgressionRoutes } from "./modules/progression/routes.js";
+import { ProgressionService } from "./modules/progression/service.js";
 
 export interface ApiServerDeps {
   auth?: PlayerSessionResolver | undefined;
   activities?: ActivityService | undefined;
+  progression?: ProgressionService | undefined;
   now?: (() => Date) | undefined;
 }
 
 export function createApiServer(deps: ApiServerDeps = {}): Server {
   const auth = deps.auth ?? new InMemorySessionResolver();
   const activities = deps.activities ?? new ActivityService();
+  const progression = deps.progression ?? new ProgressionService(activities);
 
   return createServer((request, response) => {
     void (async () => {
@@ -43,6 +47,16 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
         if (
           await handleActivityRoutes(ctx, {
             activities,
+            auth,
+            now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleProgressionRoutes(ctx, {
+            progression,
             auth,
             now: deps.now,
           })

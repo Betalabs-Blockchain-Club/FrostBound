@@ -1,4 +1,5 @@
 export * from "./activities.js";
+export * from "./progression.js";
 
 export type ISODateTime = string;
 export type PlayerId = string;
