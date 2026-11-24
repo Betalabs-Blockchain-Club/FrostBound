@@ -522,3 +522,144 @@ export const activityCatalogueFixtures: ActivityUiFixtureState = {
     },
   ],
 };
+
+export type LedgerSourceType =
+  RewardSourceType | "tree_spend" | "admin_adjustment";
+
+export interface ResourceLedgerEntry {
+  id: string;
+  playerId: string;
+  resource: ResourceType;
+  delta: number;
+  balanceAfter: number;
+  sourceType: LedgerSourceType;
+  sourceId: string;
+  reason: string;
+  idempotencyKey: string;
+  createdAt: ISODateTime;
+}
+
+export interface ActivityCompletionRequest {
+  idempotencyKey: string;
+  evidence?: {
+    note?: string;
+    locationId?: string;
+  };
+}
+
+export interface ActivityWithStatus {
+  activity: ActivityCatalogueEntry;
+  status: "available" | "completed" | "capped" | "unavailable";
+  completionsInWindow: number;
+  maxCompletionsPerDay: number;
+  totalCompletions: number;
+  nextResetAt: ISODateTime;
+}
+
+export interface QuestProgress {
+  quest: QuestDefinition;
+  completedActivityIds: string[];
+  remainingActivityIds: string[];
+  progressCount: number;
+  targetCount: number;
+  claimedInWindow: boolean;
+  claimable: boolean;
+}
+
+export interface UnlockedQuestAward {
+  questId: string;
+  title: string;
+  pointsAwarded: number;
+  rewards: ResourceBalance[];
+  ledgerEntries: ResourceLedgerEntry[];
+}
+
+export interface ActivityCompletionResult {
+  event: import("./index.js").ActivityEvent;
+  ledgerEntries: ResourceLedgerEntry[];
+  unlockedQuests: UnlockedQuestAward[];
+  balances: ResourceBalance[];
+  totalContributionPoints: number;
+  deduplicated: boolean;
+}
+
+const FORBIDDEN_CLIENT_REWARD_KEYS = [
+  "rewards",
+  "points",
+  "pointsAwarded",
+  "balance",
+  "balances",
+  "delta",
+  "playerId",
+] as const;
+
+export function validateCompletionPayload(
+  payload: unknown,
+):
+  | { valid: true; data: ActivityCompletionRequest }
+  | { valid: false; error: string } {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { valid: false, error: "Request body must be a JSON object" };
+  }
+
+  const record = payload as Record<string, unknown>;
+  for (const forbidden of FORBIDDEN_CLIENT_REWARD_KEYS) {
+    if (forbidden in record) {
+      return {
+        valid: false,
+        error: `Field "${forbidden}" is server-authoritative and cannot be supplied by the client`,
+      };
+    }
+  }
+
+  const rawKey = record.idempotencyKey;
+  if (
+    typeof rawKey !== "string" ||
+    !/^[A-Za-z0-9._:-]{4,128}$/.test(rawKey.trim())
+  ) {
+    return {
+      valid: false,
+      error:
+        "idempotencyKey must be a 4-128 character alphanumeric/._:- string",
+    };
+  }
+
+  let evidence: ActivityCompletionRequest["evidence"];
+  if (record.evidence !== undefined) {
+    if (
+      !record.evidence ||
+      typeof record.evidence !== "object" ||
+      Array.isArray(record.evidence)
+    ) {
+      return { valid: false, error: "evidence must be an object" };
+    }
+    const ev = record.evidence as Record<string, unknown>;
+    evidence = {};
+    if (ev.note !== undefined) {
+      if (typeof ev.note !== "string" || ev.note.length > 280) {
+        return {
+          valid: false,
+          error: "evidence.note must be a string up to 280 characters",
+        };
+      }
+      evidence.note = ev.note.trim();
+    }
+    if (ev.locationId !== undefined) {
+      if (
+        typeof ev.locationId !== "string" ||
+        !/^[a-z0-9_]+$/.test(ev.locationId)
+      ) {
+        return { valid: false, error: "evidence.locationId is invalid" };
+      }
+      evidence.locationId = ev.locationId;
+    }
+  }
+
+  return {
+    valid: true,
+    data: {
+      idempotencyKey: rawKey.trim(),
+      ...(evidence ? { evidence } : {}),
+    },
+  };
+}

@@ -66,4 +66,34 @@ describe("activity & quest catalogue contracts", () => {
       new Set(["available", "completed", "capped", "unavailable"]),
     );
   });
+
+  it("validates activity completion payloads and rejects client reward overrides", async () => {
+    const { validateCompletionPayload } = await import("./activities.js");
+    expect(
+      validateCompletionPayload({
+        idempotencyKey: "req_key_01",
+        evidence: { locationId: "village_square", note: "Happy winter!" },
+      }),
+    ).toEqual({
+      valid: true,
+      data: {
+        idempotencyKey: "req_key_01",
+        evidence: { locationId: "village_square", note: "Happy winter!" },
+      },
+    });
+
+    expect(
+      validateCompletionPayload({
+        idempotencyKey: "req_key_02",
+        rewards: [{ resource: "snowflakes", quantity: 999 }],
+      }).valid,
+    ).toBe(false);
+
+    expect(
+      validateCompletionPayload({
+        idempotencyKey: "req_key_03",
+        pointsAwarded: 5000,
+      }).valid,
+    ).toBe(false);
+  });
 });
