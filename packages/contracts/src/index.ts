@@ -1,3 +1,5 @@
+export * from "./observatory.js";
+
 export type ISODateTime = string;
 export type PlayerId = string;
 export type ItemId = string;
