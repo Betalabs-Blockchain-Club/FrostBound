@@ -1,0 +1,92 @@
+/* Layout for the showcase page only; uses design tokens throughout. */
+body:has(.showcase) {
+  display: block;
+  place-items: initial;
+}
+.showcase {
+  width: min(72rem, calc(100% - var(--fb-space-8)));
+  margin: 0 auto;
+  padding: var(--fb-space-10) 0;
+  color: var(--fb-color-text);
+  font-family: var(--fb-font-sans);
+  line-height: var(--fb-leading-normal);
+}
+.showcase h1 {
+  margin: var(--fb-space-2) 0;
+  color: var(--fb-color-heading);
+  font-size: var(--fb-text-3xl);
+  letter-spacing: var(--fb-tracking-display);
+}
+.showcase-eyebrow {
+  margin: 0;
+  color: var(--fb-color-text-muted);
+}
+.showcase code,
+.showcase kbd {
+  font-family: var(--fb-font-mono);
+  font-size: var(--fb-text-xs);
+  color: var(--fb-color-text-muted);
+}
+.showcase-section {
+  display: grid;
+  gap: var(--fb-space-4);
+  margin-top: var(--fb-space-10);
+  padding-top: var(--fb-space-6);
+  border-top: var(--fb-border-width) solid var(--fb-color-border-subtle);
+}
+.showcase-section h2 {
+  margin: 0;
+  font-size: var(--fb-text-xl);
+}
+.showcase-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fb-space-3);
+}
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--fb-space-4);
+  align-items: start;
+}
+.showcase-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--fb-space-3);
+}
+.showcase-swatch {
+  display: grid;
+  gap: var(--fb-space-2);
+  margin: 0;
+}
+.showcase-swatch span {
+  height: var(--fb-space-12);
+  border: var(--fb-border-width) solid var(--fb-color-border);
+  border-radius: var(--fb-radius-md);
+}
+.showcase-swatch figcaption {
+  display: grid;
+  font-size: var(--fb-text-sm);
+}
+.showcase-spacing {
+  display: grid;
+  gap: var(--fb-space-2);
+}
+.showcase-spacing div {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-3);
+}
+.showcase-spacing span {
+  height: var(--fb-space-3);
+  background: var(--fb-color-accent);
+}
+.showcase-shadow {
+  display: grid;
+  place-items: center;
+  width: 9rem;
+  height: 5rem;
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-surface-raised);
+}
