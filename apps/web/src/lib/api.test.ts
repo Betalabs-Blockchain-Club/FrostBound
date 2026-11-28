@@ -34,9 +34,14 @@ describe("web API client", () => {
       ),
     );
 
-    await expect(
-      requestApi("/missing", {}, fetcher, "http://localhost:3001"),
-    ).rejects.toMatchObject({
+    const missingPromise = requestApi(
+      "/missing",
+      {},
+      fetcher,
+      "http://localhost:3001",
+    );
+    await expect(missingPromise).rejects.toBeInstanceOf(ApiRequestError);
+    await expect(missingPromise).rejects.toMatchObject({
       name: "ApiRequestError",
       code: "NOT_FOUND",
       requestId: "req_2",

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@frostbound/contracts": "*",
+    "viem": "^2.58.6"
     "jose": "^6.1.0"
   },
   "devDependencies": {

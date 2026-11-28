@@ -1,0 +1,112 @@
+import type {
+  LeaderboardSnapshot,
+  PlayerAchievement,
+} from "@frostbound/contracts";
+
+export interface LeaderboardPanelProps {
+  snapshot: LeaderboardSnapshot | null;
+  achievements: readonly PlayerAchievement[];
+  loading?: boolean;
+  error?: string | null;
+}
+
+export function LeaderboardPanel({
+  snapshot,
+  achievements,
+  loading = false,
+  error = null,
+}: LeaderboardPanelProps) {
+  if (loading) {
+    return (
+      <section
+        className="fb-card"
+        aria-busy="true"
+        aria-label="Hall of Fame and Achievements"
+      >
+        <h2>Hall of Fame &amp; Achievements</h2>
+        <p className="note">Loading leaderboard and badges...</p>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section
+        className="fb-card"
+        role="alert"
+        aria-label="Hall of Fame and Achievements"
+      >
+        <h2>Hall of Fame &amp; Achievements</h2>
+        <p className="fb-error">{error}</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="fb-card" aria-label="Hall of Fame and Achievements">
+      <header className="fb-card-header">
+        <div>
+          <p className="eyebrow">Fair Play Standings</p>
+          <h2>Hall of Fame</h2>
+        </div>
+        <span className="fb-badge">Free Gameplay Only</span>
+      </header>
+
+      {snapshot ? <p className="note">{snapshot.scoringRule}</p> : null}
+
+      {!snapshot || snapshot.entries.length === 0 ? (
+        <p className="note">
+          No village contributions recorded yet. Complete a free activity to
+          join the Hall of Fame.
+        </p>
+      ) : (
+        <table className="fb-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Villager</th>
+              <th>Points</th>
+              <th>Badges</th>
+            </tr>
+          </thead>
+          <tbody>
+            {snapshot.entries.map((entry) => (
+              <tr key={entry.playerId}>
+                <td className="fb-tabular">#{entry.rank}</td>
+                <td>{entry.displayNameOrAlias}</td>
+                <td className="fb-tabular">{entry.contributionPoints}</td>
+                <td className="fb-tabular">{entry.achievementCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <h3>Achievements</h3>
+      {achievements.length === 0 ? (
+        <p className="note">Sign in to track your personal winter badges.</p>
+      ) : (
+        <ul className="fb-achievement-grid">
+          {achievements.map((item) => (
+            <li
+              key={item.achievement.id}
+              className={
+                item.unlocked
+                  ? "fb-achievement fb-achievement-unlocked"
+                  : "fb-achievement"
+              }
+            >
+              <div>
+                <strong>{item.achievement.title}</strong>
+                <p className="note">{item.achievement.description}</p>
+              </div>
+              <span className="fb-tabular">
+                {item.unlocked ? "Unlocked" : `${item.progress}/${item.target}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
