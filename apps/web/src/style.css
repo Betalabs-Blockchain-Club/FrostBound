@@ -1,8 +1,10 @@
+/* App-wide base styles. Values come from styles/tokens.css. */
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #10182b;
-  color: #f4f1e8;
+  font-family: var(--fb-font-sans);
+  line-height: var(--fb-leading-normal);
+  background: var(--fb-color-bg);
+  color: var(--fb-color-text);
 }
 * {
   box-sizing: border-box;
@@ -13,32 +15,36 @@ body {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 25%, #263855, #10182b 65%);
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    var(--fb-night-600),
+    var(--fb-color-bg) 65%
+  );
 }
 main {
-  width: min(42rem, calc(100% - 2rem));
-  padding: 3rem;
-  border: 1px solid #ffffff24;
-  border-radius: 1rem;
-  background: #10182bd9;
-  box-shadow: 0 1.5rem 5rem #05091480;
+  width: min(42rem, calc(100% - var(--fb-space-8)));
+  padding: var(--fb-space-12);
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-surface);
+  box-shadow: var(--fb-shadow-lg);
 }
 h1 {
-  margin: 0.5rem 0;
-  color: #f6d78d;
-  letter-spacing: 0.12em;
+  margin: var(--fb-space-2) 0;
+  color: var(--fb-color-heading);
+  letter-spacing: var(--fb-tracking-display);
 }
 .eyebrow,
 .note {
-  color: #b9c8df;
+  color: var(--fb-color-text-muted);
 }
 :focus-visible {
-  outline: 3px solid #f6d78d;
-  outline-offset: 3px;
+  outline: var(--fb-focus-width) solid var(--fb-color-focus-ring);
+  outline-offset: var(--fb-focus-offset);
 }
 @media (max-width: 480px) {
   main {
-    padding: 1.5rem;
+    padding: var(--fb-space-6);
   }
 }
 @media (prefers-reduced-motion: reduce) {
