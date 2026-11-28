@@ -124,6 +124,23 @@ export interface ApiError {
   requestId: string;
 }
 
+/**
+ * Response of `GET /v1/auth/session` for a signed-in, verified, eligible
+ * caller. Contains no email, auth UID or allowlist data. Failures use the
+ * standard ApiError envelope with an AuthErrorCode.
+ */
+export interface AuthSession {
+  authenticated: true;
+  eligibilityStatus: "eligible";
+}
+
+export type AuthErrorCode =
+  | "UNAUTHENTICATED"
+  | "SESSION_EXPIRED"
+  | "EMAIL_NOT_VERIFIED"
+  | "NOT_ELIGIBLE"
+  | "AUTH_NOT_CONFIGURED";
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
