@@ -1,7 +1,60 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { App } from "./App.js";
+import {
+  createFirebaseAuthClient,
+  firebaseConfigFromEnv,
+} from "./auth/firebaseAuthClient.js";
+import { createPlayerApi } from "./session/playerApi.js";
+import {
+  createSessionController,
+  type EmailStore,
+} from "./session/sessionController.js";
 import "./styles/tokens.css";
 import "./style.css";
+
+const EMAIL_KEY = "frostbound.pendingSignInEmail";
+
+const emailStore: EmailStore = {
+  get: () => {
+    try {
+      return window.localStorage.getItem(EMAIL_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (email) => {
+    try {
+      window.localStorage.setItem(EMAIL_KEY, email);
+    } catch {
+      /* ignore */
+    }
+  },
+  clear: () => {
+    try {
+      window.localStorage.removeItem(EMAIL_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+const firebaseConfig = firebaseConfigFromEnv(import.meta.env);
+
+const controller = firebaseConfig
+  ? createSessionController({
+      auth: createFirebaseAuthClient(
+        firebaseConfig,
+        `${window.location.origin}/`,
+      ),
+      createApi: (user) =>
+        createPlayerApi({ getToken: (force) => user.getIdToken(force) }),
+      emailStore,
+      initialUrl: window.location.href,
+      clearSignInUrl: () =>
+        window.history.replaceState(null, "", window.location.pathname),
+    })
+  : null;
 
 // Loaded on demand so the showcase never ships in the main bundle.
 const Showcase = lazy(() =>
@@ -40,7 +93,7 @@ createRoot(document.getElementById("root")!).render(
         <Showcase />
       </Suspense>
     ) : (
-      <FoundationPage />
+      <App controller={controller} />
     )}
   </StrictMode>,
 );
