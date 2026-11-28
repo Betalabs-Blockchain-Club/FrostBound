@@ -1,6 +1,17 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import "./styles/tokens.css";
 import "./style.css";
+
+// Loaded on demand so the showcase never ships in the main bundle.
+const Showcase = lazy(() =>
+  import("./showcase/Showcase.js").then((module) => ({
+    default: module.Showcase,
+  })),
+);
+
+const showcaseEnabled =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_SHOWCASE === "true";
 
 function FoundationPage() {
   return (
@@ -18,8 +29,18 @@ function FoundationPage() {
   );
 }
 
+const isShowcase =
+  showcaseEnabled &&
+  window.location.pathname.replace(/\/$/, "") === "/showcase";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <FoundationPage />
+    {isShowcase ? (
+      <Suspense fallback={null}>
+        <Showcase />
+      </Suspense>
+    ) : (
+      <FoundationPage />
+    )}
   </StrictMode>,
 );

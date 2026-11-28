@@ -1,0 +1,153 @@
+/*
+ * FROSTBOUND design tokens.
+ *
+ * The single source for colour, typography, spacing, borders, shadows,
+ * motion and layering. Components reference the semantic tokens (second
+ * block), never raw palette values or literals, so a palette change here
+ * restyles the whole app.
+ *
+ * Direction: a cozy pixel-art Christmas village at night: deep night blues,
+ * muted lavender snow, warm amber lamplight, pine green and brick red.
+ */
+:root {
+  /* ---- Palette ------------------------------------------------------ */
+  --fb-night-950: #070b16;
+  --fb-night-900: #0b1222;
+  --fb-night-800: #10182b;
+  --fb-night-700: #1a2540;
+  --fb-night-600: #263855;
+  --fb-night-500: #3a4f73;
+
+  --fb-lavender-200: #d5def0;
+  --fb-lavender-300: #b9c8df;
+  --fb-lavender-400: #8d9cc0;
+
+  --fb-amber-200: #fbe7b5;
+  --fb-amber-300: #f6d78d;
+  --fb-amber-400: #f2c25c;
+  --fb-amber-500: #e0a83a;
+
+  --fb-pine-300: #8fd3a8;
+  --fb-pine-500: #3f8f62;
+  --fb-pine-700: #1f4a36;
+
+  --fb-brick-300: #ff9b8a;
+  --fb-brick-500: #c9574a;
+  --fb-brick-700: #5c2620;
+
+  --fb-frost-50: #f4f1e8;
+
+  /* ---- Semantic colour --------------------------------------------- */
+  --fb-color-bg: var(--fb-night-800);
+  --fb-color-bg-deep: var(--fb-night-950);
+  --fb-color-surface: rgb(16 24 43 / 0.88);
+  --fb-color-surface-raised: var(--fb-night-700);
+  --fb-color-surface-sunken: var(--fb-night-900);
+  --fb-color-surface-hover: var(--fb-night-600);
+
+  --fb-color-text: var(--fb-frost-50);
+  --fb-color-text-muted: var(--fb-lavender-300);
+  --fb-color-text-subtle: var(--fb-lavender-400);
+  --fb-color-heading: var(--fb-amber-300);
+
+  --fb-color-accent: var(--fb-amber-300);
+  --fb-color-accent-hover: var(--fb-amber-200);
+  --fb-color-accent-pressed: var(--fb-amber-400);
+  --fb-color-on-accent: var(--fb-night-800);
+
+  --fb-color-success: var(--fb-pine-300);
+  --fb-color-success-bg: var(--fb-pine-700);
+  --fb-color-danger: var(--fb-brick-300);
+  --fb-color-danger-bg: var(--fb-brick-700);
+  --fb-color-danger-solid: var(--fb-brick-500);
+  --fb-color-warning: var(--fb-amber-400);
+  --fb-color-warning-bg: #4a3812;
+  --fb-color-info-bg: var(--fb-night-600);
+
+  --fb-color-border-subtle: rgb(255 255 255 / 0.14);
+  --fb-color-border: rgb(255 255 255 / 0.25);
+  --fb-color-border-strong: rgb(255 255 255 / 0.45);
+  --fb-color-focus-ring: var(--fb-amber-300);
+  --fb-color-scrim: rgb(5 9 20 / 0.7);
+
+  /* ---- Typography --------------------------------------------------- */
+  --fb-font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --fb-font-display: var(--fb-font-sans);
+  --fb-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --fb-text-xs: 0.75rem;
+  --fb-text-sm: 0.875rem;
+  --fb-text-md: 1rem;
+  --fb-text-lg: 1.125rem;
+  --fb-text-xl: 1.375rem;
+  --fb-text-2xl: 1.75rem;
+  --fb-text-3xl: 2.25rem;
+
+  --fb-weight-regular: 400;
+  --fb-weight-medium: 500;
+  --fb-weight-semibold: 600;
+  --fb-weight-bold: 700;
+
+  --fb-leading-tight: 1.2;
+  --fb-leading-normal: 1.5;
+  --fb-tracking-display: 0.12em;
+
+  /* ---- Spacing (4px grid) ------------------------------------------ */
+  --fb-space-0: 0;
+  --fb-space-1: 0.25rem;
+  --fb-space-2: 0.5rem;
+  --fb-space-3: 0.75rem;
+  --fb-space-4: 1rem;
+  --fb-space-5: 1.25rem;
+  --fb-space-6: 1.5rem;
+  --fb-space-8: 2rem;
+  --fb-space-10: 2.5rem;
+  --fb-space-12: 3rem;
+
+  /* ---- Borders & radii --------------------------------------------- */
+  --fb-border-width: 1px;
+  --fb-border-width-strong: 2px;
+  --fb-radius-sm: 0.375rem;
+  --fb-radius-md: 0.5rem;
+  --fb-radius-lg: 1rem;
+  --fb-radius-pill: 999px;
+
+  /* ---- Shadows & glow ---------------------------------------------- */
+  --fb-shadow-sm: 0 1px 2px rgb(5 9 20 / 0.5);
+  --fb-shadow-md: 0 0.5rem 1.5rem rgb(5 9 20 / 0.5);
+  --fb-shadow-lg: 0 1.5rem 5rem rgb(5 9 20 / 0.6);
+  --fb-blur-panel: 6px;
+  --fb-glow-accent:
+    0 0 0 1px rgb(246 215 141 / 0.4), 0 0 1.25rem rgb(246 215 141 / 0.25);
+
+  /* ---- Focus ------------------------------------------------------- */
+  --fb-focus-width: 3px;
+  --fb-focus-offset: 3px;
+
+  /* ---- Motion ------------------------------------------------------ */
+  --fb-duration-fast: 120ms;
+  --fb-duration-normal: 200ms;
+  --fb-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- Layers (matches the village UI guide's render order) -------- */
+  --fb-z-effects: 10;
+  --fb-z-hotspots: 20;
+  --fb-z-hud: 30;
+  --fb-z-panel: 40;
+  --fb-z-dialog: 50;
+  --fb-z-toast: 60;
+
+  /* ---- Sizing ------------------------------------------------------ */
+  --fb-control-height-sm: 2rem;
+  --fb-control-height-md: 2.75rem;
+  --fb-touch-target: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fb-duration-fast: 0ms;
+    --fb-duration-normal: 0ms;
+  }
+}
