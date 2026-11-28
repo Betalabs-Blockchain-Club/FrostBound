@@ -9,3 +9,6 @@ test-results/
 .firebase/
 .vite/
 *.log
+
+# Participant allowlist and other local secrets
+secrets/

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiRequestError, requestApi } from "./api.js";
+import { requestApi } from "./api.js";
 
 describe("web API client", () => {
   it("returns a shared success envelope", async () => {

@@ -1,8 +1,10 @@
+/* App-wide base styles. Values come from styles/tokens.css. */
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #10182b;
-  color: #f4f1e8;
+  font-family: var(--fb-font-sans);
+  line-height: var(--fb-leading-normal);
+  background: var(--fb-color-bg);
+  color: var(--fb-color-text);
 }
 * {
   box-sizing: border-box;
@@ -13,24 +15,28 @@ body {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 25%, #263855, #10182b 65%);
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    var(--fb-night-600),
+    var(--fb-color-bg) 65%
+  );
 }
 main {
-  width: min(42rem, calc(100% - 2rem));
-  padding: 3rem;
-  border: 1px solid #ffffff24;
-  border-radius: 1rem;
-  background: #10182bd9;
-  box-shadow: 0 1.5rem 5rem #05091480;
+  width: min(42rem, calc(100% - var(--fb-space-8)));
+  padding: var(--fb-space-12);
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-surface);
+  box-shadow: var(--fb-shadow-lg);
 }
 h1 {
-  margin: 0.5rem 0;
-  color: #f6d78d;
-  letter-spacing: 0.12em;
+  margin: var(--fb-space-2) 0;
+  color: var(--fb-color-heading);
+  letter-spacing: var(--fb-tracking-display);
 }
 .eyebrow,
 .note {
-  color: #b9c8df;
+  color: var(--fb-color-text-muted);
 }
 .fb-card {
   margin-top: 1.5rem;
@@ -143,12 +149,12 @@ h1 {
   color: #c84f4f;
 }
 :focus-visible {
-  outline: 3px solid #f6d78d;
-  outline-offset: 3px;
+  outline: var(--fb-focus-width) solid var(--fb-color-focus-ring);
+  outline-offset: var(--fb-focus-offset);
 }
 @media (max-width: 480px) {
   main {
-    padding: 1.5rem;
+    padding: var(--fb-space-6);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -159,4 +165,118 @@ h1 {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+h2 {
+  margin: 1.5rem 0 0.5rem;
+}
+.stack {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+label,
+legend {
+  font-weight: 600;
+}
+input[type="email"],
+input:not([type]) {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #ffffff40;
+  border-radius: 0.5rem;
+  background: #0b1222;
+  color: inherit;
+  font: inherit;
+}
+input[aria-invalid="true"] {
+  border-color: #ff9b8a;
+}
+button {
+  padding: 0.7rem 1.2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #f6d78d;
+  color: #10182b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button.secondary {
+  border: 1px solid #ffffff40;
+  background: transparent;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.hint {
+  margin: 0;
+  color: #b9c8df;
+  font-size: 0.9rem;
+}
+.field-error {
+  margin: 0;
+  color: #ff9b8a;
+  font-size: 0.9rem;
+}
+.notice {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: #263855;
+}
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.avatar-picker legend {
+  margin-bottom: 0.5rem;
+}
+.avatar-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid #ffffff24;
+  border-radius: 0.75rem;
+  font-size: 1.75rem;
+  cursor: pointer;
+}
+.avatar-option:has(input:checked) {
+  border-color: #f6d78d;
+  background: #263855;
+}
+.avatar-option:has(input:focus-visible) {
+  outline: 3px solid #f6d78d;
+  outline-offset: 2px;
+}
+.avatar-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.player-card .avatar {
+  font-size: 3rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
