@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApiServer, type ApiServerOptions } from "../server.js";
+import { createApiServer, type ApiServerDeps } from "../server.js";
 import { createEligibilityPolicy } from "./eligibility.js";
 import { createTestIssuer, TEST_PROJECT_ID } from "./test-helpers.js";
 import { createFirebaseTokenVerifier } from "./tokens.js";
@@ -8,7 +8,7 @@ import { createFirebaseTokenVerifier } from "./tokens.js";
 const ALLOWLISTED = "snow@college.edu";
 const SECRET_PARTICIPANT = "hidden.participant@college.edu";
 
-async function listen(options: ApiServerOptions) {
+async function listen(options: ApiServerDeps) {
   const server = createApiServer(options);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const address = server.address();
@@ -32,7 +32,7 @@ describe("GET /v1/auth/session", () => {
     const issuer = await createTestIssuer();
     mint = issuer.mint;
     ({ server, baseUrl } = await listen({
-      auth: {
+      playerAuth: {
         verifier: createFirebaseTokenVerifier({
           projectId: TEST_PROJECT_ID,
           keys: issuer.keys,

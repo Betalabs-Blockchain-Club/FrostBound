@@ -22,7 +22,7 @@ describe("player profile and onboarding API", () => {
     mint = issuer.mint;
     players = createInMemoryPlayerRepository();
     server = createApiServer({
-      auth: {
+      playerAuth: {
         verifier: createFirebaseTokenVerifier({
           projectId: TEST_PROJECT_ID,
           keys: issuer.keys,
