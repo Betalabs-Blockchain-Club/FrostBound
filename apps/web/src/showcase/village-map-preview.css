@@ -1,0 +1,89 @@
+/* Village map preview (FB-05). Values come from tokens.css. */
+.vm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-space-4);
+  margin-top: var(--fb-space-4);
+  color: var(--fb-color-text-muted);
+}
+.vm-stage {
+  position: relative;
+  width: 100%;
+  margin-top: var(--fb-space-6);
+  overflow: hidden;
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-bg-deep);
+  box-shadow: var(--fb-shadow-lg);
+}
+.vm-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vm-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vm-safe {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 var(--fb-space-2),
+    rgb(255 155 138 / 0.12) var(--fb-space-2) var(--fb-space-4)
+  );
+}
+.vm-hotspot {
+  position: absolute;
+  border: var(--fb-border-width-strong) dashed var(--fb-color-accent);
+  border-radius: var(--fb-radius-md);
+  background: rgb(246 215 141 / 0.08);
+}
+.vm-hotspot.is-disabled {
+  border-color: var(--fb-color-text-subtle);
+  background: rgb(141 156 192 / 0.08);
+}
+.vm-hotspot span {
+  position: absolute;
+  bottom: calc(var(--fb-space-1) * -1);
+  left: 50%;
+  padding: 0 var(--fb-space-2);
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-color-surface);
+  color: var(--fb-color-text);
+  font-size: clamp(0.5rem, 1.1vw, var(--fb-text-xs));
+  white-space: nowrap;
+  transform: translate(-50%, 50%);
+}
+.vm-table {
+  width: 100%;
+  margin-top: var(--fb-space-6);
+  border-collapse: collapse;
+  font-size: var(--fb-text-sm);
+}
+.vm-table caption {
+  margin-bottom: var(--fb-space-2);
+  color: var(--fb-color-text-muted);
+  text-align: left;
+}
+.vm-table th,
+.vm-table td {
+  padding: var(--fb-space-2);
+  border-bottom: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+@media (max-width: 640px) {
+  .vm-table {
+    display: block;
+    overflow-x: auto;
+  }
+  .vm-table th:nth-child(4),
+  .vm-table td:nth-child(4) {
+    display: none;
+  }
+}
