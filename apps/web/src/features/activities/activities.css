@@ -1,0 +1,151 @@
+/* Activities, quests and resources (FB-19). Values come from tokens.css. */
+.act-panel {
+  display: grid;
+  gap: var(--fb-space-8);
+}
+.act-panel h2 {
+  margin: 0 0 var(--fb-space-4);
+  font-size: var(--fb-text-xl);
+}
+.act-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fb-space-2);
+  margin-bottom: var(--fb-space-4);
+}
+.act-section-header h2 {
+  margin: 0;
+}
+.act-resources {
+  padding: var(--fb-space-5);
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-surface);
+}
+.act-resource-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--fb-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.act-resource-list li {
+  display: grid;
+  justify-items: start;
+  gap: var(--fb-space-1);
+}
+.act-resource-name {
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-xs);
+}
+.act-points {
+  margin: var(--fb-space-4) 0 0;
+  color: var(--fb-color-text-muted);
+}
+.act-points strong {
+  color: var(--fb-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.act-pol-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--fb-space-2);
+  margin: var(--fb-space-3) 0 0;
+  padding: var(--fb-space-3);
+  border-radius: var(--fb-radius-md);
+  background: var(--fb-color-surface-sunken);
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-sm);
+}
+.act-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--fb-space-4);
+}
+.act-card,
+.act-quest {
+  align-content: start;
+}
+.act-card p,
+.act-quest p {
+  margin: 0;
+}
+.act-card--available {
+  border-color: var(--fb-color-border);
+}
+.act-card--completed,
+.act-card--capped {
+  opacity: 0.85;
+}
+.act-card--unavailable {
+  opacity: 0.6;
+}
+.act-meta {
+  display: grid;
+  gap: var(--fb-space-2);
+  margin: var(--fb-space-3) 0 0;
+  font-size: var(--fb-text-sm);
+}
+.act-meta div {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: var(--fb-space-2);
+}
+.act-meta dt {
+  color: var(--fb-color-text-subtle);
+}
+.act-meta dd {
+  margin: 0;
+  color: var(--fb-color-text);
+}
+.act-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-3);
+  margin-top: var(--fb-space-3);
+  font-variant-numeric: tabular-nums;
+}
+.act-progress progress {
+  flex: 1;
+  height: var(--fb-space-2);
+  accent-color: var(--fb-color-accent);
+}
+.act-checklist {
+  display: grid;
+  gap: var(--fb-space-1);
+  margin: var(--fb-space-3) 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fb-text-sm);
+}
+.act-checklist .is-done {
+  color: var(--fb-color-success);
+}
+.act-reward {
+  font-size: var(--fb-text-sm);
+}
+.act-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fb-space-3);
+  padding: var(--fb-space-3) var(--fb-space-4);
+  border: var(--fb-border-width) solid var(--fb-color-success);
+  border-radius: var(--fb-radius-md);
+  background: var(--fb-color-success-bg);
+}
+.act-notice p {
+  margin: 0;
+}
+.act-error {
+  margin: 0;
+  padding: var(--fb-space-3) var(--fb-space-4);
+  border-radius: var(--fb-radius-md);
+  background: var(--fb-color-danger-bg);
+  color: var(--fb-color-danger);
+}

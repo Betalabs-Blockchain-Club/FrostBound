@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { lazy, StrictMode, Suspense, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import {
@@ -66,31 +66,47 @@ const Showcase = lazy(() =>
 const showcaseEnabled =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_SHOWCASE === "true";
 
-function FoundationPage() {
-  return (
-    <main>
-      <p className="eyebrow">
-        A Little World. A Thousand Little Moments. One Christmas.
-      </p>
-      <h1>FROSTBOUND</h1>
-      <p>Shared application foundation is ready.</p>
-      <p className="note">
-        The player experience will appear here as feature modules are
-        integrated.
-      </p>
-    </main>
-  );
-}
+const ActivitiesPreview = lazy(() =>
+  import("./showcase/ActivitiesPreview.js").then((module) => ({
+    default: module.ActivitiesPreview,
+  })),
+);
 
-const isShowcase =
-  showcaseEnabled &&
-  window.location.pathname.replace(/\/$/, "") === "/showcase";
+const VillageMapPreview = lazy(() =>
+  import("./showcase/VillageMapPreview.js").then((module) => ({
+    default: module.VillageMapPreview,
+  })),
+);
+
+const CottagePreview = lazy(() =>
+  import("./showcase/CottagePreview.js").then((module) => ({
+    default: module.CottagePreview,
+  })),
+);
+
+const VillagePreview = lazy(() =>
+  import("./showcase/VillagePreview.js").then((module) => ({
+    default: module.VillagePreview,
+  })),
+);
+
+// Dev-only preview pages, never part of the main bundle.
+const PREVIEWS: Record<string, ComponentType> = {
+  "/showcase": Showcase,
+  "/activities": ActivitiesPreview,
+  "/village-map": VillageMapPreview,
+  "/cottage": CottagePreview,
+  "/village": VillagePreview,
+};
+const Preview = showcaseEnabled
+  ? PREVIEWS[window.location.pathname.replace(/\/$/, "")]
+  : undefined;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {isShowcase ? (
+    {Preview ? (
       <Suspense fallback={null}>
-        <Showcase />
+        <Preview />
       </Suspense>
     ) : (
       <App controller={controller} />
