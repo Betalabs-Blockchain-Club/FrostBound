@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { lazy, StrictMode, Suspense, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import {
@@ -66,15 +66,26 @@ const Showcase = lazy(() =>
 const showcaseEnabled =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_SHOWCASE === "true";
 
-const isShowcase =
-  showcaseEnabled &&
-  window.location.pathname.replace(/\/$/, "") === "/showcase";
+const ActivitiesPreview = lazy(() =>
+  import("./showcase/ActivitiesPreview.js").then((module) => ({
+    default: module.ActivitiesPreview,
+  })),
+);
+
+// Dev-only preview pages, never part of the main bundle.
+const PREVIEWS: Record<string, ComponentType> = {
+  "/showcase": Showcase,
+  "/activities": ActivitiesPreview,
+};
+const Preview = showcaseEnabled
+  ? PREVIEWS[window.location.pathname.replace(/\/$/, "")]
+  : undefined;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {isShowcase ? (
+    {Preview ? (
       <Suspense fallback={null}>
-        <Showcase />
+        <Preview />
       </Suspense>
     ) : (
       <App controller={controller} />
