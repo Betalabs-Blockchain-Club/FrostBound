@@ -1,11 +1,15 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  isApprovedVisualState,
   VILLAGE_MAP_MANIFEST,
+  visualStateLabel,
   type VillageMapManifest,
+  type VillageState,
 } from "@frostbound/contracts";
 import { LocationList } from "./LocationList.js";
 import { LocationPanel } from "./LocationPanel.js";
 import type { VillageAction } from "./locationActions.js";
+import { useVillageState, type VillageStateApi } from "./villageState.js";
 import { VillageScene } from "./VillageScene.js";
 import "./village.css";
 
@@ -16,6 +20,19 @@ export interface VillageViewProps {
   onClose: () => void;
   onAction: (action: VillageAction, locationId: string) => void;
   hotspotRef?: (locationId: string) => (node: HTMLButtonElement | null) => void;
+  /** Server-reported village state (FB-11); null while loading. */
+  villageState?: VillageState | null;
+}
+
+/** Label for a location's current approved visual state, if any. */
+function currentStateLabel(
+  state: VillageState | null | undefined,
+  locationId: string,
+): string | undefined {
+  const id = state?.locations.find((l) => l.id === locationId)?.visualStateId;
+  return id && isApprovedVisualState(locationId, id)
+    ? visualStateLabel(locationId, id)
+    : undefined;
 }
 
 /** Stateless village layout: map, panel for `selectedId`, and the list. */
@@ -33,6 +50,7 @@ export function VillageView({
           manifest={manifest}
           selectedId={selected?.id ?? null}
           onSelect={props.onSelect}
+          villageState={props.villageState ?? null}
           {...(props.hotspotRef ? { hotspotRef: props.hotspotRef } : {})}
         />
         {selected && (
@@ -40,6 +58,7 @@ export function VillageView({
             location={selected}
             onClose={props.onClose}
             onAction={props.onAction}
+            stateLabel={currentStateLabel(props.villageState, selected.id)}
           />
         )}
       </div>
@@ -56,17 +75,21 @@ export function VillageView({
  * The village map experience (FB-10): select a place on the map or in the
  * list to open its panel; actions are passed to `onAction` for the app
  * shell to route. Closing a panel returns focus to where it was opened.
+ * With `stateApi`, shared spaces show the server's milestone visuals and
+ * refresh as they change (FB-11).
  */
 export function VillageExperience(props: {
   manifest?: VillageMapManifest;
   onAction: (action: VillageAction, locationId: string) => void;
   initialSelectedId?: string | null;
+  stateApi?: VillageStateApi;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     props.initialSelectedId ?? null,
   );
   const opener = useRef<HTMLElement | null>(null);
   const hotspots = useRef(new Map<string, HTMLButtonElement>());
+  const { state } = useVillageState(props.stateApi);
 
   const select = useCallback((locationId: string) => {
     opener.current =
@@ -99,6 +122,7 @@ export function VillageExperience(props: {
       onClose={close}
       onAction={props.onAction}
       hotspotRef={hotspotRef}
+      villageState={state}
     />
   );
 }

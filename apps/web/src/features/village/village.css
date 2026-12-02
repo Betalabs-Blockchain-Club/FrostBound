@@ -221,3 +221,52 @@
     padding-bottom: 65vh;
   }
 }
+
+/* ---- Milestone overlays and lighting (FB-11) ------------------- */
+.village-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: var(--fb-z-effects);
+  pointer-events: none;
+}
+.village-overlay {
+  position: absolute;
+  object-fit: fill;
+  user-select: none;
+}
+.village-lighting {
+  position: absolute;
+  inset: 0;
+  transition: background var(--fb-duration-normal) var(--fb-ease-out);
+}
+.village-lighting_dim {
+  background: rgb(5 9 20 / 0.3);
+}
+.village-lighting_warm {
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgb(246 215 141 / 0.08),
+    transparent 60%
+  );
+}
+.village-lighting_festival {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    rgb(246 215 141 / 0.2),
+    transparent 65%
+  );
+  animation: village-twinkle 3.2s ease-in-out infinite alternate;
+}
+@keyframes village-twinkle {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .village-lighting_festival {
+    animation: none;
+  }
+}

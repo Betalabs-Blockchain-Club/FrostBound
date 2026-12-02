@@ -22,6 +22,8 @@ export function LocationPanel(props: {
   location: VillageMapLocation;
   onClose: () => void;
   onAction: (action: VillageAction, locationId: string) => void;
+  /** Label of the server-reported visual state, e.g. "Starlight Canopy". */
+  stateLabel?: string | undefined;
 }) {
   const { location } = props;
   const ref = useRef<HTMLDivElement>(null);
@@ -56,6 +58,9 @@ export function LocationPanel(props: {
         <div className="village-panel-badges">
           <Badge>{KIND_LABELS[location.kind]}</Badge>
           {!location.enabled && <Badge tone="warning">Coming soon</Badge>}
+          {props.stateLabel && (
+            <Badge tone="success">Now: {props.stateLabel}</Badge>
+          )}
           {location.walletFeature && (
             <Badge tone="accent">Wallet optional</Badge>
           )}

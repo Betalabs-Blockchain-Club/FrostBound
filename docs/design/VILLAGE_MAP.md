@@ -117,3 +117,36 @@ reference box. Run `npm test`.
 4. Open `/village-map`, turn on the overlay, and check that every box sits
    on its building.
 5. Run `npm test`.
+
+## Village state and milestone visuals (FB-11)
+
+Shared spaces change appearance as the community progresses. The server
+decides those visuals; clients only read them.
+
+- **Read API:** `GET /v1/village/state` (public, read-only) returns
+  `{ mapVersion, stateVersion, lighting, locations: [{ id, enabled,
+  visualStateId? }], updatedAt }`. Any other method on that path returns
+  `405 METHOD_NOT_ALLOWED`, so a client has no way to set a visual state.
+- **Server-authoritative:** `VillageStateService` (`apps/api/src/modules/village`)
+  derives the state from validated game state, currently the Common Tree's
+  community milestone (FB-20). It validates the result before responding.
+- **Approved states only:** `APPROVED_VISUAL_STATES` in
+  `packages/contracts/src/villageState.ts` lists every visual state each
+  location may show (`tree_stage_0–4`, `square_quiet` / `square_lanterns` /
+  `square_festival`) and the lighting levels (`lighting_dim`, `lighting_warm`,
+  `lighting_festival`). `validateVillageState()` rejects anything else. The
+  web client also ignores any visual state that isn't approved or has no
+  authored art.
+- **Rendering:** overlay art in `apps/web/src/assets/village/overlays/` is
+  drawn on the `milestone_overlays` layer, between the base artwork and the
+  hotspots. It's decorative only (`aria-hidden`, no pointer events). The
+  location panel shows the current state as text ("Now: Starlight Canopy").
+  The festival twinkle respects reduced motion.
+- **Refresh:** the client polls every 30 seconds and when the tab becomes
+  visible again, and keeps the last valid state if a request fails.
+- **Seed and mock:** `VILLAGE_STATE_SEED` (stage 1) and
+  `villageStateForTreeStage(n)` provide development data;
+  `createMockVillageStateApi()` powers the stage picker on `/village`.
+- **Adding a visual state:** add it to `APPROVED_VISUAL_STATES`, draw its
+  overlay to the location's hotspot box (with any bleed declared in
+  `features/village/villageState.ts`), and make the server derive it.

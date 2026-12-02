@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import type {
   VillageMapLocation,
   VillageMapManifest,
+  VillageState,
 } from "@frostbound/contracts";
 import { cx } from "../../components/ui/cx.js";
+import { VillageOverlays } from "./VillageOverlays.js";
 import {
   hotspotStyle,
   villageArtworkUrls,
@@ -16,6 +18,8 @@ export interface VillageSceneProps {
   onSelect: (locationId: string) => void;
   /** Lets the parent return focus to the hotspot that opened a panel. */
   hotspotRef?: (locationId: string) => Ref<HTMLButtonElement>;
+  /** Server-reported state that drives milestone overlays (FB-11). */
+  villageState?: VillageState | null;
 }
 
 export function hotspotLabel(location: VillageMapLocation): string {
@@ -56,6 +60,12 @@ export function VillageScene(props: VillageSceneProps) {
           draggable={false}
           onError={() => setFailed(true)}
         />
+        {!failed && (
+          <VillageOverlays
+            manifest={manifest}
+            state={props.villageState ?? null}
+          />
+        )}
         <div className="village-hotspots" role="group" aria-label="Village map">
           {manifest.locations.map((location) => {
             const selected = props.selectedId === location.id;
