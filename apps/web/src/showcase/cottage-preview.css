@@ -1,0 +1,55 @@
+/* Cottage preview (FB-06). Values come from tokens.css. */
+.cp-scenes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--fb-space-6);
+  margin-top: var(--fb-space-6);
+}
+.cp-scene {
+  margin: 0;
+}
+.cp-scene figcaption {
+  margin-bottom: var(--fb-space-2);
+  color: var(--fb-color-text-muted);
+  font-weight: var(--fb-weight-semibold);
+}
+.cp-stage {
+  margin-top: 0;
+}
+.cp-anchor {
+  position: absolute;
+  border-radius: var(--fb-radius-sm);
+}
+.cp-anchor.is-outlined {
+  border: var(--fb-border-width-strong) dashed var(--fb-color-accent);
+  background: rgb(246 215 141 / 0.08);
+}
+.cp-anchor img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cp-anchor span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding: 0 var(--fb-space-1);
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-color-surface);
+  color: var(--fb-color-text);
+  font-size: clamp(0.5rem, 1vw, var(--fb-text-xs));
+  white-space: nowrap;
+  transform: translate(-50%, 2px);
+}
+.cp-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-space-1);
+}
+@media (max-width: 640px) {
+  /* Categories are the key column here; keep it visible on phones. */
+  .cp-table th:nth-child(4),
+  .cp-table td:nth-child(4) {
+    display: table-cell;
+  }
+}
