@@ -1,5 +1,4 @@
 import { createServer, type Server } from "node:http";
-import { randomUUID } from "node:crypto";
 import type { AuthSession } from "@frostbound/contracts";
 import { authenticateRequest, type AuthService } from "./auth/session.js";
 import {
@@ -29,6 +28,7 @@ import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
 import { PurchaseService } from "./modules/purchases/service.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
+import { HttpError } from "./http.js";
 import type { PlayerRepository } from "./players/repository.js";
 import {
   completeOnboarding,
@@ -39,7 +39,10 @@ import {
 } from "./players/routes.js";
 
 export interface ApiServerDeps {
-  /** Gameplay session resolver. */
+  /**
+   * Gameplay session resolver. In production pass
+   * createFirebaseSessionResolver; defaults to the dev-only in-memory one.
+   */
   auth?: PlayerSessionResolver | undefined;
 
   /** Authentication service for player onboarding/profile routes. */
@@ -82,8 +85,22 @@ function applyCors(
   response.setHeader("access-control-max-age", "600");
 }
 
-const PUBLIC_PLAYER_PATH =
-  /^\/v1\/players\/([A-Za-z0-9_-]{1,64})\/public$/;
+const PUBLIC_PLAYER_PATH = /^\/v1\/players\/([A-Za-z0-9_-]{1,64})\/public$/;
+
+const PLAYER_ROUTES = new Set([
+  "GET /v1/auth/session",
+  "GET /v1/me",
+  "POST /v1/onboarding/complete",
+  "PATCH /v1/me/profile",
+]);
+
+/** True for the FB-07/FB-08 routes; everything else goes to gameplay. */
+function isPlayerRoute(method: string, path: string): boolean {
+  return (
+    PLAYER_ROUTES.has(`${method} ${path}`) ||
+    (method === "GET" && PUBLIC_PLAYER_PATH.test(path))
+  );
+}
 
 function playerAuthNotConfigured(): ApiRouteError {
   return new ApiRouteError(
@@ -101,9 +118,7 @@ function playerStorageNotConfigured(): ApiRouteError {
   );
 }
 
-function createPlayerDeps(
-  deps: ApiServerDeps,
-): PlayerRouteDeps {
+function createPlayerDeps(deps: ApiServerDeps): PlayerRouteDeps {
   if (!deps.playerAuth) throw playerAuthNotConfigured();
   if (!deps.players) throw playerStorageNotConfigured();
 
@@ -121,7 +136,7 @@ async function handlePlayerRoutes(
   const method = request.method ?? "GET";
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
 
-  if (!path.startsWith("/v1/")) return null;
+  if (!isPlayerRoute(method, path)) return null;
 
   if (!deps.playerAuth) throw playerAuthNotConfigured();
 
@@ -293,6 +308,21 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
 
         if (error instanceof ApiRouteError) {
           sendError(response, requestId, error);
+          return;
+        }
+
+        // Player routes (FB-08) raise HttpError; same envelope, same codes.
+        if (error instanceof HttpError) {
+          sendError(
+            response,
+            requestId,
+            new ApiRouteError(
+              error.status,
+              error.code,
+              error.message,
+              error.details,
+            ),
+          );
           return;
         }
 
