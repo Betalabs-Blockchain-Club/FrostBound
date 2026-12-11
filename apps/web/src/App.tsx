@@ -1,17 +1,30 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  DEFAULT_AVATAR_ID,
-  isAllowedAvatarId,
-  type Me,
-} from "@frostbound/contracts";
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { DEFAULT_AVATAR_ID } from "@frostbound/contracts";
 import {
   ConfirmEmailScreen,
   LinkSentScreen,
   SignInScreen,
 } from "./features/auth/SignInScreens.js";
-import { avatarLook } from "./features/profile/avatars.js";
 import { ProfileForm } from "./features/profile/ProfileForm.js";
-import type { SessionController } from "./session/sessionController.js";
+import type {
+  SessionController,
+  SessionState,
+} from "./session/sessionController.js";
+import { AuthenticatedApp } from "./features/app/AuthenticatedApp.js";
+import { AccessDeniedScreen } from "./features/app/AppShell.js";
+import { LoadingState } from "./components/ui/index.js";
+
+const LazyEmbeddedWalletProvider = lazy(() =>
+  import("./features/wallet/EmbeddedWalletProvider.js").then((module) => ({
+    default: module.EmbeddedWalletProvider,
+  })),
+);
 
 function MessageScreen(props: {
   title: string;
@@ -31,75 +44,16 @@ function MessageScreen(props: {
   );
 }
 
-/**
- * Placeholder home for a signed-in player. The application shell (FB-09)
- * and village map (FB-10) replace this; profile editing and sign-out move
- * into the shell's profile menu.
- */
-function PlayerHome(props: { me: Me; controller: SessionController }) {
-  const [editing, setEditing] = useState(false);
-  const { player } = props.me;
-  const look = avatarLook(player.avatarId);
-
-  if (editing)
-    return (
-      <>
-        <h2>Edit profile</h2>
-        <ProfileForm
-          initialName={player.displayName}
-          initialAvatar={
-            isAllowedAvatarId(player.avatarId)
-              ? player.avatarId
-              : DEFAULT_AVATAR_ID
-          }
-          submitLabel="Save changes"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (displayName, avatarId) => {
-            const result = await props.controller.updateProfile({
-              displayName,
-              avatarId,
-            });
-            if (result.ok) setEditing(false);
-            return result;
-          }}
-        />
-      </>
-    );
-
-  return (
-    <>
-      <div className="player-card">
-        <span className="avatar" role="img" aria-label={look.label}>
-          {look.symbol}
-        </span>
-        <div>
-          <h2>Welcome, {player.displayName}</h2>
-          <p className="note">The village opens here soon.</p>
-        </div>
-      </div>
-      <div className="actions">
-        <button type="button" onClick={() => setEditing(true)}>
-          Edit profile
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => void props.controller.signOut()}
-        >
-          Sign out
-        </button>
-      </div>
-    </>
-  );
-}
-
-function Screen({ controller }: { controller: SessionController }) {
-  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+function SessionContent(props: {
+  controller: SessionController;
+  state: Exclude<SessionState, { status: "ready" }>;
+}) {
+  const { controller, state } = props;
   const signOut = () => void controller.signOut();
 
   switch (state.status) {
     case "loading":
-      return <p role="status">Warming up…</p>;
+      return <LoadingState label="Warming up the village…" />;
     case "signedOut":
       return (
         <SignInScreen
@@ -136,8 +90,6 @@ function Screen({ controller }: { controller: SessionController }) {
           />
         </>
       );
-    case "ready":
-      return <PlayerHome me={state.me} controller={controller} />;
     case "unverified":
       return (
         <MessageScreen title="Verify your email" onSignOut={signOut}>
@@ -147,10 +99,11 @@ function Screen({ controller }: { controller: SessionController }) {
       );
     case "ineligible":
       return (
-        <MessageScreen title="Not on the guest list" onSignOut={signOut}>
-          This account isn't eligible to join FROSTBOUND. If you think that's a
-          mistake, contact the event organisers with the email you used.
-        </MessageScreen>
+        <AccessDeniedScreen
+          title="Not on the guest list"
+          message="This account isn't eligible to join FROSTBOUND. If you think that's a mistake, contact the event organisers with the email you used."
+          onSignOut={signOut}
+        />
       );
     case "unavailable":
       return (
@@ -177,23 +130,63 @@ function Screen({ controller }: { controller: SessionController }) {
   }
 }
 
+function Screen({ controller }: { controller: SessionController }) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  if (state.status === "ready")
+    return <AuthenticatedApp me={state.me} controller={controller} />;
+  return (
+    <main className="fb-login">
+      <SessionContent controller={controller} state={state} />
+    </main>
+  );
+}
+
 export function App({ controller }: { controller: SessionController | null }) {
   useEffect(() => controller?.start(), [controller]);
 
   return (
-    <main>
-      <p className="eyebrow">
-        A Little World. A Thousand Little Moments. One Christmas.
-      </p>
-      <h1>FROSTBOUND</h1>
+    <div className="fb-app-root">
       {controller ? (
-        <Screen controller={controller} />
+        <AuthenticatedSession controller={controller} />
       ) : (
-        <p role="alert">
-          Sign-in isn't configured. Set the VITE_FIREBASE_* values described in
-          .env.example.
-        </p>
+        <main className="fb-login">
+          <p className="eyebrow">
+            A Little World. A Thousand Little Moments. One Christmas.
+          </p>
+          <h1>FROSTBOUND</h1>
+          <p role="alert">
+            Sign-in isn't configured. Set the VITE_FIREBASE_* values described
+            in .env.example.
+          </p>
+        </main>
       )}
-    </main>
+    </div>
+  );
+}
+
+function AuthenticatedSession({
+  controller,
+}: {
+  controller: SessionController;
+}) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const [walletProviderLoaded, setWalletProviderLoaded] = useState(false);
+
+  useEffect(() => {
+    if (state.status === "ready" || state.status === "onboarding") {
+      setWalletProviderLoaded(true);
+    }
+  }, [state.status]);
+
+  const screen = <Screen controller={controller} />;
+  if (!walletProviderLoaded || !import.meta.env.VITE_PRIVY_APP_ID) {
+    return screen;
+  }
+  return (
+    <Suspense fallback={screen}>
+      <LazyEmbeddedWalletProvider controller={controller}>
+        {screen}
+      </LazyEmbeddedWalletProvider>
+    </Suspense>
   );
 }

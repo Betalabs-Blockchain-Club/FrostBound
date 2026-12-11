@@ -14,6 +14,7 @@ import type { PurchaseService } from "./service.js";
 export interface PurchaseRouterDeps {
   purchases: PurchaseService;
   auth: PlayerSessionResolver;
+  purchasesEnabled?: boolean | undefined;
 }
 
 function requireAdmin(player: AuthenticatedPlayer): void {
@@ -34,6 +35,13 @@ export async function handlePurchaseRoutes(
   const method = request.method ?? "GET";
 
   if (method === "POST" && url.pathname === "/v1/purchases/submit-hash") {
+    if (!deps.purchasesEnabled) {
+      throw new ApiRouteError(
+        503,
+        "PURCHASES_DISABLED",
+        "Purchases are not enabled for this event",
+      );
+    }
     const player = await requireEligiblePlayer(request, deps.auth);
     const body = await readJsonBody(request);
     const purchase = await deps.purchases.submitHashHint(player.playerId, body);
@@ -92,7 +100,7 @@ export async function handlePurchaseRoutes(
         "reason (min 3 chars) is required",
       );
     }
-    const result = deps.purchases.adminReconcile(
+    const result = await deps.purchases.adminReconcile(
       player.playerId,
       adminReconcileMatch[1]!,
       body.status,

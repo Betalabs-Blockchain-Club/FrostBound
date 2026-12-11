@@ -7,6 +7,8 @@ export * from "./purchases.js";
 export * from "./wallet.js";
 export * from "./village.js";
 export * from "./cottage.js";
+export * from "./community.js";
+export * from "./optionalFeatures.js";
 
 export type ISODateTime = string;
 export type PlayerId = string;
@@ -143,6 +145,9 @@ export interface AuthSession {
   authenticated: true;
   eligibilityStatus: "eligible";
 }
+
+export const STAFF_ROLES = ["moderator", "admin"] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export type AuthErrorCode =
   | "UNAUTHENTICATED"

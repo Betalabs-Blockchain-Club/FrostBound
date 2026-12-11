@@ -12,12 +12,14 @@ import { getAddress } from "viem";
 import { ApiRouteError } from "../../http/router.js";
 import type { WalletService } from "../wallet/service.js";
 import { AUTHORITATIVE_MARKET_CATALOGUE } from "./catalogue.js";
+import type { Pool } from "pg";
 
 export interface MarketServiceConfig {
   recipientAddress?: string | undefined;
   quoteTtlMs?: number | undefined;
   estimatedGasWei?: string | undefined;
   catalogue?: readonly MarketCatalogueItem[] | undefined;
+  pool?: Pool | undefined;
 }
 
 const DEFAULT_QUOTE_TTL_MS = 5 * 60 * 1000;
@@ -35,6 +37,7 @@ export class MarketService {
   private readonly recipientAddress: string;
   private readonly quoteTtlMs: number;
   private readonly estimatedGasWei: string;
+  private readonly pool: Pool | undefined;
 
   constructor(
     private readonly walletService: WalletService,
@@ -49,6 +52,23 @@ export class MarketService {
       : "";
     this.quoteTtlMs = config.quoteTtlMs ?? DEFAULT_QUOTE_TTL_MS;
     this.estimatedGasWei = config.estimatedGasWei ?? DEFAULT_ESTIMATED_GAS_WEI;
+    this.pool = config.pool;
+  }
+
+  async initialize(): Promise<void> {
+    if (!this.pool) return;
+    const result = await this.pool.query<{
+      data: AuthoritativePurchaseQuote;
+    }>("SELECT data FROM purchase_quotes");
+    this.quotesById.clear();
+    this.quotesByReference.clear();
+    for (const row of result.rows) {
+      this.quotesById.set(row.data.id, row.data);
+      this.quotesByReference.set(
+        row.data.paymentReference.toLowerCase(),
+        row.data,
+      );
+    }
   }
 
   listCatalogue(): {
@@ -70,11 +90,11 @@ export class MarketService {
     return this.itemsById.get(itemId);
   }
 
-  createQuote(
+  async createQuote(
     playerId: PlayerId,
     rawBody: unknown,
     now: Date = new Date(),
-  ): AuthoritativePurchaseQuote {
+  ): Promise<AuthoritativePurchaseQuote> {
     const validation = validateCreateQuotePayload(rawBody);
     if (!validation.valid) {
       throw new ApiRouteError(400, "VALIDATION_ERROR", validation.error);
@@ -138,16 +158,39 @@ export class MarketService {
       status: "open",
     };
 
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO purchase_quotes (
+           id, player_id, payment_reference, item_id, wallet_address,
+           recipient_address, amount_wei, chain_id, status, data, created_at,
+           expires_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)`,
+        [
+          quote.id,
+          quote.playerId,
+          quote.paymentReference,
+          quote.itemId,
+          quote.walletAddress,
+          quote.recipientAddress,
+          quote.amountWei,
+          quote.chainId,
+          quote.status,
+          JSON.stringify(quote),
+          quote.createdAt,
+          quote.expiresAt,
+        ],
+      );
+    }
     this.quotesById.set(quote.id, quote);
     this.quotesByReference.set(quote.paymentReference.toLowerCase(), quote);
     return { ...quote };
   }
 
-  getQuoteForPlayer(
+  async getQuoteForPlayer(
     playerId: PlayerId,
     quoteId: string,
     now: Date = new Date(),
-  ): AuthoritativePurchaseQuote {
+  ): Promise<AuthoritativePurchaseQuote> {
     const quote = this.quotesById.get(quoteId);
     if (!quote) {
       throw new ApiRouteError(
@@ -168,7 +211,7 @@ export class MarketService {
       quote.status === "open" &&
       now.getTime() > new Date(quote.expiresAt).getTime()
     ) {
-      quote.status = "expired";
+      await this.updateQuoteStatusInternal(quoteId, "expired");
     }
     return { ...quote };
   }
@@ -185,12 +228,21 @@ export class MarketService {
     return this.quotesByReference.get(paymentReference.toLowerCase());
   }
 
-  updateQuoteStatusInternal(
+  async updateQuoteStatusInternal(
     quoteId: string,
     status: AuthoritativePurchaseQuote["status"],
-  ): void {
+  ): Promise<void> {
     const quote = this.quotesById.get(quoteId);
     if (quote) {
+      if (this.pool) {
+        await this.pool.query(
+          `UPDATE purchase_quotes
+           SET status = $2,
+               data = jsonb_set(data, '{status}', to_jsonb($2::text))
+           WHERE id = $1`,
+          [quoteId, status],
+        );
+      }
       quote.status = status;
     }
   }

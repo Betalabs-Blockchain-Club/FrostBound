@@ -27,12 +27,36 @@ async function bindWallet(
   playerId: string,
   account: typeof ACCOUNT_1,
 ) {
-  const challenge = wallet.issueNonce(playerId, { address: account.address });
+  const challenge = await wallet.issueNonce(playerId, {
+    address: account.address,
+  });
   const signature = await account.signMessage({ message: challenge.message });
   await wallet.verifySiwe(playerId, { message: challenge.message, signature });
 }
 
 describe("AllocationService & DistributionWorker (FB-22)", () => {
+  it("fails closed at the HTTP boundary while distribution is disabled", async () => {
+    const server = createApiServer();
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw new Error("Bind failed");
+
+    try {
+      const response = await fetch(
+        `http://127.0.0.1:${addr.port}/v1/wallet/claim`,
+        { method: "POST" },
+      );
+      expect(response.status).toBe(503);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "DISTRIBUTION_DISABLED" },
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((cause) => (cause ? reject(cause) : resolve())),
+      );
+    }
+  });
+
   it("keeps proposed 0.001 POL allocation disabled until organizer approval", async () => {
     const wallet = new WalletService();
     await bindWallet(wallet, "player_1", ACCOUNT_1);
@@ -170,7 +194,12 @@ describe("AllocationService & DistributionWorker (FB-22)", () => {
       roles: ["admin"],
     });
 
-    const server = createApiServer({ auth, wallet, distribution });
+    const server = createApiServer({
+      auth,
+      wallet,
+      distribution,
+      optionalFeatures: { distribution: true },
+    });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address();
     if (!addr || typeof addr === "string") throw new Error("Bind failed");

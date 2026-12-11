@@ -10,6 +10,7 @@ import {
 import { getAddress, verifyMessage } from "viem";
 import { createSiweMessage, parseSiweMessage } from "viem/siwe";
 import { ApiRouteError } from "../../http/router.js";
+import type { Pool } from "pg";
 
 interface NonceRecord {
   nonce: string;
@@ -33,6 +34,7 @@ interface VerifiedWalletRecord {
 export interface WalletServiceConfig {
   appOrigin?: string;
   nonceTtlMs?: number;
+  pool?: Pool | undefined;
 }
 
 const DEFAULT_NONCE_TTL_MS = 5 * 60 * 1000;
@@ -44,6 +46,7 @@ export class WalletService {
   private readonly nonces = new Map<string, NonceRecord>();
   private readonly walletByPlayer = new Map<PlayerId, VerifiedWalletRecord>();
   private readonly playerByAddress = new Map<string, PlayerId>();
+  private readonly pool: Pool | undefined;
 
   constructor(config: WalletServiceConfig = {}) {
     const appOrigin =
@@ -52,13 +55,71 @@ export class WalletService {
     this.domain = parsed.host;
     this.uri = parsed.origin;
     this.nonceTtlMs = config.nonceTtlMs ?? DEFAULT_NONCE_TTL_MS;
+    this.pool = config.pool;
   }
 
-  issueNonce(
+  async initialize(): Promise<void> {
+    if (!this.pool) return;
+    const [nonces, bindings] = await Promise.all([
+      this.pool.query<{
+        nonce: string;
+        player_id: string;
+        address: `0x${string}`;
+        domain: string;
+        uri: string;
+        chain_id: typeof POLYGON_AMOY_CHAIN_ID;
+        issued_at: Date;
+        expires_at: Date;
+        consumed_at: Date | null;
+      }>(
+        `SELECT nonce, player_id, address, domain, uri, chain_id, issued_at,
+                expires_at, consumed_at
+         FROM siwe_nonces`,
+      ),
+      this.pool.query<{
+        player_id: string;
+        address: `0x${string}`;
+        chain_id: typeof POLYGON_AMOY_CHAIN_ID;
+        verified_at: Date;
+      }>(
+        "SELECT player_id, address, chain_id, verified_at FROM wallet_bindings",
+      ),
+    ]);
+
+    this.nonces.clear();
+    for (const row of nonces.rows) {
+      this.nonces.set(row.nonce, {
+        nonce: row.nonce,
+        playerId: row.player_id,
+        address: row.address,
+        domain: row.domain,
+        uri: row.uri,
+        chainId: row.chain_id,
+        issuedAtMs: row.issued_at.getTime(),
+        expiresAtMs: row.expires_at.getTime(),
+        consumed: row.consumed_at !== null,
+      });
+    }
+
+    this.walletByPlayer.clear();
+    this.playerByAddress.clear();
+    for (const row of bindings.rows) {
+      const record: VerifiedWalletRecord = {
+        playerId: row.player_id,
+        address: row.address,
+        chainId: row.chain_id,
+        verifiedAt: row.verified_at.toISOString(),
+      };
+      this.walletByPlayer.set(row.player_id, record);
+      this.playerByAddress.set(row.address.toLowerCase(), row.player_id);
+    }
+  }
+
+  async issueNonce(
     playerId: PlayerId,
     rawBody: unknown,
     now: Date = new Date(),
-  ): SiweNonceResponse {
+  ): Promise<SiweNonceResponse> {
     const validation = validateSiweNonceRequest(rawBody);
     if (!validation.valid) {
       throw new ApiRouteError(400, "VALIDATION_ERROR", validation.error);
@@ -94,7 +155,7 @@ export class WalletService {
       expirationTime: expiresAt,
     });
 
-    this.nonces.set(nonce, {
+    const record = {
       nonce,
       playerId,
       address: checksummedAddress,
@@ -104,7 +165,25 @@ export class WalletService {
       issuedAtMs: issuedAt.getTime(),
       expiresAtMs: expiresAt.getTime(),
       consumed: false,
-    });
+    };
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO siwe_nonces
+           (nonce, player_id, address, domain, uri, chain_id, issued_at, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          nonce,
+          playerId,
+          checksummedAddress,
+          this.domain,
+          this.uri,
+          POLYGON_AMOY_CHAIN_ID,
+          issuedAt,
+          expiresAt,
+        ],
+      );
+    }
+    this.nonces.set(nonce, record);
 
     return {
       nonce,
@@ -192,6 +271,20 @@ export class WalletService {
       (parsed.expirationTime && parsed.expirationTime.getTime() < nowMs)
     ) {
       nonceRecord.consumed = true;
+      if (this.pool) {
+        const consumed = await this.pool.query(
+          `UPDATE siwe_nonces SET consumed_at = $3
+           WHERE nonce = $1 AND player_id = $2 AND consumed_at IS NULL`,
+          [parsed.nonce, playerId, now],
+        );
+        if (consumed.rowCount === 0) {
+          throw new ApiRouteError(
+            409,
+            "SIWE_NONCE_REPLAYED",
+            "SIWE nonce has already been used",
+          );
+        }
+      }
       throw new ApiRouteError(
         401,
         "SIWE_NONCE_EXPIRED",
@@ -217,6 +310,21 @@ export class WalletService {
     }
 
     // Consume nonce atomically before async signature verification to block concurrent replays.
+    if (this.pool) {
+      const consumed = await this.pool.query(
+        `UPDATE siwe_nonces SET consumed_at = $3
+         WHERE nonce = $1 AND player_id = $2 AND consumed_at IS NULL
+           AND expires_at >= $3`,
+        [parsed.nonce, playerId, now],
+      );
+      if (consumed.rowCount === 0) {
+        throw new ApiRouteError(
+          409,
+          "SIWE_NONCE_REPLAYED",
+          "SIWE nonce has already been used",
+        );
+      }
+    }
     nonceRecord.consumed = true;
 
     let signatureValid = false;
@@ -257,6 +365,43 @@ export class WalletService {
     }
 
     const verifiedAt = now.toISOString();
+    if (this.pool) {
+      try {
+        await this.pool.query(
+          `INSERT INTO wallet_bindings (player_id, address, chain_id, verified_at)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (player_id) DO UPDATE
+           SET address = wallet_bindings.address
+           WHERE wallet_bindings.address = EXCLUDED.address`,
+          [playerId, checksummed, POLYGON_AMOY_CHAIN_ID, verifiedAt],
+        );
+        const binding = await this.pool.query<{ address: string }>(
+          "SELECT address FROM wallet_bindings WHERE player_id = $1",
+          [playerId],
+        );
+        if (binding.rows[0]?.address !== checksummed) {
+          throw new ApiRouteError(
+            409,
+            "WALLET_CHANGE_REQUIRES_RECOVERY",
+            "A verified wallet is already bound to this player; use organizer recovery or re-authenticated wallet change",
+          );
+        }
+      } catch (error) {
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          error.code === "23505"
+        ) {
+          throw new ApiRouteError(
+            409,
+            "WALLET_ALREADY_LINKED",
+            "This wallet address is already bound to another participant",
+          );
+        }
+        throw error;
+      }
+    }
     this.walletByPlayer.set(playerId, {
       playerId,
       address: checksummed,

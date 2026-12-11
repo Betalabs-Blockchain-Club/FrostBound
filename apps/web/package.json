@@ -13,9 +13,13 @@
   },
   "dependencies": {
     "@frostbound/contracts": "*",
+    "@privy-io/react-auth": "^3.53.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "firebase": "^12.17.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "three": "^0.187.0",
     "viem": "^2.58.6"
   },
   "devDependencies": {

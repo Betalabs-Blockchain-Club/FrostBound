@@ -1,17 +1,15 @@
 import { loadAuthServiceFromEnv } from "./auth/config.js";
 import { createFirebaseSessionResolver } from "./auth/firebaseSessionResolver.js";
-import { createInMemoryPlayerRepository } from "./players/repository.js";
+import { loadOptionalFeaturesFromEnv } from "./config/features.js";
+import { embeddedWalletAuthFromEnv } from "./modules/wallet/embeddedAuth.js";
+import { createRuntimePool } from "./db/pool.js";
+import { createPostgresPlayerRepository } from "./players/repository.js";
 import { createApiServer } from "./server.js";
 
 const port = Number(process.env.API_PORT ?? 3001);
 const playerAuth = loadAuthServiceFromEnv(process.env);
-
-// TODO(persistence): replace with a durable Firestore-backed repository
-// before any shared or production deployment. In-memory players are lost
-// whenever the API restarts.
-if (process.env.NODE_ENV === "production")
-  throw new Error("A durable player repository is required in production");
-const players = createInMemoryPlayerRepository();
+const databasePool = createRuntimePool();
+const players = createPostgresPlayerRepository(databasePool);
 
 if (!playerAuth)
   console.warn(
@@ -20,6 +18,7 @@ if (!playerAuth)
   );
 
 const server = createApiServer({
+  databasePool,
   // Real sign-in for every gameplay route when auth is configured.
   ...(playerAuth
     ? { auth: createFirebaseSessionResolver({ auth: playerAuth, players }) }
@@ -27,8 +26,20 @@ const server = createApiServer({
   playerAuth,
   players,
   allowedOrigin: process.env.APP_ORIGIN,
+  optionalFeatures: loadOptionalFeaturesFromEnv(process.env),
+  embeddedWalletAuth: embeddedWalletAuthFromEnv(process.env),
 });
 
-server.listen(port, () =>
-  console.log(`FROSTBOUND API listening on http://localhost:${port}`),
-);
+try {
+  await server.ready;
+  await databasePool.query("SELECT 1 FROM schema_migrations LIMIT 1");
+  server.on("close", () => void databasePool.end());
+  server.listen(port, () =>
+    console.log(`FROSTBOUND API listening on http://localhost:${port}`),
+  );
+} catch (error) {
+  await databasePool.end();
+  const message = error instanceof Error ? error.message : "Unknown error";
+  console.error(`FROSTBOUND API startup failed: ${message}`);
+  process.exitCode = 1;
+}

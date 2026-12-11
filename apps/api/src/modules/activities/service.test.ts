@@ -149,7 +149,7 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
     ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
 
     const ledger = new ResourceLedgerService();
-    expect(() =>
+    await expect(
       ledger.debit({
         playerId: "player_1",
         grants: [{ resource: "lanterns", quantity: 1 }],
@@ -159,6 +159,6 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
         idempotencyKey: "spend_1",
         timestamp: "2026-11-24T10:00:00.000Z",
       }),
-    ).toThrow(/Insufficient lanterns/);
+    ).rejects.toThrow(/Insufficient lanterns/);
   });
 });

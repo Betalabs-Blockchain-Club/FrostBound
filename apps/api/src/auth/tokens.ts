@@ -4,12 +4,14 @@ import {
   jwtVerify,
   type JWTVerifyGetKey,
 } from "jose";
+import { STAFF_ROLES, type StaffRole } from "@frostbound/contracts";
 
 /** Identity extracted from a provider token that passed signature checks. */
 export interface VerifiedIdentity {
   uid: string;
   email: string;
   emailVerified: boolean;
+  roles?: readonly StaffRole[];
 }
 
 export type TokenFailure = "expired" | "invalid";
@@ -70,7 +72,20 @@ export function createFirebaseTokenVerifier(options: {
       )
         throw new TokenVerificationError("invalid");
 
-      return { uid: sub, email, emailVerified: emailVerified === true };
+      const rolesClaim = payload.frostbound_roles;
+      const roles = Array.isArray(rolesClaim)
+        ? rolesClaim.filter(
+            (role): role is StaffRole =>
+              typeof role === "string" &&
+              (STAFF_ROLES as readonly string[]).includes(role),
+          )
+        : [];
+      return {
+        uid: sub,
+        email,
+        emailVerified: emailVerified === true,
+        ...(roles.length > 0 ? { roles: [...new Set(roles)] } : {}),
+      };
     },
   };
 }

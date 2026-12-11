@@ -84,12 +84,19 @@ const CottagePreview = lazy(() =>
   })),
 );
 
+const Village3DPreview = lazy(() =>
+  import("./showcase/Village3DPreview.js").then((module) => ({
+    default: module.Village3DPreview,
+  })),
+);
+
 // Dev-only preview pages, never part of the main bundle.
 const PREVIEWS: Record<string, ComponentType> = {
   "/showcase": Showcase,
-  "/activities": ActivitiesPreview,
+  "/preview/activities": ActivitiesPreview,
   "/village-map": VillageMapPreview,
-  "/cottage": CottagePreview,
+  "/preview/cottage": CottagePreview,
+  "/preview/village-3d": Village3DPreview,
 };
 const Preview = showcaseEnabled
   ? PREVIEWS[window.location.pathname.replace(/\/$/, "")]

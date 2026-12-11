@@ -10,6 +10,9 @@ export interface MarketPanelProps {
   loading?: boolean;
   error?: string | null;
   walletVerified?: boolean;
+  purchaseEnabled?: boolean;
+  gasSponsorshipAvailable?: boolean;
+  confirmingPurchase?: boolean;
   onSelectQuote?: (itemId: string) => Promise<void> | void;
   onConfirmPurchase?: (
     quote: AuthoritativePurchaseQuote,
@@ -26,6 +29,9 @@ export function MarketPanel({
   loading = false,
   error = null,
   walletVerified = false,
+  purchaseEnabled = true,
+  gasSponsorshipAvailable = false,
+  confirmingPurchase = false,
   onSelectQuote,
   onConfirmPurchase,
 }: MarketPanelProps) {
@@ -53,6 +59,12 @@ export function MarketPanel({
         leaderboard points and are never required to play.
       </p>
 
+      {!purchaseEnabled ? (
+        <p className="note" role="status">
+          The catalogue is read-only while purchases are disabled.
+        </p>
+      ) : null}
+
       {error ? (
         <p role="alert" className="fb-error">
           {error}
@@ -72,7 +84,12 @@ export function MarketPanel({
             <button
               type="button"
               className="fb-btn-primary"
-              disabled={!item.enabled || !walletVerified || !onSelectQuote}
+              disabled={
+                !purchaseEnabled ||
+                !item.enabled ||
+                !walletVerified ||
+                !onSelectQuote
+              }
               onClick={() => void onSelectQuote?.(item.id)}
             >
               {walletVerified ? "Request Quote" : "Verify Wallet to Quote"}
@@ -90,11 +107,17 @@ export function MarketPanel({
               {activeQuote.playMoneyPrice} Play Money (
               {formatWeiAsPol(activeQuote.amountWei)} POL)
             </dd>
-            <dt className="note">Estimated Network Gas (Separate)</dt>
+            <dt className="note">
+              {gasSponsorshipAvailable
+                ? "Estimated Network Gas (Sponsored)"
+                : "Estimated Network Gas (Separate)"}
+            </dt>
             <dd className="fb-tabular">
-              ~{formatWeiAsPol(activeQuote.estimatedGasWei)} POL (paid to
-              Polygon Amoy validators, not the event wallet; estimate is not a
-              guaranteed fee)
+              ~{formatWeiAsPol(activeQuote.estimatedGasWei)} POL (
+              {gasSponsorshipAvailable
+                ? "FROSTBOUND covers network gas for this approved quote; you pay the item price"
+                : "paid to Polygon Amoy validators, not the event wallet; estimate is not a guaranteed fee"}
+              )
             </dd>
             <dt className="note">Event Recipient</dt>
             <dd className="fb-tabular" title={activeQuote.recipientAddress}>
@@ -112,10 +135,15 @@ export function MarketPanel({
           <button
             type="button"
             className="fb-btn-primary"
-            disabled={activeQuote.status !== "open" || !onConfirmPurchase}
+            disabled={
+              confirmingPurchase ||
+              activeQuote.status !== "open" ||
+              !onConfirmPurchase ||
+              !gasSponsorshipAvailable
+            }
             onClick={() => void onConfirmPurchase?.(activeQuote)}
           >
-            Authorize Payment in Wallet
+            {confirmingPurchase ? "Confirming…" : "Authorize Payment in Wallet"}
           </button>
         </aside>
       ) : null}

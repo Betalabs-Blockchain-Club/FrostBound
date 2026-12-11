@@ -9,7 +9,7 @@ const TEST_ACCOUNT = privateKeyToAccount(
 const RECIPIENT = "0x9999999999999999999999999999999999999999";
 
 async function bindWallet(wallet: WalletService, playerId: string) {
-  const challenge = wallet.issueNonce(playerId, {
+  const challenge = await wallet.issueNonce(playerId, {
     address: TEST_ACCOUNT.address,
   });
   const sig = await TEST_ACCOUNT.signMessage({ message: challenge.message });
@@ -40,21 +40,25 @@ describe("MarketService — catalogue, pricing, and purchase quotes (FB-23)", ()
       quoteTtlMs: 60_000,
     });
 
-    expect(() =>
+    await expect(
       market.createQuote("player_1", { itemId: "pine_wreath" }),
-    ).toThrow(/Verify a Polygon Amoy wallet/);
+    ).rejects.toThrow(/Verify a Polygon Amoy wallet/);
 
     await bindWallet(wallet, "player_1");
 
-    expect(() =>
+    await expect(
       market.createQuote("player_1", {
         itemId: "pine_wreath",
         amountWei: "1",
       }),
-    ).toThrow(/server-authoritative/);
+    ).rejects.toThrow(/server-authoritative/);
 
     const t0 = new Date("2026-11-24T12:00:00.000Z");
-    const quote = market.createQuote("player_1", { itemId: "pine_wreath" }, t0);
+    const quote = await market.createQuote(
+      "player_1",
+      { itemId: "pine_wreath" },
+      t0,
+    );
 
     expect(quote.playerId).toBe("player_1");
     expect(quote.walletAddress).toBe(TEST_ACCOUNT.address);
@@ -65,12 +69,12 @@ describe("MarketService — catalogue, pricing, and purchase quotes (FB-23)", ()
     expect(quote.paymentReference).not.toContain("player_1");
 
     // Another player cannot read this quote
-    expect(() => market.getQuoteForPlayer("player_2", quote.id, t0)).toThrow(
-      /Cannot access another player/,
-    );
+    await expect(
+      market.getQuoteForPlayer("player_2", quote.id, t0),
+    ).rejects.toThrow(/Cannot access another player/);
 
     // Quote transitions to expired past TTL
-    const expired = market.getQuoteForPlayer(
+    const expired = await market.getQuoteForPlayer(
       "player_1",
       quote.id,
       new Date("2026-11-24T12:02:00.000Z"),

@@ -1,0 +1,127 @@
+Credit lines for CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+If you share or re-host one of these mesh files under CC BY, keep its line with it
+(the same line covers that model's .fbx, .usdz, .usda and .obj). Under the Polyfork
+licence no credit is needed. LICENSE.txt has both.
+
+a-frame-cut-tree-rack.glb  A-Frame Cut Tree Rack by Polyfork (https://polyfork.dev/asset/a-frame-cut-tree-7bb743), CC BY 4.0
+above-ground-pool.glb  Above-Ground Pool by Polyfork (https://polyfork.dev/asset/above-ground-pool-95b23e), CC BY 4.0
+backyard-barbecue-grill.glb  Backyard Barbecue Grill by Polyfork (https://polyfork.dev/asset/backyard-barbecue-grill-84d4ef), CC BY 4.0
+backyard-deck-module.glb  Backyard Deck Module by Polyfork (https://polyfork.dev/asset/backyard-deck-module-17ae3a), CC BY 4.0
+backyard-doghouse.glb  Backyard Doghouse by Polyfork (https://polyfork.dev/asset/backyard-doghouse-50a492), CC BY 4.0
+backyard-garden-shed.glb  Backyard Garden Shed by Polyfork (https://polyfork.dev/asset/backyard-garden-shed-38d79f), CC BY 4.0
+backyard-swing-set.glb  Backyard Swing Set by Polyfork (https://polyfork.dev/asset/backyard-swing-set-38637e), CC BY 4.0
+backyard-trampoline.glb  Backyard Trampoline by Polyfork (https://polyfork.dev/asset/backyard-trampoline-2779ec), CC BY 4.0
+big-wrapped-present.glb  Big Wrapped Present by Polyfork (https://polyfork.dev/asset/big-wrapped-present-57b639), CC BY 4.0
+board-privacy-fence-run.glb  Board Privacy Fence Run by Polyfork (https://polyfork.dev/asset/board-privacy-fence-run-319bef), CC BY 4.0
+broad-canopy-shade-tree.glb  Broad Canopy Shade Tree by Polyfork (https://polyfork.dev/asset/broad-canopy-shade-tree-e7c4a2), CC BY 4.0
+candy-cane-arch.glb  Candy Cane Arch by Polyfork (https://polyfork.dev/asset/candy-cane-arch-c17ce3), CC BY 4.0
+candy-cane-path-markers.glb  Candy Cane Path Markers by Polyfork (https://polyfork.dev/asset/candy-cane-path-markers-2310e4), CC BY 4.0
+candy-shop.glb  Candy Shop by Polyfork (https://polyfork.dev/asset/candy-shop-39a917), CC BY 4.0
+caroler.glb  Caroler by Polyfork (https://polyfork.dev/asset/caroler-e0234a), CC BY 4.0
+chain-link-fence-run.glb  Chain-Link Fence Run by Polyfork (https://polyfork.dev/asset/chain-link-fence-run-6c3d68), CC BY 4.0
+christmas-lights-shop.glb  Christmas Lights Shop by Polyfork (https://polyfork.dev/asset/christmas-lights-shop-62612d), CC BY 4.0
+christmas-market-stall.glb  Christmas Market Stall by Polyfork (https://polyfork.dev/asset/christmas-market-stall-e0ebe9), CC BY 4.0
+christmas-yard-inflatable.glb  Christmas Yard Inflatable by Polyfork (https://polyfork.dev/asset/christmas-yard-inflatable-0a0c4e), CC BY 4.0
+clipped-boundary-hedge-run.glb  Clipped Boundary Hedge Run by Polyfork (https://polyfork.dev/asset/clipped-boundary-hedge-run-c9027b), CC BY 4.0
+cobra-head-street-light.glb  Cobra-Head Street Light by Polyfork (https://polyfork.dev/asset/cobra-head-street-light-3e25b8), CC BY 4.0
+columnar-evergreen-shrub.glb  Columnar Evergreen Shrub by Polyfork (https://polyfork.dev/asset/columnar-evergreen-shrub-35a00b), CC BY 4.0
+curbside-mailbox.glb  Curbside Mailbox by Polyfork (https://polyfork.dev/asset/curbside-mailbox-0e0736), CC BY 4.0
+cut-fir-in-a-bucket.glb  Cut Fir in a Bucket by Polyfork (https://polyfork.dev/asset/cut-fir-in-a-21d18a), CC BY 4.0
+detached-garage.glb  Detached Garage by Polyfork (https://polyfork.dev/asset/detached-garage-38a178), CC BY 4.0
+driveway-basketball-hoop.glb  Driveway Basketball Hoop by Polyfork (https://polyfork.dev/asset/driveway-basketball-hoop-40deb7), CC BY 4.0
+driveway-slab-tile.glb  Driveway Slab Tile by Polyfork (https://polyfork.dev/asset/driveway-slab-tile-eb40ac), CC BY 4.0
+elf-present-carrier.glb  Elf Carrying Presents by Polyfork (https://polyfork.dev/asset/elf-carrying-presents-d2dda9), CC BY 4.0
+elf-toy-workbench.glb  Elf Toy Workbench by Polyfork (https://polyfork.dev/asset/elf-toy-workbench-e3455d), CC BY 4.0
+elf-toymaker.glb  Elf Toymaker by Polyfork (https://polyfork.dev/asset/elf-toymaker-6f2ad7), CC BY 4.0
+elf-workyard-shelter.glb  Elf Workyard Shelter by Polyfork (https://polyfork.dev/asset/elf-workyard-shelter-3f589e), CC BY 4.0
+elf-wrapping-table.glb  Elf Wrapping Table by Polyfork (https://polyfork.dev/asset/elf-wrapping-table-96c704), CC BY 4.0
+evergreen-door-wreath.glb  Evergreen Door Wreath by Polyfork (https://polyfork.dev/asset/evergreen-door-wreath-b126aa), CC BY 4.0
+family-crossover-suv.glb  Family Crossover SUV by Polyfork (https://polyfork.dev/asset/family-crossover-suv-42027f), CC BY 4.0
+family-minivan.glb  Family Minivan by Polyfork (https://polyfork.dev/asset/family-minivan-924de0), CC BY 4.0
+folding-lawn-chair.glb  Folding Lawn Chair by Polyfork (https://polyfork.dev/asset/folding-lawn-chair-b7ddbe), CC BY 4.0
+front-porch-bay-module.glb  Front Porch Bay Module by Polyfork (https://polyfork.dev/asset/front-porch-bay-module-6c7864), CC BY 4.0
+front-walk-path-run.glb  Front Walk Path Run by Polyfork (https://polyfork.dev/asset/front-walk-path-run-03f90b), CC BY 4.0
+front-yard-fir-tree.glb  Front-Yard Fir Tree by Polyfork (https://polyfork.dev/asset/front-yard-fir-tree-0a278d), CC BY 4.0
+garden-birdbath.glb  Garden Birdbath by Polyfork (https://polyfork.dev/asset/garden-birdbath-9671de), CC BY 4.0
+garland-lamp-post.glb  Garland Lamp Post by Polyfork (https://polyfork.dev/asset/garland-lamp-post-af02f0), CC BY 4.0
+giant-lawn-ornament-ball.glb  Giant Lawn Ornament Ball by Polyfork (https://polyfork.dev/asset/giant-lawn-ornament-ball-a92ef6), CC BY 4.0
+gingerbread-house.glb  Gingerbread House by Polyfork (https://polyfork.dev/asset/gingerbread-house-8b9049), CC BY 4.0
+hot-cocoa-stand.glb  Hot Cocoa Stand by Polyfork (https://polyfork.dev/asset/hot-cocoa-stand-884f36), CC BY 4.0
+hung-stocking-set.glb  Hung Stocking Set by Polyfork (https://polyfork.dev/asset/hung-stocking-set-6191aa), CC BY 4.0
+hvac-condenser-unit.glb  HVAC Condenser Unit by Polyfork (https://polyfork.dev/asset/hvac-condenser-unit-a41b8d), CC BY 4.0
+ice-rink-tile.glb  Ice Rink Tile by Polyfork (https://polyfork.dev/asset/ice-rink-tile-aceb6a), CC BY 4.0
+icicle-light-run.glb  Icicle Light Run by Polyfork (https://polyfork.dev/asset/icicle-light-run-70458b), CC BY 4.0
+kerb-storm-drain-inlet.glb  Kerb Storm Drain Inlet by Polyfork (https://polyfork.dev/asset/kerb-storm-drain-inlet-c721db), CC BY 4.0
+kids-bmx-bike.glb  Kid's BMX Bike by Polyfork (https://polyfork.dev/asset/kid-s-bmx-bike-cec43e), CC BY 4.0
+kids-snow-fort.glb  Kids' Snow Fort by Polyfork (https://polyfork.dev/asset/kids-snow-fort-c31153), CC BY 4.0
+landscape-block-retaining-wall.glb  Landscape Block Retaining Wall by Polyfork (https://polyfork.dev/asset/landscape-block-retaining-wall-2732a2), CC BY 4.0
+letters-to-santa-mailbox.glb  Letters-to-Santa Mailbox by Polyfork (https://polyfork.dev/asset/letters-to-santa-mailbox-f223e5), CC BY 4.0
+light-up-wireframe-reindeer.glb  Light-Up Wireframe Reindeer by Polyfork (https://polyfork.dev/asset/light-up-wireframe-reindeer-8627df), CC BY 4.0
+little-free-library-post.glb  Little Free Library Post by Polyfork (https://polyfork.dev/asset/little-free-library-post-755dd2), CC BY 4.0
+mrs-claus.glb  Mrs Claus by Polyfork (https://polyfork.dev/asset/mrs-claus-e8be40), CC BY 4.0
+municipal-snowplough-truck.glb  Municipal Snowplough Truck by Polyfork (https://polyfork.dev/asset/municipal-snowplough-truck-ab4ef7), CC BY 4.0
+neighborhood-child.glb  Neighborhood Child by Polyfork (https://polyfork.dev/asset/neighborhood-child-8cc5ac), CC BY 4.0
+netted-tree-bundle.glb  Netted Tree Bundle by Polyfork (https://polyfork.dev/asset/netted-tree-bundle-1bd759), CC BY 4.0
+north-pole-lane-tile.glb  North Pole Lane Tile by Polyfork (https://polyfork.dev/asset/north-pole-lane-tile-f60767), CC BY 4.0
+north-pole-sign-post.glb  North Pole Sign Post by Polyfork (https://polyfork.dev/asset/north-pole-sign-post-a91f4d), CC BY 4.0
+north-pole-treat-table.glb  North Pole Treat Table by Polyfork (https://polyfork.dev/asset/north-pole-treat-table-91a6e4), CC BY 4.0
+open-carport.glb  Open Carport by Polyfork (https://polyfork.dev/asset/open-carport-c16151), CC BY 4.0
+ornament-shop.glb  Ornament Shop by Polyfork (https://polyfork.dev/asset/ornament-shop-de2663), CC BY 4.0
+ornamental-front-yard-tree.glb  Ornamental Front-Yard Tree by Polyfork (https://polyfork.dev/asset/ornamental-front-yard-tree-c6781a), CC BY 4.0
+pair-of-ice-skates.glb  Pair of Ice Skates by Polyfork (https://polyfork.dev/asset/pair-of-ice-skates-963142), CC BY 4.0
+parent-with-cut-tree.glb  Parent Carrying a Cut Tree by Polyfork (https://polyfork.dev/asset/parent-carrying-a-cut-b77909), CC BY 4.0
+park-drinking-fountain.glb  Park Drinking Fountain by Polyfork (https://polyfork.dev/asset/park-drinking-fountain-b1c25b), CC BY 4.0
+park-picnic-shelter.glb  Park Picnic Shelter by Polyfork (https://polyfork.dev/asset/park-picnic-shelter-9548a3), CC BY 4.0
+picket-fence-run.glb  Picket Fence Run by Polyfork (https://polyfork.dev/asset/picket-fence-run-9310c1), CC BY 4.0
+playground-roundabout.glb  Playground Roundabout by Polyfork (https://polyfork.dev/asset/playground-roundabout-e4d43b), CC BY 4.0
+playground-slide.glb  Playground Slide by Polyfork (https://polyfork.dev/asset/playground-slide-8b764c), CC BY 4.0
+ploughed-snowbank-run.glb  Ploughed Snowbank Run by Polyfork (https://polyfork.dev/asset/ploughed-snowbank-run-5d60bd), CC BY 4.0
+porch-front-cottage.glb  Porch-Front Cottage by Polyfork (https://polyfork.dev/asset/porch-front-cottage-620c29), CC BY 4.0
+porch-rail-garland-run.glb  Porch Rail Garland Run by Polyfork (https://polyfork.dev/asset/porch-rail-garland-run-e2ba7e), CC BY 4.0
+puffy-coat-kid.glb  Kid in a Puffy Coat by Polyfork (https://polyfork.dev/asset/kid-in-a-puffy-c6164a), CC BY 4.0
+push-lawn-mower.glb  Push Lawn Mower by Polyfork (https://polyfork.dev/asset/push-lawn-mower-3fea08), CC BY 4.0
+raked-leaf-pile.glb  Raked Leaf Pile by Polyfork (https://polyfork.dev/asset/raked-leaf-pile-a0d860), CC BY 4.0
+reindeer-stable.glb  Reindeer Stable by Polyfork (https://polyfork.dev/asset/reindeer-stable-ea3fc0), CC BY 4.0
+reindeer.glb  Reindeer by Polyfork (https://polyfork.dev/asset/reindeer-20ef93), CC BY 4.0
+residential-street-tile.glb  Residential Street Tile by Polyfork (https://polyfork.dev/asset/residential-street-tile-f07dda), CC BY 4.0
+riding-lawn-tractor.glb  Riding Lawn Tractor by Polyfork (https://polyfork.dev/asset/riding-lawn-tractor-09e93c), CC BY 4.0
+rink-board-run.glb  Rink Board Run by Polyfork (https://polyfork.dev/asset/rink-board-run-59a111), CC BY 4.0
+roll-out-wheelie-bin.glb  Roll-Out Wheelie Bin by Polyfork (https://polyfork.dev/asset/roll-out-wheelie-bin-3b540e), CC BY 4.0
+rolled-kerb-run.glb  Rolled Kerb Run by Polyfork (https://polyfork.dev/asset/rolled-kerb-run-3e8bc3), CC BY 4.0
+roof-snow-blanket-run.glb  Roof Snow Blanket Run by Polyfork (https://polyfork.dev/asset/roof-snow-blanket-run-9dd068), CC BY 4.0
+roofline-string-light-run.glb  Roofline String Light Run by Polyfork (https://polyfork.dev/asset/roofline-string-light-run-fa1160), CC BY 4.0
+sack-of-toys.glb  Sack of Toys by Polyfork (https://polyfork.dev/asset/sack-of-toys-c53e9e), CC BY 4.0
+sandbox.glb  Sandbox by Polyfork (https://polyfork.dev/asset/sandbox-224517), CC BY 4.0
+santa.glb  Santa by Polyfork (https://polyfork.dev/asset/santa-0e0332), CC BY 4.0
+santas-sleigh.glb  Santa's Sleigh by Polyfork (https://polyfork.dev/asset/santa-s-sleigh-f1a047), CC BY 4.0
+santas-workshop.glb  Santa's Workshop by Polyfork (https://polyfork.dev/asset/santa-s-workshop-58f43b), CC BY 4.0
+sidewalk-slab-tile.glb  Sidewalk Slab Tile by Polyfork (https://polyfork.dev/asset/sidewalk-slab-tile-428214), CC BY 4.0
+single-storey-ranch-house.glb  Single-Storey Ranch House by Polyfork (https://polyfork.dev/asset/single-storey-ranch-house-3880ea), CC BY 4.0
+skateboard.glb  Skateboard by Polyfork (https://polyfork.dev/asset/skateboard-667a82), CC BY 4.0
+snow-shovel.glb  Snow Shovel by Polyfork (https://polyfork.dev/asset/snow-shovel-4196ff), CC BY 4.0
+snowball-pile.glb  Snowball Pile by Polyfork (https://polyfork.dev/asset/snowball-pile-af4655), CC BY 4.0
+snowman.glb  Snowman by Polyfork (https://polyfork.dev/asset/snowman-18c02d), CC BY 4.0
+snowy-owl.glb  Snowy Owl by Polyfork (https://polyfork.dev/asset/snowy-owl-9e83d6), CC BY 4.0
+split-level-house.glb  Split-Level House by Polyfork (https://polyfork.dev/asset/split-level-house-40fe1a), CC BY 4.0
+spring-rider.glb  Spring Rider by Polyfork (https://polyfork.dev/asset/spring-rider-c8b8d8), CC BY 4.0
+street-sign-post.glb  Street Sign Post by Polyfork (https://polyfork.dev/asset/street-sign-post-c621b4), CC BY 4.0
+suburban-pickup-truck.glb  Suburban Pickup Truck by Polyfork (https://polyfork.dev/asset/suburban-pickup-truck-d15ea2), CC BY 4.0
+suburban-resident.glb  Suburban Resident by Polyfork (https://polyfork.dev/asset/suburban-resident-a9db9c), CC BY 4.0
+teeter-totter.glb  Teeter Totter by Polyfork (https://polyfork.dev/asset/teeter-totter-ee9c62), CC BY 4.0
+terrain.glb  Christmas Village Terrain by Polyfork (https://polyfork.dev/asset/christmas-village-terrain-662c58), CC BY 4.0
+timber-utility-pole.glb  Timber Utility Pole by Polyfork (https://polyfork.dev/asset/timber-utility-pole-a93693), CC BY 4.0
+townhouse-row-unit.glb  Townhouse Row Unit by Polyfork (https://polyfork.dev/asset/townhouse-row-unit-b9544b), CC BY 4.0
+toy-shelf.glb  Toy Shelf by Polyfork (https://polyfork.dev/asset/toy-shelf-3b4390), CC BY 4.0
+tree-lot-stand.glb  Tree Lot Stand by Polyfork (https://polyfork.dev/asset/tree-lot-stand-89557d), CC BY 4.0
+tree-netting-baler.glb  Tree Netting Baler by Polyfork (https://polyfork.dev/asset/tree-netting-baler-353d66), CC BY 4.0
+trimmed-foundation-shrub.glb  Trimmed Foundation Shrub by Polyfork (https://polyfork.dev/asset/trimmed-foundation-shrub-616ce0), CC BY 4.0
+two-seat-toboggan.glb  Two-Seat Toboggan by Polyfork (https://polyfork.dev/asset/two-seat-toboggan-09392b), CC BY 4.0
+two-storey-family-house.glb  Two-Storey Family House by Polyfork (https://polyfork.dev/asset/two-storey-family-house-c63c4a), CC BY 4.0
+village-christmas-tree.glb  Village Christmas Tree by Polyfork (https://polyfork.dev/asset/village-christmas-tree-54277a), CC BY 4.0
+window-candle.glb  Window Candle by Polyfork (https://polyfork.dev/asset/window-candle-0215a6), CC BY 4.0
+wooden-runner-sled.glb  Wooden Runner Sled by Polyfork (https://polyfork.dev/asset/wooden-runner-sled-30bcc1), CC BY 4.0
+wrapped-present-pile.glb  Wrapped Present Pile by Polyfork (https://polyfork.dev/asset/wrapped-present-pile-b2ddd9), CC BY 4.0
+yard-fence-gate-bay.glb  Yard Fence Gate Bay by Polyfork (https://polyfork.dev/asset/yard-fence-gate-bay-eb6a30), CC BY 4.0
+yard-sign.glb  Yard Sign by Polyfork (https://polyfork.dev/asset/yard-sign-f1882f), CC BY 4.0
+yellow-school-bus.glb  Yellow School Bus by Polyfork (https://polyfork.dev/asset/yellow-school-bus-0fd3b6), CC BY 4.0

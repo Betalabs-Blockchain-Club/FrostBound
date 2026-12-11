@@ -87,7 +87,7 @@ describe("ProgressionService — tree, milestones, leaderboard, achievements (FB
       { idempotencyKey: "p1_act_1" },
       t1,
     );
-    progression.syncPlayerActivityProgress("player_1", t1);
+    await progression.syncPlayerActivityProgress("player_1", t1);
 
     await activities.completeActivity(
       "player_2",
@@ -95,7 +95,7 @@ describe("ProgressionService — tree, milestones, leaderboard, achievements (FB
       { idempotencyKey: "p2_act_1" },
       t2,
     );
-    progression.syncPlayerActivityProgress("player_2", t2);
+    await progression.syncPlayerActivityProgress("player_2", t2);
 
     // Paid purchases must award 0 leaderboard points
     expect(() => progression.recordPaidPurchaseNonScoringCheck(10)).toThrow();
@@ -103,7 +103,7 @@ describe("ProgressionService — tree, milestones, leaderboard, achievements (FB
       progression.recordPaidPurchaseNonScoringCheck(0),
     ).not.toThrow();
 
-    const board = progression.getLeaderboard(10, t2);
+    const board = await progression.getLeaderboard(10, t2);
     expect(board.paidPurchasesAwardPoints).toBe(false);
     expect(board.entries).toHaveLength(2);
     expect(board.entries[0]?.displayNameOrAlias).toBe("PineFox");

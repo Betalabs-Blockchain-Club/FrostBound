@@ -40,7 +40,7 @@ export function createFirebaseSessionResolver(deps: {
         playerId: record.id,
         eligibilityStatus: record.eligibilityStatus,
         accountStatus: record.accountStatus,
-        roles: [],
+        roles: result.session.identity.roles ?? [],
       };
     },
   };

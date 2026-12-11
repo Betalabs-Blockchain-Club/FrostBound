@@ -14,6 +14,7 @@ import type { AllocationService } from "./service.js";
 export interface DistributionRouterDeps {
   distribution: AllocationService;
   auth: PlayerSessionResolver;
+  distributionEnabled?: boolean | undefined;
 }
 
 function requireAdmin(player: AuthenticatedPlayer): void {
@@ -41,6 +42,13 @@ export async function handleDistributionRoutes(
   }
 
   if (method === "POST" && url.pathname === "/v1/wallet/claim") {
+    if (!deps.distributionEnabled) {
+      throw new ApiRouteError(
+        503,
+        "DISTRIBUTION_DISABLED",
+        "POL distribution is not enabled for this event",
+      );
+    }
     const player = await requireEligiblePlayer(request, deps.auth);
     const alreadyHad = Boolean(
       deps.distribution.store.getClaimByPlayer(player.playerId),

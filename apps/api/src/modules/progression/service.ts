@@ -18,6 +18,7 @@ import {
   TREE_MILESTONE_RULES,
   TREE_RESOURCE_POINTS,
 } from "./config.js";
+import type { Pool } from "pg";
 
 export interface PublicProfileSummary {
   playerId: PlayerId;
@@ -52,7 +53,73 @@ export class ProgressionService {
     private readonly activities: ActivityService,
     private readonly resolvePublicProfile: PublicProfileResolver = () =>
       undefined,
+    private readonly onTreeStateChange?: (state: TreeState, now: Date) => void,
+    private readonly pool?: Pool,
   ) {}
+
+  async initialize(): Promise<void> {
+    if (!this.pool) return;
+    const [tree, contributions, stats, achievements] = await Promise.all([
+      this.pool.query<{
+        total_community_points: string;
+        total_contributions_count: string;
+      }>(
+        "SELECT total_community_points, total_contributions_count FROM tree_state WHERE singleton = true",
+      ),
+      this.pool.query<{
+        player_id: string;
+        idempotency_key: string;
+        data: TreeContributionResult;
+      }>("SELECT player_id, idempotency_key, data FROM tree_contributions"),
+      this.pool.query<{
+        player_id: string;
+        activity_completions: number;
+        tree_contributions: number;
+        first_point_at: Date;
+      }>(
+        `SELECT player_id, activity_completions, tree_contributions, first_point_at
+         FROM player_progression_stats`,
+      ),
+      this.pool.query<{
+        player_id: string;
+        achievement_id: string;
+        unlocked_at: Date;
+      }>(
+        "SELECT player_id, achievement_id, unlocked_at FROM achievement_unlocks",
+      ),
+    ]);
+
+    this.totalCommunityPoints = Number(
+      tree.rows[0]?.total_community_points ?? 0,
+    );
+    this.totalContributionsCount = Number(
+      tree.rows[0]?.total_contributions_count ?? 0,
+    );
+    this.contributionsByKey.clear();
+    for (const row of contributions.rows) {
+      this.contributionsByKey.set(
+        `${row.player_id}:${row.idempotency_key}`,
+        row.data,
+      );
+    }
+    this.playerStats.clear();
+    for (const row of stats.rows) {
+      this.playerStats.set(row.player_id, {
+        activityCompletions: row.activity_completions,
+        treeContributions: row.tree_contributions,
+        firstPointAt: row.first_point_at.toISOString(),
+      });
+    }
+    this.unlockedAchievements.clear();
+    for (const row of achievements.rows) {
+      const unlocked =
+        this.unlockedAchievements.get(row.player_id) ??
+        new Map<string, string>();
+      unlocked.set(row.achievement_id, row.unlocked_at.toISOString());
+      this.unlockedAchievements.set(row.player_id, unlocked);
+    }
+    this.onTreeStateChange?.(this.getTreeState(), new Date());
+  }
 
   private getOrCreateStats(
     playerId: PlayerId,
@@ -79,10 +146,10 @@ export class ProgressionService {
   }
 
   /** Syncs activity completions into achievement/leaderboard stats when queried or triggered. */
-  syncPlayerActivityProgress(
+  async syncPlayerActivityProgress(
     playerId: PlayerId,
     now: Date = new Date(),
-  ): PlayerAchievement[] {
+  ): Promise<PlayerAchievement[]> {
     const summary = this.activities.listActivities(playerId, now);
     const totalActivityCount = summary.activities.reduce(
       (sum, item) => sum + item.totalCompletions,
@@ -144,7 +211,7 @@ export class ProgressionService {
       }
 
       const timestamp = now.toISOString();
-      this.activities.ledger.debit({
+      await this.activities.ledger.debit({
         playerId,
         grants: [{ resource, quantity }],
         sourceType: "tree_spend",
@@ -157,6 +224,7 @@ export class ProgressionService {
       const pointsAwarded = TREE_RESOURCE_POINTS[resource] * quantity;
       this.totalCommunityPoints += pointsAwarded;
       this.totalContributionsCount += 1;
+      this.onTreeStateChange?.(this.getTreeState(), now);
       const totalContributionPoints = this.activities.addGameplayPoints(
         playerId,
         pointsAwarded,
@@ -168,7 +236,7 @@ export class ProgressionService {
       const beforeIds = new Set(
         this.unlockedAchievements.get(playerId)?.keys() ?? [],
       );
-      const allAchievements = this.evaluateAchievements(playerId, now);
+      const allAchievements = await this.evaluateAchievements(playerId, now);
       const newlyUnlocked = allAchievements.filter(
         (item) => item.unlocked && !beforeIds.has(item.achievement.id),
       );
@@ -187,14 +255,15 @@ export class ProgressionService {
       };
 
       this.contributionsByKey.set(dedupeKey, result);
+      await this.persistContribution(result, idempotencyKey, timestamp);
       return result;
     });
   }
 
-  evaluateAchievements(
+  async evaluateAchievements(
     playerId: PlayerId,
     now: Date = new Date(),
-  ): PlayerAchievement[] {
+  ): Promise<PlayerAchievement[]> {
     const timestamp = now.toISOString();
     const summary = this.activities.listActivities(playerId, now);
     const activityCompletions = summary.activities.reduce(
@@ -216,7 +285,7 @@ export class ProgressionService {
       this.unlockedAchievements.set(playerId, unlockedMap);
     }
 
-    return AUTHORITATIVE_ACHIEVEMENTS.map((achievement) => {
+    const result = AUTHORITATIVE_ACHIEVEMENTS.map((achievement) => {
       let progress = 0;
       switch (achievement.triggerType) {
         case "activity_count":
@@ -248,15 +317,30 @@ export class ProgressionService {
         target: achievement.threshold,
       };
     });
+    if (this.pool) {
+      for (const [achievementId, unlockedAt] of unlockedMap) {
+        await this.pool.query(
+          `INSERT INTO achievement_unlocks (player_id, achievement_id, unlocked_at)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (player_id, achievement_id) DO NOTHING`,
+          [playerId, achievementId, unlockedAt],
+        );
+      }
+      await this.persistPlayerStats(playerId, stats);
+    }
+    return result;
   }
 
-  getLeaderboard(limit = 25, now: Date = new Date()): LeaderboardSnapshot {
+  async getLeaderboard(
+    limit = 25,
+    now: Date = new Date(),
+  ): Promise<LeaderboardSnapshot> {
     const candidateIds = new Set<PlayerId>(this.playerStats.keys());
     const boundedLimit = Math.min(Math.max(1, limit), 100);
 
-    const rows = Array.from(candidateIds)
-      .map((playerId) => {
-        const achievements = this.evaluateAchievements(playerId, now);
+    const rows = await Promise.all(
+      Array.from(candidateIds).map(async (playerId) => {
+        const achievements = await this.evaluateAchievements(playerId, now);
         const achievementCount = achievements.filter((a) => a.unlocked).length;
         const points = this.activities.getContributionPoints(playerId);
         const stats = this.playerStats.get(playerId);
@@ -271,7 +355,9 @@ export class ProgressionService {
           achievementCount,
           firstPointAt: stats?.firstPointAt ?? now.toISOString(),
         };
-      })
+      }),
+    );
+    const rankedRows = rows
       .filter((row) => row.contributionPoints > 0)
       .sort((a, b) => {
         if (b.contributionPoints !== a.contributionPoints) {
@@ -287,7 +373,7 @@ export class ProgressionService {
       })
       .slice(0, boundedLimit);
 
-    const entries: LeaderboardEntry[] = rows.map((row, index) =>
+    const entries: LeaderboardEntry[] = rankedRows.map((row, index) =>
       sanitizeLeaderboardEntry({
         rank: index + 1,
         playerId: row.playerId,
@@ -307,5 +393,101 @@ export class ProgressionService {
       paidPurchasesAwardPoints: false,
       entries,
     };
+  }
+
+  private async persistContribution(
+    result: TreeContributionResult,
+    idempotencyKey: string,
+    timestamp: string,
+  ): Promise<void> {
+    if (!this.pool) return;
+    const stats = this.playerStats.get(result.playerId);
+    if (!stats) return;
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO tree_contributions
+           (id, player_id, idempotency_key, resource, quantity, points_awarded,
+            data, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+         ON CONFLICT (player_id, idempotency_key) DO NOTHING`,
+        [
+          result.contributionId,
+          result.playerId,
+          idempotencyKey,
+          result.resource,
+          result.quantity,
+          result.pointsAwarded,
+          JSON.stringify(result),
+          timestamp,
+        ],
+      );
+      await client.query(
+        `UPDATE tree_state
+         SET total_community_points = $1,
+             total_contributions_count = $2,
+             updated_at = $3
+         WHERE singleton = true`,
+        [this.totalCommunityPoints, this.totalContributionsCount, timestamp],
+      );
+      await client.query(
+        `INSERT INTO player_progression_stats
+           (player_id, activity_completions, tree_contributions, first_point_at)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (player_id) DO UPDATE SET
+           activity_completions = EXCLUDED.activity_completions,
+           tree_contributions = EXCLUDED.tree_contributions`,
+        [
+          result.playerId,
+          stats.activityCompletions,
+          stats.treeContributions,
+          stats.firstPointAt,
+        ],
+      );
+      await client.query(
+        `INSERT INTO player_gameplay_points (player_id, points)
+         VALUES ($1, $2)
+         ON CONFLICT (player_id) DO UPDATE SET points = EXCLUDED.points`,
+        [result.playerId, result.totalContributionPoints],
+      );
+      for (const [achievementId, unlockedAt] of this.unlockedAchievements.get(
+        result.playerId,
+      ) ?? []) {
+        await client.query(
+          `INSERT INTO achievement_unlocks (player_id, achievement_id, unlocked_at)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (player_id, achievement_id) DO NOTHING`,
+          [result.playerId, achievementId, unlockedAt],
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async persistPlayerStats(
+    playerId: PlayerId,
+    stats: PlayerProgressionStats,
+  ): Promise<void> {
+    if (!this.pool) return;
+    await this.pool.query(
+      `INSERT INTO player_progression_stats
+         (player_id, activity_completions, tree_contributions, first_point_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (player_id) DO UPDATE SET
+         activity_completions = EXCLUDED.activity_completions,
+         tree_contributions = EXCLUDED.tree_contributions`,
+      [
+        playerId,
+        stats.activityCompletions,
+        stats.treeContributions,
+        stats.firstPointAt,
+      ],
+    );
   }
 }

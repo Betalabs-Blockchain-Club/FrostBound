@@ -20,7 +20,9 @@ async function bindWallet(
   playerId: string,
   account: typeof PLAYER_WALLET,
 ) {
-  const challenge = wallet.issueNonce(playerId, { address: account.address });
+  const challenge = await wallet.issueNonce(playerId, {
+    address: account.address,
+  });
   const sig = await account.signMessage({ message: challenge.message });
   await wallet.verifySiwe(playerId, {
     message: challenge.message,
@@ -29,6 +31,43 @@ async function bindWallet(
 }
 
 describe("PurchaseService — verification & idempotent fulfillment (FB-24)", () => {
+  it("fails closed when purchases are disabled", async () => {
+    const server = createApiServer();
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw new Error("Bind failed");
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const catalogueResponse = await fetch(`${baseUrl}/v1/catalogue`);
+      const catalogue = (await catalogueResponse.json()) as {
+        data: { purchaseEnabled: boolean; items: { enabled: boolean }[] };
+      };
+      expect(catalogue.data.purchaseEnabled).toBe(false);
+      expect(catalogue.data.items.every((item) => !item.enabled)).toBe(true);
+
+      const quoteResponse = await fetch(`${baseUrl}/v1/purchase-quotes`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ itemId: "pine_wreath" }),
+      });
+      expect(quoteResponse.status).toBe(503);
+      await expect(quoteResponse.json()).resolves.toMatchObject({
+        error: { code: "PURCHASES_DISABLED" },
+      });
+
+      const submitResponse = await fetch(
+        `${baseUrl}/v1/purchases/submit-hash`,
+        { method: "POST" },
+      );
+      expect(submitResponse.status).toBe(503);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((cause) => (cause ? reject(cause) : resolve())),
+      );
+    }
+  });
+
   it("treats client hash hints as untrusted and fulfills idempotently after browser closure", async () => {
     const t0 = new Date("2026-11-24T12:00:00.000Z");
     const wallet = new WalletService();
@@ -41,7 +80,11 @@ describe("PurchaseService — verification & idempotent fulfillment (FB-24)", ()
       () => t0,
     );
 
-    const quote = market.createQuote("player_1", { itemId: "pine_wreath" }, t0);
+    const quote = await market.createQuote(
+      "player_1",
+      { itemId: "pine_wreath" },
+      t0,
+    );
 
     // Client hash hint does NOT grant item or mark fulfilled
     const hinted = await purchases.submitHashHint("player_1", {
@@ -52,7 +95,7 @@ describe("PurchaseService — verification & idempotent fulfillment (FB-24)", ()
     expect(purchases.inventory.getOwnedItems("player_1")).toHaveLength(0);
 
     // Even if browser closes and another quote has no hash hint, backend watcher fulfills via on-chain reference
-    const quote2 = market.createQuote(
+    const quote2 = await market.createQuote(
       "player_1",
       { itemId: "golden_star" },
       t0,
@@ -100,7 +143,11 @@ describe("PurchaseService — verification & idempotent fulfillment (FB-24)", ()
       () => t0,
     );
 
-    const quote = market.createQuote("player_1", { itemId: "pine_wreath" }, t0);
+    const quote = await market.createQuote(
+      "player_1",
+      { itemId: "pine_wreath" },
+      t0,
+    );
 
     // 1. Plain native transfer matching amount & time without paymentReference
     const amountOnly = await purchases.processChainObservation({
@@ -227,7 +274,13 @@ describe("PurchaseService — verification & idempotent fulfillment (FB-24)", ()
     await bindWallet(wallet, "player_1", PLAYER_WALLET);
     const market = new MarketService(wallet, { recipientAddress: RECIPIENT });
     const purchases = new PurchaseService(market);
-    const server = createApiServer({ auth, wallet, market, purchases });
+    const server = createApiServer({
+      auth,
+      wallet,
+      market,
+      purchases,
+      optionalFeatures: { purchases: true },
+    });
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address();
@@ -235,7 +288,9 @@ describe("PurchaseService — verification & idempotent fulfillment (FB-24)", ()
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
     try {
-      const quote = market.createQuote("player_1", { itemId: "pine_wreath" });
+      const quote = await market.createQuote("player_1", {
+        itemId: "pine_wreath",
+      });
       await fetch(`${baseUrl}/v1/purchases/submit-hash`, {
         method: "POST",
         headers: {

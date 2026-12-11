@@ -42,14 +42,14 @@ export async function handleProgressionRoutes(
 
   if (method === "GET" && url.pathname === "/v1/leaderboards") {
     const limit = Number(url.searchParams.get("limit") ?? 25);
-    const data = deps.progression.getLeaderboard(limit, now);
+    const data = await deps.progression.getLeaderboard(limit, now);
     sendSuccess(response, requestId, data);
     return true;
   }
 
   if (method === "GET" && url.pathname === "/v1/achievements/me") {
     const player = await requireEligiblePlayer(request, deps.auth);
-    const achievements = deps.progression.evaluateAchievements(
+    const achievements = await deps.progression.evaluateAchievements(
       player.playerId,
       now,
     );

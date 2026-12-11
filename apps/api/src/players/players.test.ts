@@ -240,12 +240,22 @@ describe("player profile and onboarding API", () => {
 
   it("allows the configured app origin and no other", async () => {
     const allowed = await call("OPTIONS", "/v1/me", {
-      headers: { origin: APP_ORIGIN },
+      headers: {
+        origin: APP_ORIGIN,
+        "access-control-request-method": "GET",
+        "access-control-request-headers": "authorization,content-type",
+      },
     });
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get("access-control-allow-origin")).toBe(APP_ORIGIN);
     expect(allowed.headers.get("access-control-allow-headers")).toContain(
       "authorization",
+    );
+    expect(allowed.headers.get("access-control-allow-headers")).toContain(
+      "content-type",
+    );
+    expect(allowed.headers.get("access-control-allow-methods")).toContain(
+      "GET",
     );
 
     const other = await call("OPTIONS", "/v1/me", {

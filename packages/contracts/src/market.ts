@@ -6,14 +6,21 @@ import {
   type PlayerId,
   type PurchaseQuote,
 } from "./index.js";
+import type { CottageDecorationModelId } from "./cottage.js";
 import type { POLYGON_AMOY_CHAIN_ID } from "./wallet.js";
 
 /** Fixed display convention: 1 Play Money = 0.005 POL (5 * 10^15 wei). */
 export const PLAY_MONEY_POL_RATE_WEI = "5000000000000000" as const;
 
 export interface MarketCatalogueItem extends CatalogueItem {
-  category: "ornament" | "lighting" | "cottage_trim" | "tree_decor";
+  category:
+    | "ornament"
+    | "lighting"
+    | "cottage_trim"
+    | "tree_decor"
+    | "yard_decor";
   assetId: string;
+  modelAssetId?: CottageDecorationModelId;
   scope: "cottage" | "common_tree" | "eligible_location";
   playMoneyPrice: number;
   priceWei: string;

@@ -31,6 +31,17 @@ export interface SiweVerifyRequest {
   signature: string;
 }
 
+export interface SponsoredPurchaseTransaction {
+  purpose: "purchase_quote";
+  quoteId: string;
+  walletAddress: string;
+  to: string;
+  data: `0x${string}`;
+  valueWei: string;
+  chainId: typeof POLYGON_AMOY_CHAIN_ID;
+  expiresAt: ISODateTime;
+}
+
 export function isValidEvmAddress(address: string): boolean {
   return /^0x[0-9a-fA-F]{40}$/.test(address);
 }

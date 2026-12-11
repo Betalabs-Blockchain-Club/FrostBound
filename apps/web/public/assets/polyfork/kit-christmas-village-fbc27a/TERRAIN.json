@@ -1,0 +1,48 @@
+{
+  "colorway": "fresh-snowfall",
+  "edges": "island",
+  "res": 1,
+  "span": 1,
+  "relief": 1,
+  "snow": 0.6,
+  "hills": 0,
+  "knolls": 0,
+  "drifts": 0,
+  "brook": 0,
+  "terrace": 0,
+  "pad": 0,
+  "flatten": 1,
+  "erosion": 0,
+  "snowColor": "#e6f0fb",
+  "shadeColor": "#AFC3D8",
+  "troddenColor": "#B8A795",
+  "iceColor": "#8FBFD9",
+  "groundColor": "#946E4B",
+  "rockColor": "#55636D",
+  "cx": 6,
+  "cz": -7,
+  "seed": 367,
+  "pads": [
+    {
+      "x": 406.5,
+      "z": -398.5,
+      "w": 10,
+      "d": 6,
+      "y": 4.25
+    },
+    {
+      "x": 427,
+      "z": -398.8,
+      "w": 2.6,
+      "d": 3.8,
+      "y": 4.25
+    },
+    {
+      "x": 431.9,
+      "z": -405.4,
+      "w": 3.4,
+      "d": 4.6,
+      "y": 4.25
+    }
+  ]
+}

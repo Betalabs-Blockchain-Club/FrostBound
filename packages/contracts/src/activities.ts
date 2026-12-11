@@ -524,7 +524,12 @@ export const activityCatalogueFixtures: ActivityUiFixtureState = {
 };
 
 export type LedgerSourceType =
-  RewardSourceType | "tree_spend" | "admin_adjustment";
+  | RewardSourceType
+  | "tree_spend"
+  | "admin_adjustment"
+  | "community_gift"
+  | "community_kitchen"
+  | "cottage_purchase";
 
 export interface ResourceLedgerEntry {
   id: string;

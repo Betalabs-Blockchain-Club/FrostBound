@@ -49,3 +49,47 @@ export async function requestApi<T>(
   }
   return payload;
 }
+
+export type AuthenticatedApiRequest = <T>(
+  path: string,
+  options?: RequestInit,
+) => Promise<T>;
+
+export function createAuthenticatedApiRequest(options: {
+  getToken: (forceRefresh?: boolean) => Promise<string>;
+  fetcher?: typeof fetch;
+  baseUrl?: string;
+}): AuthenticatedApiRequest {
+  return async function requestAuthenticated<T>(
+    path: string,
+    init: RequestInit = {},
+  ): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const headers = new Headers(init.headers);
+      headers.set(
+        "authorization",
+        `Bearer ${await options.getToken(attempt > 0)}`,
+      );
+      if (init.body) headers.set("content-type", "application/json");
+      try {
+        const response = await requestApi<T>(
+          path,
+          { ...init, headers },
+          options.fetcher,
+          options.baseUrl,
+        );
+        return response.data;
+      } catch (error) {
+        if (
+          attempt === 0 &&
+          error instanceof ApiRequestError &&
+          error.code === "SESSION_EXPIRED"
+        ) {
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw new Error("Unreachable API retry state");
+  };
+}

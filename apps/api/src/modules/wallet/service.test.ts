@@ -15,7 +15,7 @@ describe("WalletService — SIWE verification & wallet binding (FB-21)", () => {
     const service = new WalletService({ appOrigin: "http://localhost:5173" });
     const now = new Date("2026-11-24T12:00:00.000Z");
 
-    const challenge = service.issueNonce(
+    const challenge = await service.issueNonce(
       "player_1",
       { address: TEST_ACCOUNT_A.address },
       now,
@@ -53,7 +53,7 @@ describe("WalletService — SIWE verification & wallet binding (FB-21)", () => {
       nonceTtlMs: 60_000,
     });
     const issuedAt = new Date("2026-11-24T12:00:00.000Z");
-    const challenge = service.issueNonce(
+    const challenge = await service.issueNonce(
       "player_1",
       { address: TEST_ACCOUNT_A.address },
       issuedAt,
@@ -70,7 +70,7 @@ describe("WalletService — SIWE verification & wallet binding (FB-21)", () => {
       ),
     ).rejects.toMatchObject({ status: 401, code: "SIWE_NONCE_EXPIRED" });
 
-    const c2 = service.issueNonce(
+    const c2 = await service.issueNonce(
       "player_1",
       { address: TEST_ACCOUNT_A.address },
       issuedAt,
@@ -118,7 +118,7 @@ describe("WalletService — SIWE verification & wallet binding (FB-21)", () => {
     const service = new WalletService({ appOrigin: "http://localhost:5173" });
     const now = new Date("2026-11-24T12:00:00.000Z");
 
-    const c1 = service.issueNonce(
+    const c1 = await service.issueNonce(
       "player_1",
       { address: TEST_ACCOUNT_A.address },
       now,
@@ -130,12 +130,12 @@ describe("WalletService — SIWE verification & wallet binding (FB-21)", () => {
       now,
     );
 
-    expect(() =>
+    await expect(
       service.issueNonce("player_2", { address: TEST_ACCOUNT_A.address }, now),
-    ).toThrow(/already verified/);
+    ).rejects.toThrow(/already verified/);
 
     // Player 1 cannot silently bind a second different wallet
-    const c2 = service.issueNonce(
+    const c2 = await service.issueNonce(
       "player_1",
       { address: TEST_ACCOUNT_B.address },
       now,

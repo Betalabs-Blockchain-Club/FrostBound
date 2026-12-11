@@ -1,12 +1,12 @@
 import type { IncomingMessage } from "node:http";
-import type { PlayerId } from "@frostbound/contracts";
+import type { PlayerId, StaffRole } from "@frostbound/contracts";
 import { ApiRouteError } from "../http/router.js";
 
 export interface AuthenticatedPlayer {
   playerId: PlayerId;
   eligibilityStatus: "eligible" | "pending" | "ineligible";
   accountStatus: "active" | "suspended" | "deleted";
-  roles: readonly string[];
+  roles: readonly StaffRole[];
 }
 
 export interface PlayerSessionResolver {
@@ -82,4 +82,17 @@ export async function requireEligiblePlayer(
     );
   }
   return player;
+}
+
+export function requireStaffRole(
+  player: AuthenticatedPlayer,
+  acceptedRoles: readonly StaffRole[],
+): void {
+  if (!acceptedRoles.some((role) => player.roles.includes(role))) {
+    throw new ApiRouteError(
+      403,
+      "STAFF_ROLE_REQUIRED",
+      "This operation requires an authorized staff role",
+    );
+  }
 }

@@ -1,0 +1,48 @@
+.fb-community-feed {
+  display: grid;
+  gap: var(--fb-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-community-card {
+  display: grid;
+  gap: var(--fb-space-3);
+  min-width: 0;
+  padding: var(--fb-space-5);
+  border: 1px solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-surface-raised);
+}
+.fb-community-card__content {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.fb-community-card__actions,
+.fb-report-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--fb-space-2);
+}
+.fb-report-form input,
+.fb-report-form select {
+  max-width: 100%;
+  min-height: var(--fb-touch-target);
+  padding: var(--fb-space-2);
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius-md);
+  background: var(--fb-color-surface-sunken);
+  color: var(--fb-color-text);
+  font: inherit;
+}
+.fb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

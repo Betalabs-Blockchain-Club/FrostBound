@@ -21,9 +21,35 @@ export const DECORATION_CATEGORIES = [
 export type DecorationCategory = (typeof DECORATION_CATEGORIES)[number];
 
 export type CottageSceneId = "exterior" | "interior";
+export const COTTAGE_HOUSE_MODEL_ID = "porch-front-cottage" as const;
+export type CottageHouseModelId = typeof COTTAGE_HOUSE_MODEL_ID;
+
+export const COTTAGE_DECORATION_MODEL_IDS = [
+  "evergreen-door-wreath",
+  "roofline-string-light-run",
+  "window-candle",
+  "snowman",
+  "wrapped-present-pile",
+  "front-yard-fir-tree",
+] as const;
+export type CottageDecorationModelId =
+  (typeof COTTAGE_DECORATION_MODEL_IDS)[number];
+
+export interface CottageModelTransform {
+  position: readonly [number, number, number];
+  rotation: readonly [number, number, number];
+  scale: number;
+}
 
 export type AnchorType =
-  "roof" | "window" | "door" | "porch" | "yard" | "mantel" | "indoor_tree";
+  | "roof"
+  | "roofline"
+  | "window"
+  | "door"
+  | "porch"
+  | "yard"
+  | "mantel"
+  | "indoor_tree";
 
 export interface CottageAnchor {
   /** Stable ID; market items and saved cottage state refer to it. */
@@ -38,6 +64,8 @@ export interface CottageAnchor {
   pivot: "bottom_center" | "center";
   /** Higher values draw on top of lower ones within a scene. */
   zIndex: number;
+  /** Fixed local transform on the private Polyfork model, when supported. */
+  modelTransform?: CottageModelTransform;
 }
 
 export interface CottageScene {
@@ -48,6 +76,7 @@ export interface CottageScene {
 
 export interface CottageManifest {
   cottageVersion: string;
+  houseModelId: CottageHouseModelId;
   reference: { width: number; height: number; unit: "percent" };
   scaling: "contain";
   scenes: readonly CottageScene[];
@@ -65,7 +94,8 @@ export interface CottageManifest {
 }
 
 export const COTTAGE_MANIFEST: CottageManifest = {
-  cottageVersion: "v1",
+  cottageVersion: "v2",
+  houseModelId: COTTAGE_HOUSE_MODEL_ID,
   reference: { width: 1200, height: 900, unit: "percent" },
   scaling: "contain",
   scenes: [
@@ -84,6 +114,11 @@ export const COTTAGE_MANIFEST: CottageManifest = {
       box: { x: 44, y: 8, width: 12, height: 13 },
       pivot: "bottom_center",
       zIndex: 2,
+      modelTransform: {
+        position: [0, 7.45, 0],
+        rotation: [0, 0, 0],
+        scale: 1,
+      },
     },
     {
       id: "cottage_window_left",
@@ -94,6 +129,11 @@ export const COTTAGE_MANIFEST: CottageManifest = {
       box: { x: 29, y: 52, width: 12, height: 15 },
       pivot: "center",
       zIndex: 1,
+      modelTransform: {
+        position: [-3.98, 1.63, 1.5],
+        rotation: [0, -Math.PI / 2, 0],
+        scale: 1,
+      },
     },
     {
       id: "cottage_window_right",
@@ -104,6 +144,11 @@ export const COTTAGE_MANIFEST: CottageManifest = {
       box: { x: 59, y: 52, width: 12, height: 15 },
       pivot: "center",
       zIndex: 1,
+      modelTransform: {
+        position: [3.98, 1.63, 1.5],
+        rotation: [0, Math.PI / 2, 0],
+        scale: 1,
+      },
     },
     {
       id: "cottage_door_wreath",
@@ -114,6 +159,11 @@ export const COTTAGE_MANIFEST: CottageManifest = {
       box: { x: 45, y: 61, width: 10, height: 12 },
       pivot: "center",
       zIndex: 2,
+      modelTransform: {
+        position: [-1.55, 0.95, 3.64],
+        rotation: [0, 0, 0],
+        scale: 0.55,
+      },
     },
     {
       id: "cottage_porch_lantern",
@@ -124,16 +174,41 @@ export const COTTAGE_MANIFEST: CottageManifest = {
       box: { x: 77, y: 56, width: 8, height: 16 },
       pivot: "bottom_center",
       zIndex: 2,
+      modelTransform: {
+        position: [2.4, 0, 5],
+        rotation: [0, 0, 0],
+        scale: 1,
+      },
     },
     {
       id: "cottage_front_yard",
       label: "Front yard",
       scene: "exterior",
       type: "yard",
-      allowedCategories: ["yard_decor", "lighting"],
+      allowedCategories: ["yard_decor", "lighting", "tree_decor"],
       box: { x: 6, y: 66, width: 16, height: 22 },
       pivot: "bottom_center",
       zIndex: 3,
+      modelTransform: {
+        position: [0, 0, 5.5],
+        rotation: [0, 0, 0],
+        scale: 1,
+      },
+    },
+    {
+      id: "cottage_front_eaves",
+      label: "Front roofline",
+      scene: "exterior",
+      type: "roofline",
+      allowedCategories: ["lighting"],
+      box: { x: 16, y: 33, width: 68, height: 10 },
+      pivot: "bottom_center",
+      zIndex: 2,
+      modelTransform: {
+        position: [0, 0, 3.58],
+        rotation: [0, 0, 0],
+        scale: 1,
+      },
     },
     {
       id: "cottage_hearth_mantel",

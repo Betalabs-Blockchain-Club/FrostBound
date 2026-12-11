@@ -96,6 +96,21 @@ describe("real sign-in on gameplay routes", () => {
     expect(inventory.body.data.playerId).toBe(me.body.data.player.id);
   });
 
+  it("uses only verified staff claims for administrative APIs", async () => {
+    const token = await mint({ frostbound_roles: ["moderator"] });
+    const result = await call("GET", "/v1/admin/context", bearer(token));
+    expect(result.status).toBe(200);
+    expect(result.body.data.roles).toEqual(["moderator"]);
+
+    const ordinaryToken = await mint({ frostbound_roles: ["owner"] });
+    const forbidden = await call(
+      "GET",
+      "/v1/admin/context",
+      bearer(ordinaryToken),
+    );
+    expect(forbidden.status).toBe(403);
+  });
+
   it.each([
     ["no token", {}, 401, "UNAUTHENTICATED"],
     ["garbage token", { authorization: "Bearer nope" }, 401, "UNAUTHENTICATED"],

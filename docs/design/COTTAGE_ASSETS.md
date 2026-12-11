@@ -12,7 +12,7 @@ and never contains coordinates.
 | Cottage scenes | `apps/web/src/assets/cottage/cottage-{exterior,interior}-v1.svg` |
 | Decoration sprites | `apps/web/src/assets/decorations/item_<id>.svg` |
 | Web helpers | `apps/web/src/features/cottage/cottageAssets.ts` |
-| Preview (dev) | `/cottage` |
+| Preview (dev) | `/preview/cottage` |
 
 The current artwork is a **placeholder** that already follows the final
 coordinate system and conventions.
@@ -94,7 +94,7 @@ Run `npm test`.
    exists) with `assetId: "item_<id>"`, a category, and the anchors it fits.
 2. Draw `item_<id>.svg` following the convention above and put it in
    `apps/web/src/assets/decorations/`.
-3. Check it on `/cottage`, then run `npm test`.
+3. Check it on `/preview/cottage`, then run `npm test`.
 
 ## Adding or changing an anchor
 

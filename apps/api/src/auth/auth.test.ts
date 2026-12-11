@@ -90,6 +90,16 @@ describe("Firebase token verifier", () => {
     });
   });
 
+  it("accepts only signed FROSTBOUND staff-role claims", async () => {
+    const { verifier, mint } = await setup();
+    const identity = await verifier.verify(
+      await mint({
+        frostbound_roles: ["moderator", "admin", "owner", "admin"],
+      }),
+    );
+    expect(identity.roles).toEqual(["moderator", "admin"]);
+  });
+
   it("reports unverified email instead of trusting it", async () => {
     const { verifier, mint } = await setup();
     const identity = await verifier.verify(

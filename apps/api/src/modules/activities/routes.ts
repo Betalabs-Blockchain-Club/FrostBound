@@ -67,19 +67,5 @@ export async function handleActivityRoutes(
     return true;
   }
 
-  if (method === "GET" && url.pathname === "/v1/inventory") {
-    const player = await requireEligiblePlayer(request, deps.auth);
-    const data = {
-      playerId: player.playerId,
-      resources: deps.activities.ledger.getBalances(player.playerId),
-      ownedItems: [],
-      totalContributionPoints: deps.activities.getContributionPoints(
-        player.playerId,
-      ),
-    };
-    sendSuccess(response, requestId, data);
-    return true;
-  }
-
   return false;
 }

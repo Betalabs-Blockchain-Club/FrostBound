@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiRequestError, requestApi } from "./api.js";
+import {
+  ApiRequestError,
+  createAuthenticatedApiRequest,
+  requestApi,
+} from "./api.js";
 
 describe("web API client", () => {
   it("returns a shared success envelope", async () => {
@@ -55,5 +59,48 @@ describe("web API client", () => {
     await expect(
       requestApi("/health", {}, fetcher, "http://localhost:3001"),
     ).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  });
+
+  it("refreshes an expired session once and retries with the new bearer token", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code: "SESSION_EXPIRED", message: "Session expired" },
+            requestId: "req_expired",
+          }),
+          { status: 401 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ data: { ok: true }, requestId: "req_ok" }),
+          {
+            status: 200,
+          },
+        ),
+      );
+    const getToken = vi
+      .fn<(forceRefresh?: boolean) => Promise<string>>()
+      .mockResolvedValueOnce("old-token")
+      .mockResolvedValueOnce("new-token");
+    const request = createAuthenticatedApiRequest({
+      getToken,
+      fetcher,
+      baseUrl: "http://localhost:3001",
+    });
+
+    await expect(request<{ ok: boolean }>("/private")).resolves.toEqual({
+      ok: true,
+    });
+    expect(getToken).toHaveBeenNthCalledWith(1, false);
+    expect(getToken).toHaveBeenNthCalledWith(2, true);
+    expect(
+      new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("authorization"),
+    ).toBe("Bearer old-token");
+    expect(
+      new Headers(fetcher.mock.calls[1]?.[1]?.headers).get("authorization"),
+    ).toBe("Bearer new-token");
   });
 });

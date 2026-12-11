@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
+    "db:migrate": "node --import tsx src/db/migrate.ts",
+    "db:smoke": "node --import tsx src/db/persistenceSmoke.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
@@ -14,10 +16,12 @@
   "dependencies": {
     "@frostbound/contracts": "*",
     "jose": "^6.1.0",
+    "pg": "^8.23.1",
     "viem": "^2.58.6"
   },
   "devDependencies": {
     "@types/node": "^22.18.12",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.20.6",
     "vitest": "^5.1.1"
   }

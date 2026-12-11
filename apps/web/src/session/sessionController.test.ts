@@ -118,6 +118,18 @@ describe("session controller", () => {
     );
   });
 
+  it("exposes tokens only while a user session is active", async () => {
+    const { auth, controller, user } = setup([ok(me(true, "Snowfall"))]);
+    expect(() => controller.getAccessToken()).toThrow("Sign in to continue");
+    controller.start();
+    auth.emit(user);
+    await settle();
+    await expect(controller.getAccessToken()).resolves.toBe("cached-token");
+    await expect(controller.getAccessToken(true)).resolves.toBe("fresh-token");
+    await controller.signOut();
+    expect(() => controller.getAccessToken()).toThrow("Sign in to continue");
+  });
+
   it("sends new players to onboarding, then into the game", async () => {
     const { auth, controller, user, fetcher } = setup([
       ok(me(false)),

@@ -47,6 +47,7 @@ const SIMPLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function createSessionController(deps: SessionControllerDeps) {
   let state: SessionState = { status: "loading" };
   let api: PlayerApi | null = null;
+  let currentUser: AuthUser | null = null;
   let pendingNotice: SignedOutNotice | undefined;
   let awaitingLink = false;
   let linkHandled = false;
@@ -157,10 +158,12 @@ export function createSessionController(deps: SessionControllerDeps) {
       }
       return deps.auth.onUserChanged((user) => {
         if (user) {
+          currentUser = user;
           api = deps.createApi(user);
           void loadPlayer();
           return;
         }
+        currentUser = null;
         api = null;
         if (awaitingLink) return;
         const notice = pendingNotice;
@@ -224,6 +227,11 @@ export function createSessionController(deps: SessionControllerDeps) {
     },
 
     retry: () => loadPlayer(),
+
+    getAccessToken: (forceRefresh = false) => {
+      if (!currentUser) throw new Error("Sign in to continue");
+      return currentUser.getIdToken(forceRefresh);
+    },
 
     signOut: () => endSession("signedOut"),
   };
