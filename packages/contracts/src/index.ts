@@ -7,6 +7,7 @@ export * from "./purchases.js";
 export * from "./wallet.js";
 export * from "./village.js";
 export * from "./cottage.js";
+export * from "./villageState.js";
 
 export type ISODateTime = string;
 export type PlayerId = string;

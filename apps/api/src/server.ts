@@ -28,6 +28,8 @@ import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
 import { PurchaseService } from "./modules/purchases/service.js";
 import { handleWalletRoutes } from "./modules/wallet/routes.js";
 import { WalletService } from "./modules/wallet/service.js";
+import { handleVillageRoutes } from "./modules/village/routes.js";
+import { VillageStateService } from "./modules/village/service.js";
 import { HttpError } from "./http.js";
 import type { PlayerRepository } from "./players/repository.js";
 import {
@@ -56,6 +58,7 @@ export interface ApiServerDeps {
 
   activities?: ActivityService | undefined;
   progression?: ProgressionService | undefined;
+  village?: VillageStateService | undefined;
   wallet?: WalletService | undefined;
   distribution?: AllocationService | undefined;
   market?: MarketService | undefined;
@@ -183,6 +186,9 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
   const auth = deps.auth ?? new InMemorySessionResolver();
   const activities = deps.activities ?? new ActivityService();
   const progression = deps.progression ?? new ProgressionService(activities);
+  const village =
+    deps.village ??
+    new VillageStateService(progression, deps.now ?? (() => new Date()));
   const wallet = deps.wallet ?? new WalletService();
   const distribution =
     deps.distribution ??
@@ -248,6 +254,10 @@ export function createApiServer(deps: ApiServerDeps = {}): Server {
             now: deps.now,
           })
         ) {
+          return;
+        }
+
+        if (await handleVillageRoutes(ctx, { village })) {
           return;
         }
 

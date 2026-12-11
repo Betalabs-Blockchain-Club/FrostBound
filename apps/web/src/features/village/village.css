@@ -1,0 +1,272 @@
+/* Village map experience (FB-10). Values come from tokens.css. */
+.village {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: var(--fb-space-6);
+  align-items: start;
+}
+.village-main {
+  position: relative;
+  min-width: 0;
+}
+
+/* ---- Map ------------------------------------------------------- */
+.village-viewport {
+  overflow: hidden;
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-lg);
+  background: var(--fb-color-bg-deep);
+  box-shadow: var(--fb-shadow-lg);
+}
+.village-stage {
+  position: relative;
+  width: 100%;
+}
+.village-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.village-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: var(--fb-z-hotspots);
+}
+.village-hotspot {
+  position: absolute;
+  padding: 0;
+  border: var(--fb-border-width-strong) solid transparent;
+  border-radius: var(--fb-radius-md);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--fb-duration-fast) var(--fb-ease-out),
+    box-shadow var(--fb-duration-fast) var(--fb-ease-out),
+    background-color var(--fb-duration-fast) var(--fb-ease-out);
+}
+.village-hotspot:hover,
+.village-hotspot:focus-visible {
+  border-color: var(--fb-color-accent);
+  border-style: dashed;
+  background: rgb(246 215 141 / 0.08);
+  box-shadow: var(--fb-glow-accent);
+}
+.village-hotspot:focus-visible {
+  outline: var(--fb-focus-width) solid var(--fb-color-focus-ring);
+  outline-offset: var(--fb-space-1);
+}
+.village-hotspot.is-selected {
+  border-color: var(--fb-color-accent);
+  border-style: solid;
+  background: rgb(246 215 141 / 0.12);
+  box-shadow: var(--fb-glow-accent);
+}
+.village-hotspot-label {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: var(--fb-space-1) var(--fb-space-2);
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-color-surface);
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-xs);
+  font-weight: var(--fb-weight-semibold);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 50%);
+  transition: opacity var(--fb-duration-fast) var(--fb-ease-out);
+}
+.village-hotspot:hover .village-hotspot-label,
+.village-hotspot:focus-visible .village-hotspot-label,
+.village-hotspot.is-selected .village-hotspot-label {
+  opacity: 1;
+}
+.village-hotspot.is-disabled .village-hotspot-label {
+  color: var(--fb-color-text-muted);
+}
+
+/* ---- Location panel (side panel on wide screens) --------------- */
+.village-panel {
+  position: absolute;
+  top: var(--fb-space-4);
+  right: var(--fb-space-4);
+  z-index: var(--fb-z-panel);
+  width: min(22rem, calc(100% - var(--fb-space-8)));
+  max-height: calc(100% - var(--fb-space-8));
+  overflow-y: auto;
+  border-radius: var(--fb-radius-lg);
+}
+.village-panel.is-left {
+  right: auto;
+  left: var(--fb-space-4);
+}
+.village-panel:focus {
+  outline: none;
+}
+.village-panel:focus-visible {
+  outline: var(--fb-focus-width) solid var(--fb-color-focus-ring);
+  outline-offset: var(--fb-focus-offset);
+}
+.village-panel-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-space-2);
+}
+.village-panel-description,
+.village-panel-note {
+  margin: 0;
+}
+.village-panel-note {
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-sm);
+}
+.village-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-space-2);
+}
+
+/* ---- Location list --------------------------------------------- */
+.village-list h2 {
+  margin: 0 0 var(--fb-space-3);
+  font-size: var(--fb-text-lg);
+}
+.village-list ul {
+  display: grid;
+  gap: var(--fb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.village-list-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 var(--fb-space-2);
+  width: 100%;
+  min-height: var(--fb-touch-target);
+  padding: var(--fb-space-2) var(--fb-space-3);
+  border: var(--fb-border-width) solid var(--fb-color-border-subtle);
+  border-radius: var(--fb-radius-md);
+  background: var(--fb-color-surface);
+  color: var(--fb-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.village-list-item:hover {
+  background: var(--fb-color-surface-hover);
+}
+.village-list-item:focus-visible {
+  outline: var(--fb-focus-width) solid var(--fb-color-focus-ring);
+  outline-offset: var(--fb-space-1);
+}
+.village-list-item.is-selected {
+  border-color: var(--fb-color-accent);
+}
+.village-list-name {
+  font-weight: var(--fb-weight-semibold);
+}
+.village-list-tagline {
+  grid-column: 1;
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-sm);
+}
+.village-list-item .fb-badge {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+/* ---- Tablets: list below the map ------------------------------- */
+@media (max-width: 960px) {
+  .village {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .village-list ul {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+}
+
+/* ---- Phones: pannable map, bottom-sheet panel ------------------ */
+@media (max-width: 720px) {
+  /* Keep hotspots tappable: the map keeps a minimum width and pans
+     sideways. Panning moves the view only; world objects never move. */
+  .village-viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .village-stage {
+    min-width: 45rem;
+  }
+  .village-panel,
+  .village-panel.is-left {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 65vh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--fb-radius-lg) var(--fb-radius-lg) 0 0;
+  }
+  .village-panel .fb-panel {
+    border-radius: var(--fb-radius-lg) var(--fb-radius-lg) 0 0;
+  }
+  .village.has-panel .village-list {
+    padding-bottom: 65vh;
+  }
+}
+
+/* ---- Milestone overlays and lighting (FB-11) ------------------- */
+.village-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: var(--fb-z-effects);
+  pointer-events: none;
+}
+.village-overlay {
+  position: absolute;
+  object-fit: fill;
+  user-select: none;
+}
+.village-lighting {
+  position: absolute;
+  inset: 0;
+  transition: background var(--fb-duration-normal) var(--fb-ease-out);
+}
+.village-lighting_dim {
+  background: rgb(5 9 20 / 0.3);
+}
+.village-lighting_warm {
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgb(246 215 141 / 0.08),
+    transparent 60%
+  );
+}
+.village-lighting_festival {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    rgb(246 215 141 / 0.2),
+    transparent 65%
+  );
+  animation: village-twinkle 3.2s ease-in-out infinite alternate;
+}
+@keyframes village-twinkle {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .village-lighting_festival {
+    animation: none;
+  }
+}
