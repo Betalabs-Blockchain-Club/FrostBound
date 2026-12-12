@@ -21,13 +21,30 @@ import {
 import {
   Box3,
   Color,
+  Mesh,
   NoToneMapping,
   Raycaster,
   SRGBColorSpace,
   type Object3D,
   Vector3,
 } from "three";
+import type {
+  PlayerInventorySnapshot,
+  ResourceBalance,
+} from "@frostbound/contracts";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import {
+  FOCUSED_ENVIRONMENT_ASSETS,
+  focusedEnvironmentUrl,
+  locationForFeaturePath,
+  polyforkAssetUrl,
+} from "./focusedEnvironments.js";
+import {
+  FOCUSED_ENVIRONMENT_COMPOSITIONS,
+  type EnvironmentPlacement,
+} from "./environmentCompositions.js";
+import type { ActivitiesApi } from "../activities/api.js";
+import type { PlayerSpacesApi } from "../playerSpaces/api.js";
 import {
   canOccupy,
   movementDirection,
@@ -35,6 +52,7 @@ import {
 } from "./navigation.js";
 import {
   INITIAL_VILLAGE_LOCATION_INTERACTION_STATE,
+  VILLAGE_GAMEPLAY_DESTINATIONS,
   VILLAGE_LOCATIONS,
   activateNearbyVillageLocation,
   findNearbyVillageLocation,
@@ -44,7 +62,6 @@ import {
   type ResolvedVillageLocation,
   type VillageLocation,
   type VillageLocationId,
-  type VillageLocationPath,
 } from "./locations.js";
 import "./village-3d.css";
 
@@ -169,10 +186,9 @@ function OriginalScene({
   const nearbyLocationId = useRef<VillageLocationId | null>(null);
   const desiredTarget = useRef(new Vector3());
   const targetShift = useRef(new Vector3());
+  const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const { camera } = useThree();
-  const focusLocation = locations.find(
-    ({ location }) => location.id === focusedLocationId,
-  );
+  const focused = focusedLocationId !== null;
 
   useEffect(() => {
     const idle = actions.Idle;
@@ -194,9 +210,34 @@ function OriginalScene({
     }
   }, [camera, spawn]);
 
+  useEffect(() => {
+    if (focused) {
+      if (!savedView.current) {
+        savedView.current = {
+          position: camera.position.clone(),
+          target: controls.current?.target.clone() ?? new Vector3(),
+        };
+      }
+      if (controls.current) controls.current.enabled = false;
+      return;
+    }
+    if (savedView.current) {
+      camera.position.copy(savedView.current.position);
+      camera.lookAt(savedView.current.target);
+      if (controls.current) {
+        controls.current.target.copy(savedView.current.target);
+        controls.current.enabled = true;
+        controls.current.update();
+      }
+      savedView.current = null;
+    } else if (controls.current) {
+      controls.current.enabled = true;
+    }
+  }, [camera, focused]);
+
   useFrame((state, delta) => {
     const current = position.current;
-    if (!focusLocation) {
+    if (!focused) {
       const input = state.gl.domElement.dataset;
       const forward =
         Number(input.moveForward ?? 0) - Number(input.moveBackward ?? 0);
@@ -221,20 +262,20 @@ function OriginalScene({
       }
     }
 
-    const nearby = findNearbyVillageLocation(current, locations);
-    if (nearby !== nearbyLocationId.current) {
-      nearbyLocationId.current = nearby;
-      onNearbyLocationChange(nearby);
+    if (!focused) {
+      const nearby = findNearbyVillageLocation(current, locations);
+      if (nearby !== nearbyLocationId.current) {
+        nearbyLocationId.current = nearby;
+        onNearbyLocationChange(nearby);
+      }
     }
 
-    if (controls.current) {
-      const target = focusLocation
-        ? focusLocation.focusPoint
-        : desiredTarget.current.set(
-            current.x,
-            current.y + EYE_HEIGHT,
-            current.z,
-          );
+    if (!focused && controls.current) {
+      const target = desiredTarget.current.set(
+        current.x,
+        current.y + EYE_HEIGHT,
+        current.z,
+      );
       const shift = targetShift.current
         .copy(target)
         .sub(controls.current.target);
@@ -251,22 +292,32 @@ function OriginalScene({
     <>
       <hemisphereLight args={["#e8f2ff", "#687386", 1.7]} />
       <directionalLight
+        castShadow
         color="#fff0d6"
         intensity={2.2}
         position={[-12, 26, 18]}
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
+        shadow-camera-far={64}
+        shadow-bias={-0.0002}
       />
       <directionalLight
         color="#c5dcff"
         intensity={0.75}
         position={[24, 15, -20]}
       />
-      <primitive object={scene} dispose={null} />
+      <primitive object={scene} dispose={null} visible={!focused} />
       <LocationHotspotProjector
         locations={locations}
         hotspotElements={hotspotElements}
       />
       <OrbitControls
         ref={controls}
+        enabled={!focused}
         enableDamping
         dampingFactor={0.08}
         enablePan={false}
@@ -280,6 +331,134 @@ function OriginalScene({
       />
       <NavigationSurface />
     </>
+  );
+}
+
+function FramedPolyforkModel({
+  locationId,
+  children,
+  frameRadius,
+  targetY,
+}: {
+  locationId: VillageLocationId;
+  children: ReactNode;
+  frameRadius: number;
+  targetY: number;
+}) {
+  const asset = FOCUSED_ENVIRONMENT_ASSETS[locationId];
+  const camera = useThree((state) => state.camera);
+  const controls = useRef<OrbitControlsImpl>(null);
+  const transitionComplete = useRef(false);
+  const destination = useMemo(
+    () => new Vector3(0, targetY + frameRadius * 0.42, frameRadius * 2.4),
+    [frameRadius, targetY],
+  );
+  const target = useMemo(() => new Vector3(0, targetY, 0), [targetY]);
+
+  useFrame((_, delta) => {
+    if (transitionComplete.current) return;
+    const alpha = 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
+    camera.position.lerp(destination, alpha);
+    if (controls.current) {
+      controls.current.target.lerp(target, alpha);
+      controls.current.update();
+    }
+    if (
+      camera.position.distanceToSquared(destination) < 0.0025 &&
+      (!controls.current ||
+        controls.current.target.distanceToSquared(target) < 0.0025)
+    ) {
+      transitionComplete.current = true;
+    }
+  });
+
+  return (
+    <>
+      <color attach="background" args={["#9fb6c9"]} />
+      <hemisphereLight args={["#e8f2ff", "#687386", 1.7]} />
+      <directionalLight
+        color="#fff0d6"
+        intensity={2.2}
+        position={[-12, 26, 18]}
+      />
+      <directionalLight
+        color="#c5dcff"
+        intensity={0.75}
+        position={[24, 15, -20]}
+      />
+      <group
+        name={`focused-environment-${locationId}`}
+        userData={{ asset: asset.file }}
+      >
+        {children}
+      </group>
+      <OrbitControls
+        ref={controls}
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        enablePan
+        minDistance={Math.max(2, frameRadius * 0.7)}
+        maxDistance={Math.max(32, frameRadius * 6)}
+        maxPolarAngle={Math.PI / 1.95}
+      />
+    </>
+  );
+}
+
+function FocusedEnvironmentPlacement({
+  placement,
+}: {
+  placement: EnvironmentPlacement;
+}) {
+  const { scene } = useGLTF(polyforkAssetUrl(placement.file));
+  const model = useMemo(() => {
+    const clone = scene.clone(true);
+    clone.traverse((object) => {
+      if (object instanceof Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    return clone;
+  }, [scene]);
+  const rotation = (placement.rotation ?? [0, 0, 0]).map(
+    (degrees) => (degrees * Math.PI) / 180,
+  ) as [number, number, number];
+  return (
+    <primitive
+      object={model}
+      position={placement.position}
+      rotation={rotation}
+      scale={placement.scale ?? 1}
+      dispose={null}
+    />
+  );
+}
+
+function FocusedEnvironment({ locationId }: { locationId: VillageLocationId }) {
+  const composition = FOCUSED_ENVIRONMENT_COMPOSITIONS[locationId];
+  const placements = [
+    {
+      ...FOCUSED_ENVIRONMENT_ASSETS[locationId],
+      position: [0, 0, 0] as const,
+      scale: composition.mainScale ?? 1,
+    },
+    ...composition.placements,
+  ];
+  return (
+    <FramedPolyforkModel
+      locationId={locationId}
+      frameRadius={composition.frameRadius}
+      targetY={composition.targetY}
+    >
+      {placements.map((placement, index) => (
+        <FocusedEnvironmentPlacement
+          key={`${placement.file}-${index}`}
+          placement={placement}
+        />
+      ))}
+    </FramedPolyforkModel>
   );
 }
 
@@ -355,6 +534,7 @@ function LocationHotspots({
           ]
             .filter(Boolean)
             .join(" ")}
+          data-location-id={location.id}
           aria-pressed={selectedLocationId === location.id}
           aria-label={`${location.label}: ${location.description}`}
           onClick={() => onSelect(location.id)}
@@ -369,50 +549,142 @@ function LocationHotspots({
   );
 }
 
-function LocationContextPanel({
-  location,
-  onClose,
-  onOpen,
+export function VillageGameplayTools({
+  spacesApi,
+  activitiesApi,
+  onNavigate,
+  cottageVisitingEnabled,
+  optionalFeatures,
+  isStaff,
 }: {
-  location: VillageLocation;
-  onClose: () => void;
-  onOpen: (id: VillageLocationId) => void;
+  spacesApi: PlayerSpacesApi;
+  activitiesApi: ActivitiesApi;
+  onNavigate: (path: string) => void;
+  cottageVisitingEnabled: boolean;
+  optionalFeatures?: {
+    postOffice: boolean;
+    secretSanta: boolean;
+    kitchen: boolean;
+  };
+  isStaff?: boolean;
 }) {
+  const [balances, setBalances] = useState<ResourceBalance[] | null>(null);
+  const [inventory, setInventory] = useState<PlayerInventorySnapshot | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const [activityList, owned] = await Promise.all([
+          activitiesApi.listActivities(),
+          spacesApi.getInventory(),
+        ]);
+        if (!active) return;
+        setBalances(activityList.balances);
+        setInventory(owned);
+        setError(null);
+      } catch (cause) {
+        if (active)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Your village account summary could not be loaded.",
+          );
+      }
+    };
+    void load();
+    const timer = window.setInterval(
+      () => setRefresh((value) => value + 1),
+      30_000,
+    );
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [activitiesApi, refresh, spacesApi]);
+
+  const snowflakes =
+    balances === null
+      ? null
+      : (balances.find((balance) => balance.resource === "snowflakes")
+          ?.quantity ?? 0);
+  const ownedItemCount = inventory?.ownedItems.reduce(
+    (total, item) => total + item.quantity,
+    0,
+  );
+
   return (
-    <aside
-      className="fb-3d-location-panel"
-      aria-label={`${location.title} location panel`}
-      aria-live="polite"
-    >
-      <button
-        type="button"
-        className="fb-3d-location-panel__close"
-        aria-label="Close location details"
-        onClick={onClose}
-      >
-        ×
-      </button>
-      <p className="fb-eyebrow">Village location</p>
-      <h2>{location.title}</h2>
-      <p>{location.description}</p>
-      {location.kind === "contextual" && (
-        <p className="fb-3d-location-panel__note">
-          This feature has no physical building in the original scene.
-        </p>
-      )}
-      <div className="fb-3d-location-panel__actions">
+    <div className="fb-3d-gameplay-tools">
+      <div className="fb-3d-account-summary" aria-label="Your village account">
+        <span aria-live="polite">
+          ❄ Snowflakes:{" "}
+          {snowflakes === null
+            ? error
+              ? "Unavailable"
+              : "Loading…"
+            : snowflakes}
+        </span>
+        <button type="button" onClick={() => onNavigate("/inventory")}>
+          Inventory:{" "}
+          {ownedItemCount === undefined
+            ? error
+              ? "Unavailable"
+              : "Loading…"
+            : ownedItemCount}
+        </button>
         <button
           type="button"
-          className="fb-btn-primary"
-          onClick={() => onOpen(location.id)}
+          className="fb-3d-account-summary__refresh"
+          aria-label="Refresh snowflakes and inventory"
+          onClick={() => setRefresh((value) => value + 1)}
         >
-          {location.featureLabel}
-        </button>
-        <button type="button" className="secondary" onClick={onClose}>
-          Keep exploring
+          ↻
         </button>
       </div>
-    </aside>
+      {error && (
+        <p className="fb-3d-gameplay-error" role="status">
+          Account summary unavailable. {error}
+        </p>
+      )}
+      <details className="fb-3d-inworld-menu">
+        <summary>Village guide</summary>
+        <nav className="fb-3d-feature-nav" aria-label="Village features">
+          {[
+            ...VILLAGE_GAMEPLAY_DESTINATIONS,
+            { label: "Community", path: "/community" },
+            { label: "Profile", path: "/profile" },
+            { label: "Account & wallet", path: "/wallet" },
+            ...(optionalFeatures?.postOffice
+              ? [{ label: "Post Office", path: "/post-office" }]
+              : []),
+            ...(optionalFeatures?.secretSanta
+              ? [{ label: "Secret Santa", path: "/secret-santa" }]
+              : []),
+            ...(optionalFeatures?.kitchen
+              ? [{ label: "Kitchen", path: "/kitchen" }]
+              : []),
+            ...(isStaff ? [{ label: "Moderation", path: "/admin" }] : []),
+          ].map((destination) => (
+            <button
+              type="button"
+              key={destination.path}
+              onClick={() => onNavigate(destination.path)}
+            >
+              {destination.label}
+            </button>
+          ))}
+          {cottageVisitingEnabled && (
+            <button type="button" onClick={() => onNavigate("/visit-cottage")}>
+              Visit a public cottage
+            </button>
+          )}
+        </nav>
+      </details>
+    </div>
   );
 }
 
@@ -466,7 +738,7 @@ class SceneErrorBoundary extends Component<
     if (this.state.error) {
       return (
         <div className="fb-3d-error" role="alert">
-          <strong>The village could not be loaded.</strong>
+          <strong>The 3D view could not be loaded.</strong>
           <span>{this.state.error.message}</span>
           <button type="button" onClick={this.props.onRetry}>
             Retry loading
@@ -535,17 +807,42 @@ function TouchJoystick({
 }
 
 export function Village3DScreen({
+  playerName,
   onExit,
   onNavigate,
+  featurePath,
+  featurePanel,
+  onSignOut,
+  onProfile,
+  spacesApi,
+  activitiesApi,
+  cottageVisitingEnabled = false,
+  optionalFeatures,
+  isStaff = false,
 }: {
+  playerName: string;
   onExit: () => void;
-  onNavigate: (path: VillageLocationPath) => void;
+  onNavigate: (path: string) => void;
+  featurePath: string;
+  featurePanel: ReactNode | null;
+  onSignOut: () => void;
+  onProfile: () => void;
+  spacesApi?: PlayerSpacesApi;
+  activitiesApi?: ActivitiesApi;
+  cottageVisitingEnabled?: boolean;
+  optionalFeatures?: {
+    postOffice: boolean;
+    secretSanta: boolean;
+    kitchen: boolean;
+  };
+  isStaff?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [locationState, dispatchLocation] = useReducer(
     villageLocationInteractionReducer,
     INITIAL_VILLAGE_LOCATION_INTERACTION_STATE,
   );
+  const locationSelectionRoute = useRef<string | null>(null);
   const inputRef = useRef<MovementInput & { backward: number; left: number }>({
     forward: 0,
     strafe: 0,
@@ -560,6 +857,48 @@ export function Village3DScreen({
   const selectedLocation = VILLAGE_LOCATIONS.find(
     ({ id }) => id === locationState.selectedLocationId,
   );
+  const featureLocation = locationForFeaturePath(featurePath);
+
+  useEffect(() => {
+    if (!featureLocation) {
+      locationSelectionRoute.current = null;
+      dispatchLocation({ type: "dismiss" });
+      return;
+    }
+    if (locationSelectionRoute.current === featurePath) {
+      locationSelectionRoute.current = null;
+      return;
+    }
+    locationSelectionRoute.current = null;
+    dispatchLocation({ type: "select", locationId: featureLocation });
+  }, [featureLocation, featurePath]);
+  const panelDestinations: Array<[string, string]> = [
+    ["Market", "/market"],
+    ["Inventory", "/inventory"],
+    ["Cottage", "/cottage"],
+    ["Profile", "/profile"],
+    ["Diary", "/diary"],
+    ["Wishing Well", "/wishes"],
+    ["Activities & Quests", "/activities"],
+    ["Leaderboard & Achievements", "/leaderboard"],
+    ["Village Tree", "/tree"],
+    ["Observatory", "/observatory"],
+    ["Community", "/community"],
+    ["Wallet", "/wallet"],
+    ...(cottageVisitingEnabled
+      ? [["Visit Cottage", "/visit-cottage"] as [string, string]]
+      : []),
+    ...(optionalFeatures?.postOffice
+      ? [["Post Office", "/post-office"] as [string, string]]
+      : []),
+    ...(optionalFeatures?.secretSanta
+      ? [["Secret Santa", "/secret-santa"] as [string, string]]
+      : []),
+    ...(optionalFeatures?.kitchen
+      ? [["Kitchen", "/kitchen"] as [string, string]]
+      : []),
+    ...(isStaff ? [["Moderation", "/admin"] as [string, string]] : []),
+  ];
 
   const updateCanvasInputs = useCallback(() => {
     const canvas = containerRef.current?.querySelector("canvas");
@@ -573,6 +912,18 @@ export function Village3DScreen({
       Math.max(inputRef.current.strafe, joystick.current.x),
     );
   }, []);
+
+  const openLocation = useCallback(
+    (locationId: VillageLocationId) => {
+      const location = VILLAGE_LOCATIONS.find(({ id }) => id === locationId);
+      if (!location) throw new Error(`Unknown village location: ${locationId}`);
+      locationSelectionRoute.current = location.path;
+      dispatchLocation({ type: "select", locationId });
+      navigateToVillageLocation(locationId, onNavigate);
+    },
+    [onNavigate],
+  );
+  const selectLocation = openLocation;
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent, pressed: boolean) => {
@@ -588,9 +939,7 @@ export function Village3DScreen({
       if (
         pressed &&
         key === "e" &&
-        activateNearbyVillageLocation(nearbyLocationId.current, (id) =>
-          dispatchLocation({ type: "select", locationId: id }),
-        )
+        activateNearbyVillageLocation(nearbyLocationId.current, openLocation)
       ) {
         event.preventDefault();
         return;
@@ -620,7 +969,7 @@ export function Village3DScreen({
       window.removeEventListener("blur", clear);
       clear();
     };
-  }, [updateCanvasInputs]);
+  }, [openLocation, updateCanvasInputs]);
 
   const moveTouch = useCallback(
     (x: number, y: number) => {
@@ -635,25 +984,21 @@ export function Village3DScreen({
       dispatchLocation({ type: "approach", locationId }),
     [],
   );
-  const selectLocation = useCallback(
-    (locationId: VillageLocationId) =>
-      dispatchLocation({ type: "select", locationId }),
-    [],
-  );
-  const dismissLocation = useCallback(
-    () => dispatchLocation({ type: "dismiss" }),
-    [],
-  );
-  const openLocation = useCallback(
-    (locationId: VillageLocationId) =>
-      navigateToVillageLocation(locationId, onNavigate),
-    [onNavigate],
-  );
-
   const retry = useCallback(() => {
-    useGLTF.clear(SCENE_URL);
+    if (!selectedLocation) {
+      useGLTF.clear(SCENE_URL);
+    } else if (selectedLocation.id === "ice-rink") {
+      for (const filename of [
+        "ice-rink-tile.glb",
+        "rink-board-run.glb",
+        "pair-of-ice-skates.glb",
+      ])
+        useGLTF.clear(polyforkAssetUrl(filename));
+    } else {
+      useGLTF.clear(focusedEnvironmentUrl(selectedLocation.id));
+    }
     setAttempt((value) => value + 1);
-  }, []);
+  }, [selectedLocation]);
 
   return (
     <section
@@ -663,22 +1008,52 @@ export function Village3DScreen({
     >
       <header className="fb-3d-header">
         <div>
-          <p className="fb-eyebrow">Original Polyfork scene · Phase 2</p>
+          <p className="fb-eyebrow">FROSTBOUND · Polyfork Village</p>
           <h1 id="fb-3d-title" className="fb-page-title">
-            Explore the Village
+            Winter Village
           </h1>
-          <p className="fb-page-description">
-            Walk the original, fixed winter village. Buildings and terrain
-            remain exactly as authored.
-          </p>
         </div>
-        <button type="button" className="secondary" onClick={onExit}>
-          Return to 2D map
-        </button>
+        <div className="fb-3d-player-menu">
+          <span aria-label="Signed in player">{playerName}</span>
+          <button type="button" className="secondary" onClick={onProfile}>
+            Account
+          </button>
+          <button type="button" className="secondary" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
       </header>
+
+      {spacesApi && activitiesApi && (
+        <VillageGameplayTools
+          spacesApi={spacesApi}
+          activitiesApi={activitiesApi}
+          onNavigate={onNavigate}
+          cottageVisitingEnabled={cottageVisitingEnabled}
+          {...(optionalFeatures ? { optionalFeatures } : {})}
+          isStaff={isStaff}
+        />
+      )}
 
       <div
         className="fb-3d-world"
+        data-focused-location-id={locationState.selectedLocationId ?? undefined}
+        data-focused-asset={
+          locationState.selectedLocationId
+            ? FOCUSED_ENVIRONMENT_ASSETS[locationState.selectedLocationId].file
+            : undefined
+        }
+        data-focused-assets={
+          locationState.selectedLocationId
+            ? [
+                FOCUSED_ENVIRONMENT_ASSETS[locationState.selectedLocationId]
+                  .file,
+                ...FOCUSED_ENVIRONMENT_COMPOSITIONS[
+                  locationState.selectedLocationId
+                ].placements.map(({ file }) => file),
+              ].join(",")
+            : undefined
+        }
         tabIndex={0}
         aria-label="Village exploration controls"
         aria-describedby="fb-3d-help"
@@ -690,6 +1065,7 @@ export function Village3DScreen({
       >
         <SceneErrorBoundary key={attempt} onRetry={retry}>
           <Canvas
+            shadows={Boolean(selectedLocation)}
             dpr={[1, 1.5]}
             camera={{ fov: 42, near: 0.1, far: 240, position: [30, 22, 30] }}
             gl={{ antialias: false, powerPreference: "high-performance" }}
@@ -705,16 +1081,24 @@ export function Village3DScreen({
                 onNearbyLocationChange={updateNearbyLocation}
                 hotspotElements={hotspotElements}
               />
+              {selectedLocation && (
+                <FocusedEnvironment
+                  key={selectedLocation.id}
+                  locationId={selectedLocation.id}
+                />
+              )}
             </Suspense>
           </Canvas>
           <SceneLoading />
         </SceneErrorBoundary>
-        <LocationHotspots
-          hotspotElements={hotspotElements}
-          nearbyLocationId={locationState.nearbyLocationId}
-          selectedLocationId={locationState.selectedLocationId}
-          onSelect={selectLocation}
-        />
+        {!selectedLocation && (
+          <LocationHotspots
+            hotspotElements={hotspotElements}
+            nearbyLocationId={locationState.nearbyLocationId}
+            selectedLocationId={locationState.selectedLocationId}
+            onSelect={selectLocation}
+          />
+        )}
         {locationState.nearbyLocationId && !selectedLocation && (
           <div className="fb-3d-approach" role="status" aria-live="polite">
             <span>
@@ -733,7 +1117,7 @@ export function Village3DScreen({
               onClick={() =>
                 activateNearbyVillageLocation(
                   locationState.nearbyLocationId,
-                  selectLocation,
+                  openLocation,
                 )
               }
             >
@@ -741,25 +1125,62 @@ export function Village3DScreen({
             </button>
           </div>
         )}
-        {selectedLocation && (
-          <LocationContextPanel
-            location={selectedLocation}
-            onClose={dismissLocation}
-            onOpen={openLocation}
-          />
+        {optionalFeatures?.postOffice && (
+          <button type="button" onClick={() => onNavigate("/post-office")}>
+            Post Office
+          </button>
         )}
-        <button
-          type="button"
-          className="fb-3d-cottage-access"
-          onClick={() => selectLocation("your-cottage")}
-        >
-          Your Cottage
-        </button>
+        {optionalFeatures?.secretSanta && (
+          <button type="button" onClick={() => onNavigate("/secret-santa")}>
+            Secret Santa
+          </button>
+        )}
+        {optionalFeatures?.kitchen && (
+          <button type="button" onClick={() => onNavigate("/kitchen")}>
+            Kitchen
+          </button>
+        )}
+        {isStaff && (
+          <button type="button" onClick={() => onNavigate("/admin")}>
+            Moderation
+          </button>
+        )}
+        {!selectedLocation && (
+          <button
+            type="button"
+            className="fb-3d-cottage-access"
+            onClick={() => selectLocation("your-cottage")}
+          >
+            Your Cottage
+          </button>
+        )}
+        {selectedLocation && (
+          <button type="button" className="fb-3d-back" onClick={() => onExit()}>
+            ← Back to Village
+          </button>
+        )}
         <TouchJoystick onChange={moveTouch} />
-        <div className="fb-3d-compass" aria-hidden="true">
-          Drag to look · scroll/pinch to zoom
-        </div>
+        {!selectedLocation && (
+          <div className="fb-3d-compass" aria-hidden="true">
+            Drag to look · scroll/pinch to zoom
+          </div>
+        )}
       </div>
+
+      {featurePanel && (
+        <section className="fb-3d-feature-panel" aria-label="Village feature">
+          <nav className="fb-3d-panel-nav" aria-label="Switch village feature">
+            {panelDestinations.map(([label, path]) => (
+              <button type="button" key={path} onClick={() => onNavigate(path)}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          <Suspense fallback={<p role="status">Opening village feature…</p>}>
+            {featurePanel}
+          </Suspense>
+        </section>
+      )}
 
       <p id="fb-3d-help" className="fb-3d-help">
         <span>

@@ -5,41 +5,100 @@ import {
   type Me,
   type OptionalFeatureFlags,
 } from "@frostbound/contracts";
-import { ActivitiesScreen } from "../activities/ActivitiesScreen.js";
 import { createActivitiesApi } from "../activities/api.js";
 import { ProfileForm } from "../profile/ProfileForm.js";
 import type { SessionController } from "../../session/sessionController.js";
 import { AppShell, NotFoundScreen } from "./AppShell.js";
-import { CottageScreen } from "../playerSpaces/CottageScreen.js";
-import { DiaryScreen } from "../playerSpaces/DiaryScreen.js";
-import { InventoryScreen } from "../playerSpaces/InventoryScreen.js";
+import { APP_ROUTES } from "./routes.js";
 import { createPlayerSpacesApi } from "../playerSpaces/api.js";
-import { WishesScreen } from "../playerSpaces/WishesScreen.js";
-import { VillageScreen } from "../village/VillageScreen.js";
 import { LoadingState } from "../../components/ui/index.js";
-import { AdminScreen } from "../admin/AdminScreen.js";
-import { CommunityScreen } from "../community/CommunityScreen.js";
 import { createCommunityApi } from "../community/api.js";
 import { ApiRequestError } from "../../lib/api.js";
 import "../admin/admin.css";
 import "../community/community.css";
-import {
-  CottageVisitScreen,
-  KitchenScreen,
-  PostOfficeScreen,
-  SecretSantaScreen,
-} from "../optional/OptionalFeatureScreens.js";
 import { createOptionalFeatureApi } from "../optional/api.js";
 import "../optional/optional.css";
 import "../playerSpaces/player-spaces.css";
-import {
-  LeaderboardScreen,
-  MarketScreen,
-  ObservatoryScreen,
-  TreeScreen,
-  WalletScreen,
-} from "../integrated/FeatureScreens.js";
 import "./app.css";
+
+const ActivitiesScreen = lazy(() =>
+  import("../activities/ActivitiesScreen.js").then((m) => ({
+    default: m.ActivitiesScreen,
+  })),
+);
+const CottageScreen = lazy(() =>
+  import("../playerSpaces/CottageScreen.js").then((m) => ({
+    default: m.CottageScreen,
+  })),
+);
+const DiaryScreen = lazy(() =>
+  import("../playerSpaces/DiaryScreen.js").then((m) => ({
+    default: m.DiaryScreen,
+  })),
+);
+const InventoryScreen = lazy(() =>
+  import("../playerSpaces/InventoryScreen.js").then((m) => ({
+    default: m.InventoryScreen,
+  })),
+);
+const WishesScreen = lazy(() =>
+  import("../playerSpaces/WishesScreen.js").then((m) => ({
+    default: m.WishesScreen,
+  })),
+);
+const AdminScreen = lazy(() =>
+  import("../admin/AdminScreen.js").then((m) => ({ default: m.AdminScreen })),
+);
+const CommunityScreen = lazy(() =>
+  import("../community/CommunityScreen.js").then((m) => ({
+    default: m.CommunityScreen,
+  })),
+);
+const PostOfficeScreen = lazy(() =>
+  import("../optional/OptionalFeatureScreens.js").then((m) => ({
+    default: m.PostOfficeScreen,
+  })),
+);
+const SecretSantaScreen = lazy(() =>
+  import("../optional/OptionalFeatureScreens.js").then((m) => ({
+    default: m.SecretSantaScreen,
+  })),
+);
+const KitchenScreen = lazy(() =>
+  import("../optional/OptionalFeatureScreens.js").then((m) => ({
+    default: m.KitchenScreen,
+  })),
+);
+const CottageVisitScreen = lazy(() =>
+  import("../optional/OptionalFeatureScreens.js").then((m) => ({
+    default: m.CottageVisitScreen,
+  })),
+);
+const TreeScreen = lazy(() =>
+  import("../integrated/FeatureScreens.js").then((m) => ({
+    default: m.TreeScreen,
+  })),
+);
+const LeaderboardScreen = lazy(() =>
+  import("../integrated/FeatureScreens.js").then((m) => ({
+    default: m.LeaderboardScreen,
+  })),
+);
+const MarketScreen = lazy(() =>
+  import("../integrated/FeatureScreens.js").then((m) => ({
+    default: m.MarketScreen,
+  })),
+);
+const ObservatoryScreen = lazy(() =>
+  import("../integrated/FeatureScreens.js").then((m) => ({
+    default: m.ObservatoryScreen,
+  })),
+);
+const WalletScreen = lazy(() =>
+  import("../integrated/FeatureScreens.js").then((m) => ({
+    default: m.WalletScreen,
+  })),
+);
 
 const Village3DScreen = lazy(() =>
   import("../village3d/Village3DScreen.js").then((module) => ({
@@ -100,6 +159,7 @@ function resolvePage(
     me: Me;
     controller: SessionController;
     spacesApi: ReturnType<typeof createPlayerSpacesApi>;
+    activitiesApi: ReturnType<typeof createActivitiesApi>;
     communityApi: ReturnType<typeof createCommunityApi>;
     optionalApi: ReturnType<typeof createOptionalFeatureApi>;
     optionalFeatures: OptionalFeatureFlags;
@@ -109,18 +169,8 @@ function resolvePage(
   switch (path) {
     case "/":
     case "/village":
-      return (
-        <VillageScreen api={props.spacesApi} onNavigate={props.onNavigate} />
-      );
     case "/explore":
-      return (
-        <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
-          <Village3DScreen
-            onExit={() => props.onNavigate("/village")}
-            onNavigate={props.onNavigate}
-          />
-        </Suspense>
-      );
+      return null;
     case "/activities":
       return (
         <ActivitiesScreen
@@ -185,13 +235,12 @@ function resolvePage(
         />
       );
     case "/market":
-      return props.optionalFeatures.purchases ? (
+      return (
         <MarketScreen
           controller={props.controller}
-          sponsoredGasEnabled={props.optionalFeatures.sponsoredGas}
+          sponsoredGasEnabled={false}
+          purchasesEnabled={false}
         />
-      ) : (
-        <OptionalFeatureUnavailable title="Village Market" />
       );
     case "/tree":
       return <TreeScreen controller={props.controller} />;
@@ -235,6 +284,13 @@ export function AuthenticatedApp(props: {
       createPlayerSpacesApi({
         getToken: (forceRefresh) =>
           props.controller.getAccessToken(forceRefresh),
+      }),
+    [props.controller],
+  );
+  const activitiesApi = useMemo(
+    () =>
+      createActivitiesApi({
+        getToken: () => props.controller.getAccessToken(),
       }),
     [props.controller],
   );
@@ -367,11 +423,16 @@ export function AuthenticatedApp(props: {
     me: props.me,
     controller: props.controller,
     spacesApi,
+    activitiesApi,
     communityApi,
     optionalApi,
     optionalFeatures,
     onNavigate: navigate,
   });
+
+  const isVillagePath =
+    path === "/" || path === "/village" || path === "/explore";
+  const featurePage = page;
 
   return (
     <AppShell
@@ -380,7 +441,8 @@ export function AuthenticatedApp(props: {
       onNavigate={navigate}
       onSignOut={() => void props.controller.signOut()}
       optionalRoutes={optionalRoutes}
-      hiddenRoutes={["/market"]}
+      hiddenRoutes={APP_ROUTES.map((route) => route.path)}
+      immersive
     >
       {featureFlagsError && (
         <p className="fb-inline-error" role="status">
@@ -392,7 +454,28 @@ export function AuthenticatedApp(props: {
           Staff navigation could not be verified and remains hidden.
         </p>
       )}
-      {page ?? <NotFoundScreen onHome={() => navigate("/village")} />}
+      <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
+        <Village3DScreen
+          playerName={props.me.player.displayName}
+          onExit={() => navigate("/village")}
+          onNavigate={navigate}
+          featurePath={path}
+          spacesApi={spacesApi}
+          activitiesApi={activitiesApi}
+          cottageVisitingEnabled={optionalFeatures.cottageVisiting}
+          optionalFeatures={optionalFeatures}
+          isStaff={isStaff}
+          featurePanel={
+            isVillagePath
+              ? null
+              : (featurePage ?? (
+                  <NotFoundScreen onHome={() => navigate("/village")} />
+                ))
+          }
+          onSignOut={() => void props.controller.signOut()}
+          onProfile={() => navigate("/profile")}
+        />
+      </Suspense>
     </AppShell>
   );
 }

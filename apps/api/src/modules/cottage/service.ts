@@ -31,10 +31,7 @@ export class CottageService {
     PlayerId,
     CottageVisitVisibility
   >();
-  private readonly memoryPurchases = new Map<
-    string,
-    { itemId: ItemId }
-  >();
+  private readonly memoryPurchases = new Map<string, { itemId: ItemId }>();
 
   constructor(
     private readonly inventory: InventoryService,
@@ -80,7 +77,9 @@ export class CottageService {
   }
 
   getVisitConfiguration(playerId: PlayerId): CottageConfiguration {
-    if ((this.visitVisibilityByPlayer.get(playerId) ?? "private") !== "public") {
+    if (
+      (this.visitVisibilityByPlayer.get(playerId) ?? "private") !== "public"
+    ) {
       throw new ApiRouteError(404, "COTTAGE_NOT_FOUND", "Cottage not found");
     }
     return this.getConfiguration(playerId);
@@ -291,8 +290,7 @@ export class CottageService {
       !item.compatibleAnchorIds.some((anchorId) =>
         COTTAGE_MANIFEST.anchors.some(
           (anchor) =>
-            anchor.id === anchorId &&
-            canPlaceInAnchor(anchorId, item.category),
+            anchor.id === anchorId && canPlaceInAnchor(anchorId, item.category),
         ),
       )
     ) {
@@ -378,14 +376,7 @@ export class CottageService {
                source_purchase_id, created_at
              ) VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (player_id, idempotency_key) DO NOTHING`,
-            [
-              playerId,
-              idempotencyKey,
-              itemId,
-              price,
-              sourcePurchaseId,
-              now,
-            ],
+            [playerId, idempotencyKey, itemId, price, sourcePurchaseId, now],
           );
           const persisted = await client.query<{
             item_id: string;
@@ -429,11 +420,7 @@ export class CottageService {
         [playerId, idempotencyKey],
       );
       const row = persisted.rows[0];
-      if (
-        !row ||
-        row.item_id !== itemId ||
-        row.snowflake_price !== price
-      ) {
+      if (!row || row.item_id !== itemId || row.snowflake_price !== price) {
         throw new ApiRouteError(
           409,
           "IDEMPOTENCY_KEY_REUSED",

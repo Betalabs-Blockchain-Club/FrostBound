@@ -34,9 +34,13 @@ function LoadedModel({
   const { scene } = useGLTF(url);
   return (
     <group
-      position={position ? [...position] : undefined}
-      rotation={rotation ? [...rotation] : undefined}
-      scale={scale}
+      {...(position
+        ? { position: [...position] as [number, number, number] }
+        : {})}
+      {...(rotation
+        ? { rotation: [...rotation] as [number, number, number] }
+        : {})}
+      {...(scale === undefined ? {} : { scale })}
     >
       <primitive object={scene.clone(true)} />
     </group>
@@ -66,9 +70,7 @@ function CottageWorld({
   onProgress: (progress: number) => void;
   onLoaded: () => void;
 }) {
-  const house = useGLTF(
-    `${KIT_PATH}${COTTAGE_HOUSE_MODEL_ID}.glb`,
-  );
+  const house = useGLTF(`${KIT_PATH}${COTTAGE_HOUSE_MODEL_ID}.glb`);
   const items = new Map(catalogue.map((item) => [item.id, item]));
 
   useEffect(() => {
@@ -91,7 +93,9 @@ function CottageWorld({
       </mesh>
       <primitive object={house.scene.clone(true)} />
       {COTTAGE_MANIFEST.anchors
-        .filter((anchor) => anchor.scene === "exterior" && anchor.modelTransform)
+        .filter(
+          (anchor) => anchor.scene === "exterior" && anchor.modelTransform,
+        )
         .map((anchor) => {
           const itemId = configuration.anchors[anchor.id];
           const modelAssetId = itemId

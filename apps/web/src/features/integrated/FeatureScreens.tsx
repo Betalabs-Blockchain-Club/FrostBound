@@ -177,9 +177,11 @@ interface CatalogueResponse {
 export function MarketScreen({
   controller,
   sponsoredGasEnabled,
+  purchasesEnabled,
 }: {
   controller: SessionController;
   sponsoredGasEnabled: boolean;
+  purchasesEnabled: boolean;
 }) {
   const request = useAuthenticatedRequest(controller);
   const embeddedWallet = useEmbeddedWallet();
@@ -202,7 +204,7 @@ export function MarketScreen({
       .then(([catalogue, wallet]) => {
         if (!active) return;
         setItems(catalogue.items);
-        setPurchaseEnabled(catalogue.purchaseEnabled);
+        setPurchaseEnabled(catalogue.purchaseEnabled && purchasesEnabled);
         setWalletVerified(wallet.verified);
       })
       .catch((cause: unknown) => {
@@ -214,7 +216,7 @@ export function MarketScreen({
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [purchasesEnabled, request]);
 
   async function selectQuote(itemId: string) {
     setError(null);

@@ -291,4 +291,74 @@ describeWithDatabase("PostgreSQL persistence", () => {
       )?.unlocked,
     ).toBe(true);
   });
+
+  it("assigns isolated private cottages and preserves concurrent slot updates", async () => {
+    const databasePool = requirePool();
+    const uniqueId = randomUUID();
+    const now = new Date();
+    const players = createPostgresPlayerRepository(databasePool);
+    const owners = await Promise.all(
+      ["alice", "bob"].map((name) =>
+        players.getOrCreate(
+          {
+            authUid: `cottage-isolation-${name}-${uniqueId}`,
+            collegeEmail: `cottage-isolation-${name}-${uniqueId}@example.invalid`,
+          },
+          now.toISOString(),
+        ),
+      ),
+    );
+    const grants = new PostgresInventoryGrantSink(databasePool);
+    await grants.initialize();
+    for (const owner of owners) {
+      await grants.grantPurchasedItem(owner.id, {
+        itemId: "pine_wreath",
+        quantity: 1,
+        sourcePurchaseId: `cottage-isolation-wreath-${owner.id}`,
+        grantedAt: now.toISOString(),
+        leaderboardPointsAwarded: 0,
+      });
+      await grants.grantPurchasedItem(owner.id, {
+        itemId: "golden_star",
+        quantity: 1,
+        sourcePurchaseId: `cottage-isolation-star-${owner.id}`,
+        grantedAt: now.toISOString(),
+        leaderboardPointsAwarded: 0,
+      });
+    }
+
+    const market = new MarketService(new WalletService());
+    const inventory = new InventoryService(grants, market);
+    const firstWriter = new CottageService(inventory, databasePool);
+    const secondWriter = new CottageService(inventory, databasePool);
+    await Promise.all([firstWriter.initialize(), secondWriter.initialize()]);
+    const [alice, bob] = owners;
+    if (!alice || !bob) throw new Error("Expected two cottage owners");
+
+    await Promise.all([
+      firstWriter.setAnchor(
+        alice.id,
+        "cottage_door_wreath",
+        "pine_wreath",
+        now,
+      ),
+      secondWriter.setAnchor(alice.id, "cottage_roof_peak", "golden_star", now),
+      firstWriter.setAnchor(bob.id, "cottage_door_wreath", "pine_wreath", now),
+    ]);
+
+    const reopened = new CottageService(inventory, databasePool);
+    await reopened.initialize();
+    const aliceCottage = reopened.getConfiguration(alice.id);
+    const bobCottage = reopened.getConfiguration(bob.id);
+    expect(aliceCottage.cottageId).not.toBe(bobCottage.cottageId);
+    expect(aliceCottage.visitVisibility).toBe("private");
+    expect(bobCottage.visitVisibility).toBe("private");
+    expect(aliceCottage.anchors.cottage_door_wreath).toBe("pine_wreath");
+    expect(aliceCottage.anchors.cottage_roof_peak).toBe("golden_star");
+    expect(bobCottage.anchors.cottage_roof_peak).toBeNull();
+    expect(bobCottage.anchors.cottage_door_wreath).toBe("pine_wreath");
+    expect(() => reopened.getVisitConfiguration(alice.id)).toThrow(
+      "Cottage not found",
+    );
+  });
 });

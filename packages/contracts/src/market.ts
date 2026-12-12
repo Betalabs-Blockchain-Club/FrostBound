@@ -14,11 +14,7 @@ export const PLAY_MONEY_POL_RATE_WEI = "5000000000000000" as const;
 
 export interface MarketCatalogueItem extends CatalogueItem {
   category:
-    | "ornament"
-    | "lighting"
-    | "cottage_trim"
-    | "tree_decor"
-    | "yard_decor";
+    "ornament" | "lighting" | "cottage_trim" | "tree_decor" | "yard_decor";
   assetId: string;
   modelAssetId?: CottageDecorationModelId;
   scope: "cottage" | "common_tree" | "eligible_location";

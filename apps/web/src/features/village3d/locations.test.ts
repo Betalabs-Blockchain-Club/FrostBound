@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
+import { APP_ROUTES } from "../app/routes.js";
+import { FOCUSED_ENVIRONMENT_COMPOSITIONS } from "./environmentCompositions.js";
+import { FOCUSED_ENVIRONMENT_ASSETS } from "./focusedEnvironments.js";
 import {
+  VILLAGE_GAMEPLAY_DESTINATIONS,
   VILLAGE_LOCATIONS,
   activateNearbyVillageLocation,
   findNearbyVillageLocation,
@@ -98,6 +102,49 @@ describe("3D village location manifest", () => {
     }
   });
 
+  it("maps every clickable world target to real Polyfork GLB files", () => {
+    for (const location of VILLAGE_LOCATIONS) {
+      const filename = FOCUSED_ENVIRONMENT_ASSETS[location.id].file;
+      const bytes = readFileSync(
+        new URL(
+          `../../../public/assets/polyfork/kit-christmas-village-fbc27a/${filename}`,
+          import.meta.url,
+        ),
+      );
+      expect(bytes.toString("utf8", 0, 4), filename).toBe("glTF");
+    }
+    for (const filename of ["rink-board-run.glb", "pair-of-ice-skates.glb"]) {
+      const bytes = readFileSync(
+        new URL(
+          `../../../public/assets/polyfork/kit-christmas-village-fbc27a/${filename}`,
+          import.meta.url,
+        ),
+      );
+      expect(bytes.toString("utf8", 0, 4), filename).toBe("glTF");
+    }
+  });
+
+  it("builds every focused environment only from available Polyfork GLBs", () => {
+    for (const location of VILLAGE_LOCATIONS) {
+      const filenames = [
+        FOCUSED_ENVIRONMENT_ASSETS[location.id].file,
+        ...FOCUSED_ENVIRONMENT_COMPOSITIONS[location.id].placements.map(
+          ({ file }) => file,
+        ),
+      ];
+      expect(filenames).toContain("terrain.glb");
+      for (const filename of filenames) {
+        const bytes = readFileSync(
+          new URL(
+            `../../../public/assets/polyfork/kit-christmas-village-fbc27a/${filename}`,
+            import.meta.url,
+          ),
+        );
+        expect(bytes.toString("utf8", 0, 4), filename).toBe("glTF");
+      }
+    }
+  });
+
   it("does not claim the source scene contains a player cottage", () => {
     const cottage = VILLAGE_LOCATIONS.find(
       (location) => location.id === "your-cottage",
@@ -151,22 +198,26 @@ describe("3D village location manifest", () => {
     ).toBeNull();
   });
 
-  it("routes location panels to the existing feature screens", () => {
+  it("connects every physical hotspot and gameplay shortcut to an existing screen", () => {
     const navigate = vi.fn();
-    navigateToVillageLocation("common-tree", navigate);
-    navigateToVillageLocation("market-stall", navigate);
-    navigateToVillageLocation("ice-rink", navigate);
-    navigateToVillageLocation("your-cottage", navigate);
-    navigateToVillageLocation("post-office", navigate);
-    navigateToVillageLocation("hot-cocoa-stand", navigate);
-    expect(navigate.mock.calls).toEqual([
-      ["/tree"],
-      ["/market"],
-      ["/activities"],
-      ["/cottage"],
-      ["/post-office"],
-      ["/kitchen"],
-    ]);
+    const physicalLocations = VILLAGE_LOCATIONS.filter(
+      (location) => location.kind === "physical",
+    );
+    expect(physicalLocations).toHaveLength(10);
+    for (const location of physicalLocations)
+      navigateToVillageLocation(location.id, navigate);
+    expect(navigate.mock.calls).toEqual(
+      physicalLocations.map((location) => [location.path]),
+    );
+
+    const routePaths = new Set(APP_ROUTES.map((route) => route.path));
+    for (const destination of VILLAGE_GAMEPLAY_DESTINATIONS) {
+      expect(routePaths, destination.label).toContain(destination.path);
+      navigate(destination.path);
+    }
+    expect(navigate.mock.calls.slice(10)).toEqual(
+      VILLAGE_GAMEPLAY_DESTINATIONS.map(({ path }) => [path]),
+    );
   });
 
   it("only resolves physical locations that are present at their authored positions", () => {

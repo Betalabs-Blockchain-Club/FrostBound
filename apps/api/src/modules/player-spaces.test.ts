@@ -39,6 +39,15 @@ describe("player spaces and community APIs", () => {
   const activities = new ActivityService();
   activities.ledger.credit({
     playerId: "player_alice",
+    grants: [{ resource: "snowflakes", quantity: 5 }],
+    sourceType: "admin_adjustment",
+    sourceId: "cottage_purchase_fixture",
+    reason: "Cottage purchase test fixture",
+    idempotencyKey: "cottage_purchase_fixture",
+    timestamp: "2026-12-01T00:00:00.000Z",
+  });
+  activities.ledger.credit({
+    playerId: "player_alice",
     grants: [{ resource: "lanterns", quantity: 3 }],
     sourceType: "admin_adjustment",
     sourceId: "test_fixture",
@@ -229,6 +238,37 @@ describe("player spaces and community APIs", () => {
       data: { anchors: Record<string, string | null> };
     };
     expect(cottage.data.anchors.cottage_door_wreath).toBeNull();
+  });
+
+  it("charges the catalogue snowflake price once and records the ledger debit", async () => {
+    const purchase = () =>
+      request("/v1/me/cottage/decoration-purchases", "token_alice", {
+        method: "POST",
+        body: JSON.stringify({
+          itemId: "snowflake_ornament",
+          idempotencyKey: "snowflake_ornament_test_1",
+        }),
+      });
+
+    expect((await purchase()).status).toBe(200);
+    expect((await purchase()).status).toBe(200);
+    expect(activities.ledger.getBalanceOf("player_alice", "snowflakes")).toBe(
+      4,
+    );
+    expect(
+      activities.ledger
+        .getLedgerEntries("player_alice")
+        .items.filter(
+          (entry) =>
+            entry.sourceType === "cottage_purchase" && entry.delta === -1,
+        ),
+    ).toHaveLength(1);
+    expect(
+      inventory
+        .getOwnedItems("player_alice")
+        .filter((item) => item.itemId === "snowflake_ornament")
+        .reduce((quantity, item) => quantity + item.quantity, 0),
+    ).toBe(1);
   });
 
   it("keeps diary entries private and supports owner-only draft editing and deletion", async () => {

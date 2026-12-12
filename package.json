@@ -15,9 +15,11 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"*.{json,js}\" \".github/**/*.yml\"",
     "typecheck": "npm run build --workspace @frostbound/contracts && npm run typecheck --workspace @frostbound/api && npm run typecheck --workspace @frostbound/web",
     "test": "npm run build --workspace @frostbound/contracts && npm run test --workspace @frostbound/contracts && npm run test --workspace @frostbound/api && npm run test --workspace @frostbound/web",
+    "test:e2e": "npm run build --workspace @frostbound/contracts && playwright test",
     "build": "npm run build --workspace @frostbound/contracts && npm run build --workspace @frostbound/api && npm run build --workspace @frostbound/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "eslint": "^9.39.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",

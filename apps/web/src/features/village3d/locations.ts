@@ -3,10 +3,26 @@ import { Box3, Vector3, type Object3D } from "three";
 export type VillageLocationPath =
   | "/activities"
   | "/cottage"
+  | "/diary"
+  | "/inventory"
+  | "/leaderboard"
   | "/kitchen"
   | "/market"
+  | "/observatory"
   | "/post-office"
-  | "/tree";
+  | "/tree"
+  | "/wishes";
+
+export const VILLAGE_GAMEPLAY_DESTINATIONS = [
+  { label: "Market", path: "/market" },
+  { label: "Inventory", path: "/inventory" },
+  { label: "Diary", path: "/diary" },
+  { label: "Wishing Well", path: "/wishes" },
+  { label: "Activities & Quests", path: "/activities" },
+  { label: "Leaderboard & Achievements", path: "/leaderboard" },
+  { label: "Village Tree", path: "/tree" },
+  { label: "Observatory", path: "/observatory" },
+] as const satisfies readonly { label: string; path: VillageLocationPath }[];
 
 export const VILLAGE_LOCATION_IDS = [
   "common-tree",
@@ -314,7 +330,7 @@ export function villageLocationInteractionReducer(
 
 export function navigateToVillageLocation(
   locationId: VillageLocationId,
-  navigate: (path: VillageLocationPath) => void,
+  navigate: (path: string) => void,
 ): void {
   const location = VILLAGE_LOCATIONS.find(({ id }) => id === locationId);
   if (!location) {

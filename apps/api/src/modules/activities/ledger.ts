@@ -308,7 +308,8 @@ export class ResourceLedgerService {
         await action(undefined, entries);
         return entries;
       } catch (error) {
-        if (walletSnapshot) this.balancesByPlayer.set(input.playerId, walletSnapshot);
+        if (walletSnapshot)
+          this.balancesByPlayer.set(input.playerId, walletSnapshot);
         else this.balancesByPlayer.delete(input.playerId);
         for (let index = this.entries.length - 1; index >= 0; index -= 1) {
           const entry = this.entries[index]!;

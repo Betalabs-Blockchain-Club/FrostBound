@@ -312,6 +312,19 @@ describe("optional community modules", () => {
       ).status,
     ).toBe(400);
 
+    const privateVisit = await request(
+      "/v1/visitors/cottages/player_bob",
+      "token_alice",
+    );
+    expect(privateVisit.status).toBe(404);
+
+    const publishCottage = await request(
+      "/v1/me/cottage/visit-visibility",
+      "token_bob",
+      { method: "PUT", body: JSON.stringify({ visibility: "public" }) },
+    );
+    expect(publishCottage.status).toBe(200);
+
     const visit = await request(
       "/v1/visitors/cottages/player_bob",
       "token_alice",

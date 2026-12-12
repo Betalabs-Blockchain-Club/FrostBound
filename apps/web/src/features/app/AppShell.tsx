@@ -10,6 +10,7 @@ export function AppShell(props: {
   onSignOut: () => void;
   optionalRoutes?: readonly AppRoute[];
   hiddenRoutes?: readonly string[];
+  immersive?: boolean;
   children: ReactNode;
 }) {
   const player = props.me.player;
@@ -31,64 +32,19 @@ export function AppShell(props: {
       <a className="fb-skip-link" href="#fb-main">
         Skip to content
       </a>
-      <header className="fb-app-header">
-        <button
-          type="button"
-          className="fb-brand"
-          onClick={() => props.onNavigate("/village")}
-          aria-label="FROSTBOUND home"
-        >
-          <span aria-hidden="true">❄</span>
-          <span>FROSTBOUND</span>
-        </button>
-        <nav className="fb-desktop-nav" aria-label="Main navigation">
-          {routes.map((route) => (
-            <a
-              key={route.path}
-              href={route.path}
-              aria-current={selectedPath === route.path ? "page" : undefined}
-              onClick={(event) => navigate(event, route.path)}
-            >
-              {route.label}
-            </a>
-          ))}
-        </nav>
-        <details className="fb-player-menu">
-          <summary aria-label={`Player menu for ${player.displayName}`}>
-            <span
-              className="fb-player-avatar"
-              role="img"
-              aria-label={avatar.label}
-            >
-              {avatar.symbol}
-            </span>
-            <span className="fb-player-name">{player.displayName}</span>
-          </summary>
-          <div className="fb-player-menu__panel">
-            <button type="button" onClick={() => props.onNavigate("/profile")}>
-              Edit profile
-            </button>
-            <button type="button" onClick={props.onSignOut}>
-              Sign out
-            </button>
-          </div>
-        </details>
-      </header>
-      <nav className="fb-mobile-nav" aria-label="Mobile navigation">
-        {routes.slice(0, 5).map((route) => (
-          <a
-            key={route.path}
-            href={route.path}
-            aria-current={selectedPath === route.path ? "page" : undefined}
-            onClick={(event) => navigate(event, route.path)}
+      {!props.immersive && (
+        <header className="fb-app-header">
+          <button
+            type="button"
+            className="fb-brand"
+            onClick={() => props.onNavigate("/village")}
+            aria-label="FROSTBOUND home"
           >
-            {route.label}
-          </a>
-        ))}
-        <details className="fb-mobile-more">
-          <summary>More</summary>
-          <div className="fb-mobile-more__panel">
-            {routes.slice(5).map((route) => (
+            <span aria-hidden="true">❄</span>
+            <span>FROSTBOUND</span>
+          </button>
+          <nav className="fb-desktop-nav" aria-label="Main navigation">
+            {routes.map((route) => (
               <a
                 key={route.path}
                 href={route.path}
@@ -98,15 +54,71 @@ export function AppShell(props: {
                 {route.label}
               </a>
             ))}
-          </div>
-        </details>
-      </nav>
+          </nav>
+          <details className="fb-player-menu">
+            <summary aria-label={`Player menu for ${player.displayName}`}>
+              <span
+                className="fb-player-avatar"
+                role="img"
+                aria-label={avatar.label}
+              >
+                {avatar.symbol}
+              </span>
+              <span className="fb-player-name">{player.displayName}</span>
+            </summary>
+            <div className="fb-player-menu__panel">
+              <button
+                type="button"
+                onClick={() => props.onNavigate("/profile")}
+              >
+                Edit profile
+              </button>
+              <button type="button" onClick={props.onSignOut}>
+                Sign out
+              </button>
+            </div>
+          </details>
+        </header>
+      )}
+      {!props.immersive && (
+        <nav className="fb-mobile-nav" aria-label="Mobile navigation">
+          {routes.slice(0, 5).map((route) => (
+            <a
+              key={route.path}
+              href={route.path}
+              aria-current={selectedPath === route.path ? "page" : undefined}
+              onClick={(event) => navigate(event, route.path)}
+            >
+              {route.label}
+            </a>
+          ))}
+          <details className="fb-mobile-more">
+            <summary>More</summary>
+            <div className="fb-mobile-more__panel">
+              {routes.slice(5).map((route) => (
+                <a
+                  key={route.path}
+                  href={route.path}
+                  aria-current={
+                    selectedPath === route.path ? "page" : undefined
+                  }
+                  onClick={(event) => navigate(event, route.path)}
+                >
+                  {route.label}
+                </a>
+              ))}
+            </div>
+          </details>
+        </nav>
+      )}
       <main id="fb-main" className="fb-app-main" tabIndex={-1}>
         {props.children}
       </main>
-      <footer className="fb-app-footer">
-        A fixed winter village · Your cottage, your predefined slots
-      </footer>
+      {!props.immersive && (
+        <footer className="fb-app-footer">
+          A fixed winter village · Your cottage, your predefined slots
+        </footer>
+      )}
     </div>
   );
 }

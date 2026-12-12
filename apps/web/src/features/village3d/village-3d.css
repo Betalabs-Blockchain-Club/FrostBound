@@ -15,6 +15,137 @@
   margin-top: var(--fb-space-3);
 }
 
+.fb-3d-player-menu {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--fb-color-text);
+}
+.fb-3d-feature-panel {
+  display: grid;
+  gap: var(--fb-space-3);
+  width: min(72rem, 100%);
+  justify-self: center;
+  overflow: auto;
+  padding: var(--fb-space-4);
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius-lg);
+  background: rgb(7 11 22 / 0.94);
+  box-shadow: var(--fb-shadow-lg);
+  color: var(--fb-color-text);
+  backdrop-filter: blur(var(--fb-blur-panel));
+}
+.fb-3d-feature-panel > .fb-page {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.fb-3d-feature-panel .fb-page-title {
+  font-size: 1.4rem;
+}
+.fb-3d-feature-panel .fb-page-description {
+  margin: 0;
+}
+.fb-3d-feature-panel > :not(.fb-page) {
+  max-width: 100%;
+}
+.fb-3d-panel-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0 2rem 0.75rem 0;
+  border-bottom: 1px solid var(--fb-color-border);
+}
+.fb-3d-panel-nav button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-night-900);
+  color: var(--fb-color-text);
+  font: inherit;
+  font-size: var(--fb-text-xs);
+  cursor: pointer;
+}
+.fb-3d-panel-nav button:hover,
+.fb-3d-panel-nav button:focus-visible {
+  border-color: var(--fb-color-focus-ring);
+}
+.fb-3d-page .fb-3d-world {
+  height: min(82vh, 68rem);
+  min-height: 38rem;
+}
+
+.fb-3d-gameplay-tools {
+  display: grid;
+  gap: var(--fb-space-2);
+}
+
+.fb-3d-account-summary,
+.fb-3d-feature-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.fb-3d-account-summary {
+  justify-content: flex-end;
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-sm);
+}
+
+.fb-3d-account-summary > span,
+.fb-3d-account-summary > button,
+.fb-3d-feature-nav > button {
+  flex: 0 0 auto;
+  min-height: var(--fb-touch-target);
+  padding: var(--fb-space-2) var(--fb-space-3);
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-night-900);
+  color: var(--fb-color-text);
+  font: inherit;
+  font-size: var(--fb-text-xs);
+}
+
+.fb-3d-account-summary > button,
+.fb-3d-feature-nav > button {
+  cursor: pointer;
+}
+
+.fb-3d-account-summary > button:hover,
+.fb-3d-feature-nav > button:hover,
+.fb-3d-account-summary > button:focus-visible,
+.fb-3d-feature-nav > button:focus-visible {
+  border-color: var(--fb-color-focus-ring);
+  background: var(--fb-night-800);
+}
+
+.fb-3d-account-summary .fb-3d-account-summary__refresh {
+  min-width: var(--fb-touch-target);
+  padding-inline: var(--fb-space-2);
+  font-size: var(--fb-text-lg);
+}
+
+.fb-3d-feature-nav {
+  justify-content: flex-start;
+  padding-bottom: var(--fb-space-1);
+}
+
+.fb-3d-gameplay-error {
+  margin: 0;
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-xs);
+}
+
 .fb-3d-world {
   position: relative;
   height: min(72vh, 52rem);
@@ -230,61 +361,19 @@
   padding-inline: var(--fb-space-3);
 }
 
-.fb-3d-location-panel {
+.fb-3d-back {
   position: absolute;
   z-index: 4;
-  top: var(--fb-space-4);
-  right: var(--fb-space-4);
-  display: grid;
-  gap: var(--fb-space-3);
-  width: min(24rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
-  overflow: auto;
-  padding: var(--fb-space-5);
-  border: 1px solid var(--fb-color-border);
-  border-radius: var(--fb-radius-lg);
-  background: rgb(7 11 22 / 0.94);
-  box-shadow: var(--fb-shadow-lg);
-  color: var(--fb-color-text);
-  backdrop-filter: blur(var(--fb-blur-panel));
-}
-
-.fb-3d-location-panel > * {
-  margin: 0;
-}
-
-.fb-3d-location-panel h2 {
-  color: var(--fb-color-heading);
-}
-
-.fb-3d-location-panel__close {
-  position: absolute;
-  top: var(--fb-space-2);
-  right: var(--fb-space-2);
-  width: var(--fb-touch-target);
-  height: var(--fb-touch-target);
-  border: 0;
+  top: var(--fb-space-3);
+  left: var(--fb-space-3);
+  min-height: var(--fb-touch-target);
+  padding: var(--fb-space-2) var(--fb-space-3);
+  border: 1px solid rgb(255 255 255 / 0.4);
   border-radius: var(--fb-radius-pill);
-  background: transparent;
+  background: rgb(7 11 22 / 0.84);
   color: var(--fb-color-text);
   font: inherit;
-  font-size: var(--fb-text-xl);
   cursor: pointer;
-}
-
-.fb-3d-location-panel__note {
-  color: var(--fb-color-text-muted);
-  font-size: var(--fb-text-sm);
-}
-
-.fb-3d-location-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--fb-space-2);
-}
-
-.fb-3d-location-panel__actions button {
-  min-height: var(--fb-touch-target);
 }
 
 .fb-3d-help {
@@ -331,22 +420,32 @@
     font-size: var(--fb-text-xs);
   }
 
+  .fb-3d-player-menu {
+    justify-content: flex-end;
+    font-size: var(--fb-text-xs);
+  }
+  .fb-3d-feature-panel {
+    inset: 3rem 0.5rem 0.5rem;
+    width: auto;
+    padding: 0.65rem;
+  }
+  .fb-3d-page .fb-3d-world {
+    height: 82dvh;
+    min-height: 36rem;
+  }
+
   .fb-3d-world {
     height: min(63vh, 46rem);
     min-height: 25rem;
     border-radius: var(--fb-radius-md);
   }
 
-  .fb-3d-hotspot__label {
-    font-size: 0.7rem;
+  .fb-3d-account-summary {
+    justify-content: flex-start;
   }
 
-  .fb-3d-location-panel {
-    top: var(--fb-space-2);
-    right: var(--fb-space-2);
-    width: calc(100% - 1rem);
-    max-height: calc(100% - 1rem);
-    padding: var(--fb-space-4);
+  .fb-3d-hotspot__label {
+    font-size: 0.7rem;
   }
 
   .fb-3d-approach {

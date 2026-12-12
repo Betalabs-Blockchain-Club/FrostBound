@@ -51,7 +51,11 @@ class CottageModelErrorBoundary extends Component<
       return (
         <div className="fb-cottage-model__state" role="alert">
           <p>The Polyfork cottage preview could not be loaded.</p>
-          <button type="button" className="secondary" onClick={this.props.onRetry}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={this.props.onRetry}
+          >
             Retry preview
           </button>
         </div>
@@ -64,8 +68,9 @@ class CottageModelErrorBoundary extends Component<
 export function CottageScreen({ api }: { api: PlayerSpacesApi }) {
   const [configuration, setConfiguration] =
     useState<CottageConfiguration | null>(null);
-  const [inventory, setInventory] =
-    useState<PlayerInventorySnapshot | null>(null);
+  const [inventory, setInventory] = useState<PlayerInventorySnapshot | null>(
+    null,
+  );
   const [catalogue, setCatalogue] = useState<ItemCatalogueEntry[] | null>(null);
   const [scene, setScene] = useState<CottageSceneId>("exterior");
   const [selectedAnchor, setSelectedAnchor] = useState<string | null>(null);
@@ -227,14 +232,17 @@ export function CottageScreen({ api }: { api: PlayerSpacesApi }) {
         </div>
       </header>
 
-      <section className="fb-cottage-model-card" aria-labelledby="cottage-model-title">
+      <section
+        className="fb-cottage-model-card"
+        aria-labelledby="cottage-model-title"
+      >
         <div>
           <p className="fb-eyebrow">Private fixed-view cottage</p>
           <h2 id="cottage-model-title">Polyfork cottage preview</h2>
           <p>
             This uses the kit&apos;s existing cottage model in a private view.
-            The shared village scene remains unchanged; decorations snap only
-            to supported, predefined slots.
+            The shared village scene remains unchanged; decorations snap only to
+            supported, predefined slots.
           </p>
         </div>
         <div className="fb-cottage-model" aria-label="3D cottage preview">

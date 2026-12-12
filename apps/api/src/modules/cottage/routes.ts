@@ -30,10 +30,7 @@ export async function handleCottageRoutes(
     return true;
   }
 
-  if (
-    method === "PUT" &&
-    url.pathname === "/v1/me/cottage/visit-visibility"
-  ) {
+  if (method === "PUT" && url.pathname === "/v1/me/cottage/visit-visibility") {
     const player = await requireEligiblePlayer(request, deps.auth);
     const body = await readJsonBody(request);
     if (

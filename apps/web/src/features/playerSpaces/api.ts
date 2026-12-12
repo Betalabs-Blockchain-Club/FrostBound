@@ -94,8 +94,8 @@ export function createPlayerSpacesApi(options: {
       call<CottageConfiguration>(
         `/v1/me/cottage/anchors/${encodeURIComponent(anchorId)}`,
         {
-        method: "PUT",
-        body: JSON.stringify({ itemId }),
+          method: "PUT",
+          body: JSON.stringify({ itemId }),
         },
       ),
     setCottageVisitVisibility: (visibility) =>
