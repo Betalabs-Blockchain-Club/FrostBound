@@ -1,12 +1,12 @@
 import { loadAuthServiceFromEnv } from "./auth/config.js";
 import { createFirebaseSessionResolver } from "./auth/firebaseSessionResolver.js";
 import { loadOptionalFeaturesFromEnv } from "./config/features.js";
-import { embeddedWalletAuthFromEnv } from "./modules/wallet/embeddedAuth.js";
 import { createRuntimePool } from "./db/pool.js";
 import { createPostgresPlayerRepository } from "./players/repository.js";
 import { createApiServer } from "./server.js";
 
-const port = Number(process.env.API_PORT ?? 3001);
+// `||`: a blank value means unset, not port 0.
+const port = Number(process.env.API_PORT || 3001);
 const playerAuth = loadAuthServiceFromEnv(process.env);
 const databasePool = createRuntimePool();
 const players = createPostgresPlayerRepository(databasePool);
@@ -19,6 +19,7 @@ if (!playerAuth)
 
 const server = createApiServer({
   databasePool,
+  env: process.env,
   // Real sign-in for every gameplay route when auth is configured.
   ...(playerAuth
     ? { auth: createFirebaseSessionResolver({ auth: playerAuth, players }) }
@@ -27,7 +28,6 @@ const server = createApiServer({
   players,
   allowedOrigin: process.env.APP_ORIGIN,
   optionalFeatures: loadOptionalFeaturesFromEnv(process.env),
-  embeddedWalletAuth: embeddedWalletAuthFromEnv(process.env),
 });
 
 try {

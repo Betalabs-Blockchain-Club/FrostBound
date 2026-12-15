@@ -1,3 +1,4 @@
+import { wardrobeItemByInventoryId } from "@frostbound/contracts";
 import { useEffect, useState } from "react";
 import type {
   ItemCatalogueEntry,
@@ -74,10 +75,11 @@ export function InventoryScreen({ api }: { api: PlayerSpacesApi }) {
       ) : (
         <section aria-labelledby="owned-items-title">
           <h2 id="owned-items-title" className="fb-section-title">
-            Owned decorations
+            Your items
           </h2>
           <div className="fb-item-grid">
             {inventory.ownedItems.map((entry) => {
+              const clothing = wardrobeItemByInventoryId(entry.itemId);
               const item = catalogue.find(
                 (catalogueEntry) => catalogueEntry.id === entry.itemId,
               );
@@ -85,9 +87,12 @@ export function InventoryScreen({ api }: { api: PlayerSpacesApi }) {
                 <article className="fb-item-card" key={entry.itemId}>
                   {item && <ItemArt item={item} />}
                   <div>
-                    <h3>{item?.name ?? entry.itemId}</h3>
+                    <h3>{clothing?.name ?? item?.name ?? entry.itemId}</h3>
                     <p>
-                      {item?.description ?? "This item is no longer listed."}
+                      {clothing
+                        ? "Clothing. Wear it in the dressing room."
+                        : (item?.description ??
+                          "This item is no longer listed.")}
                     </p>
                     <span className="fb-badge">Owned · {entry.quantity}</span>
                     {item && !item.available && (

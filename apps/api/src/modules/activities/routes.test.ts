@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InMemorySessionResolver } from "../../middleware/auth.js";
 import { createApiServer } from "../../server.js";
+import { ActivityService } from "./service.js";
+import { everyActivity } from "./testCatalogue.js";
 
 describe("Activity HTTP routes (FB-18)", () => {
   const auth = new InMemorySessionResolver();
@@ -18,6 +20,7 @@ describe("Activity HTTP routes (FB-18)", () => {
   });
 
   const server = createApiServer({
+    activities: new ActivityService(everyActivity),
     auth,
     now: () => new Date("2026-11-24T10:00:00.000Z"),
   });
@@ -76,10 +79,9 @@ describe("Activity HTTP routes (FB-18)", () => {
     );
     expect(retryRes.status).toBe(200);
     const retryBody = (await retryRes.json()) as {
-      data: { deduplicated: boolean; totalContributionPoints: number };
+      data: { deduplicated: boolean };
     };
     expect(retryBody.data.deduplicated).toBe(true);
-    expect(retryBody.data.totalContributionPoints).toBe(10);
 
     const inventoryRes = await fetch(`${baseUrl}/v1/inventory`, {
       headers: { authorization: "Bearer tok_eligible" },
@@ -90,7 +92,6 @@ describe("Activity HTTP routes (FB-18)", () => {
     };
     expect(invBody.data.resources).toEqual([
       { resource: "snowflakes", quantity: 2 },
-      { resource: "bells", quantity: 1 },
     ]);
   });
 });

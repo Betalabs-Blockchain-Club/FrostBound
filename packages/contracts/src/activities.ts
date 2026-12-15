@@ -4,9 +4,12 @@ import type {
   ResourceBalance,
 } from "./index.js";
 
-export const RESOURCE_TYPES = [
+/** Snowflakes are the only currency in the game. */
+export const RESOURCE_TYPES = ["snowflakes"] as const;
+
+/** Retired balances, archived by migration 0006. Never credited or spent. */
+export const RETIRED_RESOURCE_TYPES = [
   "decorative_supplies",
-  "snowflakes",
   "bells",
   "gift_tokens",
   "ingredients",
@@ -28,8 +31,6 @@ export type RewardSourceType =
 
 export interface ActivityRewardRule {
   resources: readonly ResourceBalance[];
-  pointsAwarded: number;
-  grantsLeaderboardPoints: boolean;
   sourceType: RewardSourceType;
 }
 
@@ -80,15 +81,6 @@ export function isValidResourceType(value: string): value is ResourceType {
 }
 
 export function isValidActivityRewardRule(rule: ActivityRewardRule): boolean {
-  if (!Number.isInteger(rule.pointsAwarded) || rule.pointsAwarded < 0) {
-    return false;
-  }
-  if (!rule.grantsLeaderboardPoints && rule.pointsAwarded > 0) {
-    return false;
-  }
-  if (rule.resources.length === 0 && rule.pointsAwarded === 0) {
-    return false;
-  }
   return rule.resources.every(
     (entry) =>
       isValidResourceType(entry.resource) &&
@@ -202,46 +194,11 @@ export function validateActivityCatalogue(
 
 export const AUTHORITATIVE_RESOURCES: readonly ResourceDefinition[] = [
   {
-    id: "decorative_supplies",
-    label: "Decorative Supplies",
-    description: "Warm garlands, ribbons, and woodcraft for cottage anchors.",
-    earnedFrom: "Quests and craft activities",
-    usedFor: "Eligible cottage decoration slots",
-  },
-  {
     id: "snowflakes",
     label: "Snowflakes",
-    description: "Sparkling winter tokens gathered across the snowy village.",
-    earnedFrom: "Exploration and village activities",
-    usedFor: "Free decorations and winter unlocks",
-  },
-  {
-    id: "bells",
-    label: "Bells",
-    description: "Festive village bells earned through consistent daily play.",
-    earnedFrom: "Daily quests and milestones",
-    usedFor: "Non-paid unlocks and Common Tree offerings",
-  },
-  {
-    id: "gift_tokens",
-    label: "Gift Tokens",
-    description: "Small tokens shared with neighbours in festive activities.",
-    earnedFrom: "Participation and quests",
-    usedFor: "Eligible virtual gifts",
-  },
-  {
-    id: "ingredients",
-    label: "Ingredients",
-    description: "Spices, berries, and cocoa for cozy holiday recipes.",
-    earnedFrom: "Free activities",
-    usedFor: "Optional Kitchen recipes",
-  },
-  {
-    id: "lanterns",
-    label: "Lanterns",
-    description: "Warm glowing lanterns that brighten the Common Tree.",
-    earnedFrom: "Shared activities",
-    usedFor: "Village lighting milestones",
+    description: "The village currency.",
+    earnedFrom: "Completing quests",
+    usedFor: "Every shop, the wardrobe, the Common Tree and the Kitchen",
   },
 ];
 
@@ -256,15 +213,10 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     repeat: "daily",
     maxCompletionsPerDay: 1,
     maxCompletionsTotal: null,
-    enabled: true,
+    enabled: false,
     requirementSummary: "Visit Village Square and submit today's greeting.",
     reward: {
-      resources: [
-        { resource: "snowflakes", quantity: 2 },
-        { resource: "bells", quantity: 1 },
-      ],
-      pointsAwarded: 10,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -278,12 +230,10 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     repeat: "daily",
     maxCompletionsPerDay: 1,
     maxCompletionsTotal: null,
-    enabled: true,
+    enabled: false,
     requirementSummary: "Check in at the Frozen Lake boardwalk.",
     reward: {
-      resources: [{ resource: "snowflakes", quantity: 3 }],
-      pointsAwarded: 10,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -297,15 +247,10 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     repeat: "daily",
     maxCompletionsPerDay: 1,
     maxCompletionsTotal: null,
-    enabled: true,
+    enabled: false,
     requirementSummary: "Light one lantern near the Common Tree today.",
     reward: {
-      resources: [
-        { resource: "lanterns", quantity: 2 },
-        { resource: "bells", quantity: 1 },
-      ],
-      pointsAwarded: 15,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -319,16 +264,11 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     repeat: "daily",
     maxCompletionsPerDay: 2,
     maxCompletionsTotal: null,
-    enabled: true,
+    enabled: false,
     requirementSummary:
       "Forage in the Pine Woods (up to 2 times per day in Asia/Kolkata).",
     reward: {
-      resources: [
-        { resource: "decorative_supplies", quantity: 2 },
-        { resource: "ingredients", quantity: 1 },
-      ],
-      pointsAwarded: 10,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -345,12 +285,7 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     enabled: true,
     requirementSummary: "One-time onboarding arrival at your cottage.",
     reward: {
-      resources: [
-        { resource: "decorative_supplies", quantity: 4 },
-        { resource: "snowflakes", quantity: 2 },
-      ],
-      pointsAwarded: 25,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -367,12 +302,7 @@ export const AUTHORITATIVE_ACTIVITIES: readonly ActivityCatalogueEntry[] = [
     enabled: true,
     requirementSummary: "One-time welcome walkthrough at Village Square.",
     reward: {
-      resources: [
-        { resource: "gift_tokens", quantity: 2 },
-        { resource: "bells", quantity: 2 },
-      ],
-      pointsAwarded: 25,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "free_activity",
     },
   },
@@ -388,15 +318,9 @@ export const AUTHORITATIVE_QUESTS: readonly QuestDefinition[] = [
     requiredActivityIds: ["daily_greeting", "lantern_lighting"],
     targetCount: 2,
     maxClaimsPerWindow: 1,
-    enabled: true,
+    enabled: false,
     reward: {
-      resources: [
-        { resource: "bells", quantity: 2 },
-        { resource: "gift_tokens", quantity: 1 },
-        { resource: "lanterns", quantity: 1 },
-      ],
-      pointsAwarded: 30,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "daily_quest",
     },
   },
@@ -409,14 +333,9 @@ export const AUTHORITATIVE_QUESTS: readonly QuestDefinition[] = [
     requiredActivityIds: ["pinecone_forage", "snowfall_walk"],
     targetCount: 2,
     maxClaimsPerWindow: 1,
-    enabled: true,
+    enabled: false,
     reward: {
-      resources: [
-        { resource: "decorative_supplies", quantity: 3 },
-        { resource: "snowflakes", quantity: 2 },
-      ],
-      pointsAwarded: 25,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "daily_quest",
     },
   },
@@ -431,13 +350,7 @@ export const AUTHORITATIVE_QUESTS: readonly QuestDefinition[] = [
     maxClaimsPerWindow: 1,
     enabled: true,
     reward: {
-      resources: [
-        { resource: "bells", quantity: 3 },
-        { resource: "gift_tokens", quantity: 2 },
-        { resource: "lanterns", quantity: 2 },
-      ],
-      pointsAwarded: 50,
-      grantsLeaderboardPoints: true,
+      resources: [],
       sourceType: "milestone_quest",
     },
   },
@@ -527,6 +440,7 @@ export type LedgerSourceType =
   | RewardSourceType
   | "tree_spend"
   | "admin_adjustment"
+  | "purchase_refund"
   | "community_gift"
   | "community_kitchen"
   | "cottage_purchase";
@@ -574,7 +488,6 @@ export interface QuestProgress {
 export interface UnlockedQuestAward {
   questId: string;
   title: string;
-  pointsAwarded: number;
   rewards: ResourceBalance[];
   ledgerEntries: ResourceLedgerEntry[];
 }
@@ -584,7 +497,6 @@ export interface ActivityCompletionResult {
   ledgerEntries: ResourceLedgerEntry[];
   unlockedQuests: UnlockedQuestAward[];
   balances: ResourceBalance[];
-  totalContributionPoints: number;
   deduplicated: boolean;
 }
 

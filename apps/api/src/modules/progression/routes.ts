@@ -24,7 +24,22 @@ export async function handleProgressionRoutes(
   const now = deps.now ? deps.now() : new Date();
 
   if (method === "GET" && url.pathname === "/v1/tree/state") {
-    sendSuccess(response, requestId, deps.progression.getTreeState());
+    sendSuccess(response, requestId, await deps.progression.getTreeState());
+    return true;
+  }
+
+  if (method === "GET" && url.pathname === "/v1/community/level") {
+    sendSuccess(response, requestId, await deps.progression.getTreeState());
+    return true;
+  }
+
+  if (method === "GET" && url.pathname === "/v1/me/level") {
+    const player = await requireEligiblePlayer(request, deps.auth);
+    sendSuccess(
+      response,
+      requestId,
+      await deps.progression.getPlayerLevel(player.playerId),
+    );
     return true;
   }
 

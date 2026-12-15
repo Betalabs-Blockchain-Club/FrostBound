@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { DiaryEntry, DiaryEntryInput } from "@frostbound/contracts";
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../../components/ui/index.js";
+import { ErrorState, LoadingState } from "../../components/ui/index.js";
 import type { PlayerSpacesApi } from "./api.js";
+import vine from "../keepsakes/art/vine.webp";
+import "../keepsakes/keepsakes.css";
+import flourish from "../keepsakes/art/ink-flourish.svg";
 
 const EMPTY_ENTRY: DiaryEntryInput = {
   title: "",
@@ -19,6 +18,9 @@ export function DiaryScreen({ api }: { api: PlayerSpacesApi }) {
   const [form, setForm] = useState<DiaryEntryInput>(EMPTY_ENTRY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Counts blank pages opened, so that each one turns into view.
+  const [blank, setBlank] = useState(0);
+  const [turn, setTurn] = useState<"back" | "forward">("forward");
 
   async function load() {
     setError(null);
@@ -47,6 +49,8 @@ export function DiaryScreen({ api }: { api: PlayerSpacesApi }) {
   }
 
   function startNewEntry() {
+    setBlank((count) => count + 1);
+    setTurn("forward");
     setEditingId(null);
     setForm(EMPTY_ENTRY);
     setError(null);
@@ -91,90 +95,86 @@ export function DiaryScreen({ api }: { api: PlayerSpacesApi }) {
     }
   }
 
+  const at = entries?.findIndex((entry) => entry.id === editingId) ?? -1;
+  const leaf = (to: number) => {
+    setTurn(to < at ? "back" : "forward");
+    const entry = entries?.[to];
+    if (entry) edit(entry);
+  };
+
   if (error && entries === null)
     return <ErrorState message={error} onRetry={() => void load()} />;
   if (entries === null)
     return <LoadingState label="Opening your private diary…" />;
 
   return (
-    <section className="fb-page" aria-labelledby="diary-title">
-      <header className="fb-page-header">
-        <div>
-          <p className="fb-eyebrow">
-            Private · off-chain · never auto-published
-          </p>
-          <h1 id="diary-title" className="fb-page-title">
-            Your Diary
-          </h1>
-          <p className="fb-page-description">
-            Only you can read or change these entries. Drafts and saved entries
-            stay in your private diary unless you choose to copy something
-            elsewhere yourself.
-          </p>
-        </div>
-      </header>
+    <section className="fb-keep fb-diary" aria-labelledby="diary-title">
+      <h1 id="diary-title" className="fb-diary__title">
+        Winter Memories
+      </h1>
+      <p className="fb-page-description">
+        Private · off-chain · never auto-published. Only you can read or change
+        these entries.
+      </p>
+      <img className="fb-keep__vine" src={vine} alt="" />
 
       {error && (
         <p role="alert" className="fb-inline-error">
           {error}
         </p>
       )}
-      <div className="fb-diary-layout">
+      <div className="fb-book">
         <section
-          className="fb-diary-entries"
+          className="fb-book__page"
           aria-labelledby="diary-entries-title"
         >
-          <div className="fb-section-heading">
-            <h2 id="diary-entries-title" className="fb-section-title">
-              Your entries
-            </h2>
-            <button type="button" className="secondary" onClick={startNewEntry}>
+          <div className="fb-book__row">
+            <h2 id="diary-entries-title">Your entries</h2>
+            <button type="button" onClick={startNewEntry}>
               New entry
             </button>
           </div>
           {entries.length === 0 ? (
-            <EmptyState
-              title="Your diary is waiting"
-              message="Write a private note about your time in the village."
-              icon="📖"
-            />
+            <>
+              <h3>Your diary is waiting</h3>
+              <p>Write a private note about your time in the village.</p>
+            </>
           ) : (
-            <ul className="fb-diary-list">
-              {entries.map((entry) => (
-                <li key={entry.id}>
+            <ul>
+              {entries.map((entry, index) => (
+                <li key={entry.id} aria-current={entry.id === editingId}>
                   <article>
-                    <div className="fb-section-heading">
-                      <div>
-                        <h3>{entry.title}</h3>
-                        <span className="fb-badge">
-                          {entry.status === "draft"
-                            ? "Draft"
-                            : "Saved privately"}
-                        </span>
-                      </div>
+                    <h3>{entry.title}</h3>
+                    <div className="fb-book__meta">
                       <time dateTime={entry.updatedAt}>
                         {new Date(entry.updatedAt).toLocaleDateString()}
                       </time>
+                      <span>
+                        {entry.status === "draft" ? "Draft" : "Saved privately"}
+                      </span>
                     </div>
-                    <p className="fb-diary-excerpt">{entry.content}</p>
-                    <div className="fb-actions">
+                    <img className="fb-book__ink" src={flourish} alt="" />
+                    <p>{entry.content}</p>
+                    <div className="fb-book__meta">
                       <button
                         type="button"
-                        className="secondary"
                         disabled={busy}
-                        onClick={() => edit(entry)}
+                        onClick={() => {
+                          setTurn("forward");
+                          edit(entry);
+                        }}
                       >
                         Edit
                       </button>
                       <button
                         type="button"
-                        className="secondary"
                         disabled={busy}
                         onClick={() => void remove(entry)}
                       >
                         Delete
                       </button>
                     </div>
+                    <span className="fb-book__folio">— {index + 1} —</span>
                   </article>
                 </li>
               ))}
@@ -182,8 +182,14 @@ export function DiaryScreen({ api }: { api: PlayerSpacesApi }) {
           )}
         </section>
 
-        <form className="fb-private-form" onSubmit={save}>
-          <p className="fb-eyebrow">{editingId ? "Edit entry" : "New entry"}</p>
+        <div className="fb-book__spine" aria-hidden="true" />
+
+        <form
+          data-turn={turn}
+          key={editingId ?? `blank-${blank}`}
+          className="fb-book__page fb-book__page--right"
+          onSubmit={save}
+        >
           <h2>{editingId ? "Continue writing" : "A moment to remember"}</h2>
           <label>
             Title
@@ -223,23 +229,50 @@ export function DiaryScreen({ api }: { api: PlayerSpacesApi }) {
               <option value="saved">Saved privately</option>
             </select>
           </label>
-          <p className="hint">Both drafts and saved entries are private.</p>
-          <div className="fb-actions">
+          <p>Both drafts and saved entries are private.</p>
+          <div className="fb-book__meta">
             <button type="submit" disabled={busy}>
               {busy ? "Saving…" : editingId ? "Update entry" : "Save privately"}
             </button>
             {editingId && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={startNewEntry}
-              >
+              <button type="button" onClick={startNewEntry}>
                 Cancel edit
               </button>
             )}
           </div>
+          {entries.length > 0 && (
+            <div className="fb-book__row">
+              <button
+                type="button"
+                className="fb-book__turn fb-book__turn--back"
+                aria-label="Previous entry"
+                disabled={busy || at <= 0}
+                onClick={() => leaf(at - 1)}
+              />
+              <span>
+                {at < 0 ? "New page" : `Page ${at + 1} of ${entries.length}`}
+              </span>
+              <button
+                type="button"
+                className="fb-book__turn"
+                aria-label="Next entry"
+                disabled={busy || at >= entries.length - 1}
+                onClick={() => leaf(at + 1)}
+              />
+            </div>
+          )}
         </form>
       </div>
+      <p className="fb-keep__credit">
+        Book art (recoloured):{" "}
+        <a
+          href="https://crusenho.itch.io/complete-ui-book-styles-pack"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Travel Book Lite by Crusenho
+        </a>
+      </p>
     </section>
   );
 }

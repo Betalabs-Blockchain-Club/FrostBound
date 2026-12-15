@@ -70,7 +70,7 @@ describe("Firebase token verifier", () => {
     const issuer = await createTestIssuer();
     const verifier = createFirebaseTokenVerifier({
       projectId: TEST_PROJECT_ID,
-      keys: issuer.keys,
+      verifyIdToken: issuer.verifyIdToken,
     });
     return { ...issuer, verifier };
   }

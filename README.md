@@ -1,6 +1,6 @@
 # FROSTBOUND
 
-FROSTBOUND is a collaborative Christmas village experience. The village is a fixed authored environment; player interactions are limited to configured locations and decoration anchors. Wallet features remain optional and must stay disabled until their operational and security gates are approved.
+FROSTBOUND is a collaborative Christmas village experience. The village is a fixed authored environment; player interactions are limited to configured locations and decoration anchors. Purchase receipts stay off until the administrator enables them.
 
 ## Requirements
 
@@ -16,6 +16,17 @@ npm run db:migrate --workspace @frostbound/api
 npm run dev:api
 ```
 
+Fill in `.env` before running the last two commands. For local development:
+
+| Variable                                      | Value                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `APP_ORIGIN`                                  | `http://localhost:5173`                                                        |
+| `VITE_API_BASE_URL`                           | `http://localhost:3001`                                                        |
+| `AUTH_ALLOWLIST_PATH`                         | `../../secrets/participant-allowlist.txt` (create the file)                    |
+| `DATABASE_URL`, `DATABASE_URL_POOLED`         | your Neon direct and pooled URLs, with `sslmode=verify-full`                   |
+| `AUTH_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_*` | from your Firebase project (enable Google sign-in; see docs/authentication.md) |
+| `AUTH_ALLOWED_EMAIL_DOMAINS`                  | your college's email domain                                                    |
+
 In another terminal:
 
 ```sh
@@ -24,7 +35,7 @@ npm run dev:web
 
 The Vite frontend runs on port 5173 and the API on port 3001. The API exposes
 `GET /health` plus the current village, inventory, cottage, diary, wish,
-activity, progression, wallet, market and observatory routes. Route details and
+activity, progression, catalogue, receipts, admin chain and observatory routes. Route details and
 privacy boundaries are documented in
 [`docs/architecture/API_CONVENTIONS.md`](./docs/architecture/API_CONVENTIONS.md).
 Local web and API dev commands load the repository-root `.env` directly. Vite
@@ -38,27 +49,27 @@ The API resolves relative `AUTH_ALLOWLIST_PATH` values from `apps/api` during
 workspace development; the example environment file uses that base.
 
 The authenticated application includes community moderation, the shared tree,
-leaderboard/achievements, wallet setup and the transaction Observatory. The
+leaderboard/achievements, Purchase History and the transaction Observatory. The
 Post Office, Secret Santa, Kitchen and cottage-visiting destinations are
-feature-flagged and hidden by default. Purchase, distribution and live-indexer
-flags also default off; local Observatory data is deterministic fixture data,
+feature-flagged and hidden by default. The live-indexer
+flag also defaults off; local Observatory data is deterministic fixture data,
 not live chain activity.
 
-Embedded student wallets use Privy with FROSTBOUND-issued short-lived JWTs
-after Firebase college-email authentication and backend eligibility checks.
-They are configured for Polygon Amoy only (`80002`); MetaMask/SIWE remains an
-optional existing-wallet path. POL balance is display-only, and sponsored gas
-is restricted to server-issued purchase quotes. Provider setup and the
-quote-specific Privy sponsorship policy are required before enabling purchases
-or sponsored gas; see
-[`docs/decisions/ADR-003-embedded-wallets.md`](./docs/decisions/ADR-003-embedded-wallets.md).
+Blockchain use is limited to public purchase receipts on Polygon Amoy
+(`80002`). Two accounts exist: the administrator's MetaMask (deploys and administers
+the receipt contract from the admin **Chain** page) and an automated publisher
+that holds only the submitter role and publishes receipts in batches of up to
+ten. Players sign in with Google and spend Snowflakes only; there are no player
+wallets and no POL payments. See
+[`docs/purchase-receipts.md`](./docs/purchase-receipts.md) and
+[`docs/amoy-deployment-checklist.md`](./docs/amoy-deployment-checklist.md).
 
 Neon persistence stores player profiles, resource balances and ledger entries,
 activity/quest progress, progression and achievement unlocks, inventory grants,
 cottage layouts, private diary entries, wishes and moderation visibility,
-wallet bindings/SIWE nonces, market quotes and purchase fulfillment records.
+purchases, public purchase receipts and the receipt transactions that published them.
 Currency mutations use database transactions and idempotency keys; purchase
-fulfillment records the purchase and inventory grant atomically. API startup
+settlement records the purchase, Snowflake debit and receipt atomically. API startup
 waits for the database and applied schema migrations. Earlier process-local
 game state is not automatically imported into Neon. `.env` is local-only and
 ignored by git. Never put private keys, service-account credentials, database
@@ -96,9 +107,8 @@ Pull requests run the same checks in GitHub Actions. Ordinary CI does not need p
 
 ## Configuration decisions
 
-The deployment/data provider, CI deployment target, wallet signer custody and
-RPC provider remain open. Firebase college-email OTP remains the required
-login; Privy is the selected embedded-wallet provider for the prototype. Keep
+The deployment/data provider, CI deployment target and RPC provider remain
+open. Firebase Google sign-in is the only player login. Keep
 provider secrets in a managed secret store and feature flags off by default
 until the corresponding launch review is signed off. Polygon Amoy (`80002`) is
 the only supported chain.

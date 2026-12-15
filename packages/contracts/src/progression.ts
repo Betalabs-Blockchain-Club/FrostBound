@@ -1,11 +1,7 @@
 import type { ResourceType } from "./activities.js";
 import type { ISODateTime, PlayerId, ResourceBalance } from "./index.js";
 
-export const TREE_ELIGIBLE_RESOURCES = [
-  "lanterns",
-  "bells",
-  "snowflakes",
-] as const;
+export const TREE_ELIGIBLE_RESOURCES = ["snowflakes"] as const;
 
 export type TreeEligibleResource = (typeof TREE_ELIGIBLE_RESOURCES)[number];
 
@@ -20,7 +16,13 @@ export interface TreeMilestone {
 }
 
 export interface TreeState {
-  totalCommunityPoints: number;
+  stageMode?: "manual" | "automatic";
+  automaticStage?: number;
+  eligiblePlayers: number;
+  communityLevel: number;
+  averageLevel: number;
+  /** Community level at which the next stage starts; null at the last. */
+  nextStageAt: number | null;
   totalContributionsCount: number;
   currentStage: number;
   visualStateId: string;
@@ -43,7 +45,7 @@ export interface AchievementDefinition {
     | "activity_count"
     | "tree_contributions"
     | "community_milestone"
-    | "points_total";
+    | "player_level";
   threshold: number;
   paidPurchaseEligible: false;
 }
@@ -61,11 +63,9 @@ export interface TreeContributionResult {
   playerId: PlayerId;
   resource: ResourceType;
   quantity: number;
-  pointsAwarded: number;
   deduplicated: boolean;
   treeState: TreeState;
   balances: ResourceBalance[];
-  totalContributionPoints: number;
   unlockedAchievements: PlayerAchievement[];
 }
 
@@ -75,7 +75,9 @@ export interface LeaderboardEntry {
   playerId: PlayerId;
   displayNameOrAlias: string;
   avatarId: string;
-  contributionPoints: number;
+  level: number;
+  title: string;
+  lifetimeSpent: number;
   achievementCount: number;
 }
 
@@ -83,7 +85,6 @@ export interface LeaderboardSnapshot {
   generatedAt: ISODateTime;
   scoringRule: string;
   tieBreakRule: string;
-  paidPurchasesAwardPoints: false;
   entries: readonly LeaderboardEntry[];
 }
 
@@ -178,7 +179,9 @@ export function sanitizeLeaderboardEntry(
     playerId: raw.playerId,
     displayNameOrAlias: raw.displayNameOrAlias,
     avatarId: raw.avatarId,
-    contributionPoints: raw.contributionPoints,
+    level: raw.level,
+    title: raw.title,
+    lifetimeSpent: raw.lifetimeSpent,
     achievementCount: raw.achievementCount,
   };
 }

@@ -5,17 +5,17 @@ open locations through hotspots; they never build, move, remove or reshape
 anything. There is no terrain editor, building placement, road editing or
 free-form object positioning, and none should be added.
 
-| What | Where |
-|---|---|
+| What                       | Where                                                        |
+| -------------------------- | ------------------------------------------------------------ |
 | Manifest (source of truth) | `packages/contracts/src/village.ts` (`VILLAGE_MAP_MANIFEST`) |
-| Artwork | `apps/web/src/assets/village/village-map-v1.svg` |
-| Fallback placeholder | `apps/web/src/assets/village/village-map-fallback.svg` |
-| Web helpers | `apps/web/src/features/village/villageMap.ts` |
-| Alignment preview (dev) | `/village-map` |
+| Artwork                    | `apps/web/src/assets/village/village-map-v1.svg`             |
+| Fallback placeholder       | `apps/web/src/assets/village/village-map-fallback.svg`       |
+| Web helpers                | `apps/web/src/features/village/villageMap.ts`                |
+| Alignment preview (dev)    | `/village-map`                                               |
 
 The current artwork is a **placeholder** drawn for development. It already
 uses the final coordinate system, so the real artwork can replace it without
-code changes (see *Replacing the artwork*).
+code changes (see _Replacing the artwork_).
 
 ## Coordinate system
 
@@ -67,19 +67,19 @@ phone widths when the map is shown at its intended zoom.
 
 ## Locations (map v1)
 
-| ID | Label | Kind | Opens | Enabled |
-|---|---|---|---|---|
-| `pine_woods` | Pine Woods | activity | FB-18 | yes |
-| `common_tree` | Common Christmas Tree | community | FB-20 | yes |
-| `hall_of_fame` | Hall of Fame | community | FB-20 | yes |
-| `observatory` | Transaction Observatory | commerce | FB-26 | yes |
-| `wishing_well` | Wishing Well | social | FB-15 | yes |
-| `village_square` | Village Square | shared | FB-18 | yes |
-| `christmas_market` | Christmas Market | commerce | FB-23 | yes (wallet asked inside) |
-| `frozen_lake` | Frozen Lake | activity | FB-18 | yes |
-| `player_cottage` | Your Cottage | personal | FB-13 | yes |
-| `post_office` | Post Office | optional | FB-28 | no |
-| `kitchen` | Christmas Kitchen | optional | FB-29 | no |
+| ID                 | Label                   | Kind      | Opens | Enabled                   |
+| ------------------ | ----------------------- | --------- | ----- | ------------------------- |
+| `pine_woods`       | Pine Woods              | activity  | FB-18 | yes                       |
+| `common_tree`      | Common Christmas Tree   | community | FB-20 | yes                       |
+| `hall_of_fame`     | Hall of Fame            | community | FB-20 | yes                       |
+| `observatory`      | Transaction Observatory | commerce  | FB-26 | yes                       |
+| `wishing_well`     | Wishing Well            | social    | FB-15 | yes                       |
+| `village_square`   | Village Square          | shared    | FB-18 | yes                       |
+| `christmas_market` | Christmas Market        | commerce  | FB-23 | yes (wallet asked inside) |
+| `frozen_lake`      | Frozen Lake             | activity  | FB-18 | yes                       |
+| `player_cottage`   | Your Cottage            | personal  | FB-13 | yes                       |
+| `post_office`      | Post Office             | optional  | FB-28 | no                        |
+| `kitchen`          | Christmas Kitchen       | optional  | FB-29 | no                        |
 
 IDs are **stable**: activities (`locationId`), decorations and saved state
 refer to them. Never rename or reuse an ID. Add a new one instead, and

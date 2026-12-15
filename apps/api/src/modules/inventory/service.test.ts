@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTHORITATIVE_MARKET_CATALOGUE } from "../market/catalogue.js";
 import { MarketService } from "../market/service.js";
-import { InMemoryInventoryGrantSink } from "../purchases/service.js";
-import { WalletService } from "../wallet/service.js";
+import { InMemoryInventoryGrantSink } from "../inventory/grants.js";
 import { InventoryService } from "./service.js";
 
 describe("InventoryService", () => {
@@ -13,7 +12,7 @@ describe("InventoryService", () => {
     };
     const service = new InventoryService(
       new InMemoryInventoryGrantSink(),
-      new MarketService(new WalletService(), { catalogue: [disabledItem] }),
+      new MarketService({ catalogue: [disabledItem] }),
     );
 
     expect(service.listCatalogue()).toEqual([

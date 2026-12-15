@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ResourceLedgerService } from "./ledger.js";
 import { ActivityService } from "./service.js";
+import { everyActivity } from "./testCatalogue.js";
 
 describe("ActivityService & ResourceLedgerService (FB-18)", () => {
   it("completes activities with server-authoritative rewards and records auditable ledger entries", async () => {
-    const service = new ActivityService();
+    const service = new ActivityService(everyActivity);
     const now = new Date("2026-11-24T10:00:00.000Z");
 
     const result = await service.completeActivity(
@@ -15,22 +16,17 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
     );
 
     expect(result.deduplicated).toBe(false);
-    expect(result.event.pointsAwarded).toBe(10);
-    expect(result.balances).toEqual([
-      { resource: "snowflakes", quantity: 2 },
-      { resource: "bells", quantity: 1 },
-    ]);
-    expect(result.totalContributionPoints).toBe(10);
+    expect(result.balances).toEqual([{ resource: "snowflakes", quantity: 2 }]);
 
     const ledgerPage = service.ledger.getLedgerEntries("player_1");
-    expect(ledgerPage.items).toHaveLength(2);
+    expect(ledgerPage.items).toHaveLength(1);
     expect(ledgerPage.items[0]?.sourceType).toBe("free_activity");
     expect(ledgerPage.items[0]?.sourceId).toBe("daily_greeting");
     expect(ledgerPage.items[0]?.reason).toContain("Share a village greeting");
   });
 
   it("prevents duplicate rewards on sequential or concurrent retries with the same idempotencyKey", async () => {
-    const service = new ActivityService();
+    const service = new ActivityService(everyActivity);
     const now = new Date("2026-11-24T10:00:00.000Z");
 
     const [first, second] = await Promise.all([
@@ -51,12 +47,11 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
     expect(first.deduplicated).toBe(false);
     expect(second.deduplicated).toBe(true);
     expect(second.event.id).toBe(first.event.id);
-    expect(service.getContributionPoints("player_1")).toBe(10);
     expect(service.ledger.getBalanceOf("player_1", "snowflakes")).toBe(2);
   });
 
   it("enforces daily caps in Asia/Kolkata and resets on the next IST calendar day", async () => {
-    const service = new ActivityService();
+    const service = new ActivityService(everyActivity);
     const day1 = new Date("2026-11-24T18:15:00.000Z"); // 23:45 IST Nov 24
 
     await service.completeActivity(
@@ -90,13 +85,11 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
       day2,
     );
     expect(day2Result.deduplicated).toBe(false);
-    expect(service.ledger.getBalanceOf("player_1", "decorative_supplies")).toBe(
-      6,
-    );
+    expect(service.ledger.getBalanceOf("player_1", "snowflakes")).toBe(6);
   });
 
   it("enforces one-time lifetime caps and automatically awards completed daily quests once", async () => {
-    const service = new ActivityService();
+    const service = new ActivityService(everyActivity);
     const now = new Date("2026-11-24T10:00:00.000Z");
 
     await service.completeActivity(
@@ -129,7 +122,6 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
 
     expect(lanternResult.unlockedQuests).toHaveLength(1);
     expect(lanternResult.unlockedQuests[0]?.questId).toBe("quest_daily_warmth");
-    expect(lanternResult.unlockedQuests[0]?.pointsAwarded).toBe(30);
 
     const questView = service.getTodayQuests("player_1", now);
     const warmth = questView.quests.find(
@@ -140,7 +132,7 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
   });
 
   it("rejects client reward/balance manipulation and prevents negative debits", async () => {
-    const service = new ActivityService();
+    const service = new ActivityService(everyActivity);
     await expect(
       service.completeActivity("player_1", "daily_greeting", {
         idempotencyKey: "tamper_1",
@@ -152,13 +144,13 @@ describe("ActivityService & ResourceLedgerService (FB-18)", () => {
     await expect(
       ledger.debit({
         playerId: "player_1",
-        grants: [{ resource: "lanterns", quantity: 1 }],
+        grants: [{ resource: "snowflakes", quantity: 1 }],
         sourceType: "tree_spend",
         sourceId: "common_tree",
         reason: "Attempt overspend",
         idempotencyKey: "spend_1",
         timestamp: "2026-11-24T10:00:00.000Z",
       }),
-    ).rejects.toThrow(/Insufficient lanterns/);
+    ).rejects.toThrow(/Insufficient snowflakes/);
   });
 });

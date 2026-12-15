@@ -280,3 +280,33 @@ button:disabled {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The village gate: signing in looks like the rest of the game. */
+main:has(form.stack) {
+  border: 16px solid transparent;
+  border-image: url("./features/fantasy/art/frame-cabin.svg") 80 / 38px round;
+  border-radius: 0;
+  background: url("./features/fantasy/art/bg-cabin.svg") 0 0 / 200px border-box;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+  color: #fdf0d8;
+}
+
+main:has(form.stack) :is(h1, h2) {
+  color: #ffe3a3;
+  font-family: Georgia, serif;
+  text-align: center;
+}
+
+main:has(form.stack) input {
+  border: 2px solid #c99a58;
+  background: #fbf0d6;
+  color: #2f1d0e;
+}
+
+main:has(form.stack) button {
+  border: 2px solid #e8c36a;
+  border-radius: 0.7rem;
+  background: linear-gradient(#b8333d, #7a1520);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.4);
+  color: #fff8e6;
+}

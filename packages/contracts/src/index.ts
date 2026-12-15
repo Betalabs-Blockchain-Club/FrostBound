@@ -1,10 +1,11 @@
 export * from "./activities.js";
-export * from "./distribution.js";
 export * from "./market.js";
 export * from "./observatory.js";
 export * from "./progression.js";
 export * from "./purchases.js";
-export * from "./wallet.js";
+export * from "./chain.js";
+export * from "./receipts.js";
+export * from "./polEquivalent.js";
 export * from "./village.js";
 export * from "./cottage.js";
 export * from "./community.js";
@@ -84,7 +85,6 @@ export interface ActivityEvent {
   completedAt: ISODateTime;
   idempotencyKey: string;
   rewards: ResourceBalance[];
-  pointsAwarded: number;
 }
 
 export interface CatalogueItem {
@@ -373,3 +373,9 @@ export const fixtures = {
   } satisfies ApiError,
   page: { items: [], nextCursor: null } satisfies Page<never>,
 };
+export * from "./quests.js";
+export * from "./questBank.js";
+export * from "./avatar.js";
+export * from "./levels.js";
+export * from "./admin.js";
+export * from "./checkout.js";

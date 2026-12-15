@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
   assertPaidActionZeroPoints,
+  communityStanding,
+  playerLevel,
+  type PlayerLevel,
   sanitizeLeaderboardEntry,
   validateTreeContributionPayload,
   type LeaderboardEntry,
@@ -13,11 +16,7 @@ import {
 } from "@frostbound/contracts";
 import { ApiRouteError } from "../../http/router.js";
 import type { ActivityService } from "../activities/service.js";
-import {
-  AUTHORITATIVE_ACHIEVEMENTS,
-  TREE_MILESTONE_RULES,
-  TREE_RESOURCE_POINTS,
-} from "./config.js";
+import { AUTHORITATIVE_ACHIEVEMENTS, TREE_MILESTONE_RULES } from "./config.js";
 import type { Pool } from "pg";
 
 export interface PublicProfileSummary {
@@ -36,8 +35,15 @@ interface PlayerProgressionStats {
   firstPointAt: string;
 }
 
+export interface Standing {
+  playerId: PlayerId;
+  lifetimeSpent: number;
+  displayName?: string;
+  avatarId?: string;
+}
+export type StandingsProvider = () => Promise<Standing[]>;
+
 export class ProgressionService {
-  private totalCommunityPoints = 0;
   private totalContributionsCount = 0;
   private readonly contributionsByKey = new Map<
     string,
@@ -55,16 +61,17 @@ export class ProgressionService {
       undefined,
     private readonly onTreeStateChange?: (state: TreeState, now: Date) => void,
     private readonly pool?: Pool,
+    /** Every eligible player and what they have spent. */
+    private readonly standings: StandingsProvider = async () => [],
   ) {}
 
   async initialize(): Promise<void> {
     if (!this.pool) return;
     const [tree, contributions, stats, achievements] = await Promise.all([
       this.pool.query<{
-        total_community_points: string;
         total_contributions_count: string;
       }>(
-        "SELECT total_community_points, total_contributions_count FROM tree_state WHERE singleton = true",
+        "SELECT total_contributions_count FROM tree_state WHERE singleton = true",
       ),
       this.pool.query<{
         player_id: string;
@@ -89,9 +96,6 @@ export class ProgressionService {
       ),
     ]);
 
-    this.totalCommunityPoints = Number(
-      tree.rows[0]?.total_community_points ?? 0,
-    );
     this.totalContributionsCount = Number(
       tree.rows[0]?.total_contributions_count ?? 0,
     );
@@ -118,7 +122,7 @@ export class ProgressionService {
       unlocked.set(row.achievement_id, row.unlocked_at.toISOString());
       this.unlockedAchievements.set(row.player_id, unlocked);
     }
-    this.onTreeStateChange?.(this.getTreeState(), new Date());
+    await this.getTreeState();
   }
 
   private getOrCreateStats(
@@ -163,25 +167,44 @@ export class ProgressionService {
     return this.evaluateAchievements(playerId, now);
   }
 
-  getTreeState(): TreeState {
-    const milestones: TreeMilestone[] = TREE_MILESTONE_RULES.map((rule) => ({
-      ...rule,
-      unlocked: this.totalCommunityPoints >= rule.thresholdPoints,
-    }));
+  async getPlayerLevel(playerId: PlayerId): Promise<PlayerLevel> {
+    const own = (await this.standings()).find((s) => s.playerId === playerId);
+    return playerLevel(own?.lifetimeSpent ?? 0);
+  }
 
-    const unlockedMilestones = milestones.filter((m) => m.unlocked);
-    const current =
-      unlockedMilestones[unlockedMilestones.length - 1] ?? milestones[0]!;
-    const nextMilestone = milestones.find((m) => !m.unlocked) ?? null;
+  /** The village as the players' levels make it, worked out afresh. */
+  /** An administrator's chosen stage, when there is one. */
+  stageOverride: () => number | null = () => null;
 
-    return {
-      totalCommunityPoints: this.totalCommunityPoints,
+  async getTreeState(): Promise<TreeState> {
+    const standing = communityStanding(
+      (await this.standings()).map((s) => playerLevel(s.lifetimeSpent).level),
+    );
+    const chosen = this.stageOverride();
+    const shown = (chosen ?? standing.stage) as typeof standing.stage;
+    const milestones: TreeMilestone[] = TREE_MILESTONE_RULES.map(
+      (rule, index) => ({
+        ...rule,
+        thresholdPoints: standing.stageThresholds[index]!,
+        unlocked: shown >= rule.stage,
+      }),
+    );
+    const current = milestones.find((m) => m.stage === shown) ?? milestones[0]!;
+    const state: TreeState = {
+      eligiblePlayers: standing.eligiblePlayers,
+      communityLevel: standing.communityLevel,
+      averageLevel: standing.averageLevel,
+      nextStageAt: standing.nextStageAt,
       totalContributionsCount: this.totalContributionsCount,
-      currentStage: current.stage,
+      currentStage: shown,
+      stageMode: chosen === null ? "automatic" : "manual",
+      automaticStage: standing.stage,
       visualStateId: current.visualStateId,
       milestones,
-      nextMilestone,
+      nextMilestone: milestones.find((m) => !m.unlocked) ?? null,
     };
+    this.onTreeStateChange?.(state, new Date());
+    return state;
   }
 
   async contributeToTree(
@@ -202,10 +225,8 @@ export class ProgressionService {
       if (existing) {
         return {
           ...existing,
-          treeState: this.getTreeState(),
+          treeState: await this.getTreeState(),
           balances: this.activities.ledger.getBalances(playerId),
-          totalContributionPoints:
-            this.activities.getContributionPoints(playerId),
           deduplicated: true,
         };
       }
@@ -220,15 +241,8 @@ export class ProgressionService {
         idempotencyKey: `tree:${idempotencyKey}`,
         timestamp,
       });
-
-      const pointsAwarded = TREE_RESOURCE_POINTS[resource] * quantity;
-      this.totalCommunityPoints += pointsAwarded;
       this.totalContributionsCount += 1;
-      this.onTreeStateChange?.(this.getTreeState(), now);
-      const totalContributionPoints = this.activities.addGameplayPoints(
-        playerId,
-        pointsAwarded,
-      );
+      await this.getTreeState();
 
       const stats = this.getOrCreateStats(playerId, timestamp);
       stats.treeContributions += 1;
@@ -246,11 +260,9 @@ export class ProgressionService {
         playerId,
         resource,
         quantity,
-        pointsAwarded,
         deduplicated: false,
-        treeState: this.getTreeState(),
+        treeState: await this.getTreeState(),
         balances: this.activities.ledger.getBalances(playerId),
-        totalContributionPoints,
         unlockedAchievements: newlyUnlocked,
       };
 
@@ -276,8 +288,9 @@ export class ProgressionService {
       activityCompletions,
     );
 
-    const treeState = this.getTreeState();
-    const pointsTotal = this.activities.getContributionPoints(playerId);
+    const treeState = await this.getTreeState();
+    const spent = (await this.standings()).find((s) => s.playerId === playerId);
+    const level = playerLevel(spent?.lifetimeSpent ?? 0).level;
 
     let unlockedMap = this.unlockedAchievements.get(playerId);
     if (!unlockedMap) {
@@ -294,11 +307,11 @@ export class ProgressionService {
         case "tree_contributions":
           progress = stats.treeContributions;
           break;
-        case "points_total":
-          progress = pointsTotal;
+        case "player_level":
+          progress = level;
           break;
         case "community_milestone":
-          progress = treeState.currentStage;
+          progress = treeState.automaticStage ?? treeState.currentStage;
           break;
       }
 
@@ -335,62 +348,44 @@ export class ProgressionService {
     limit = 25,
     now: Date = new Date(),
   ): Promise<LeaderboardSnapshot> {
-    const candidateIds = new Set<PlayerId>(this.playerStats.keys());
     const boundedLimit = Math.min(Math.max(1, limit), 100);
-
-    const rows = await Promise.all(
-      Array.from(candidateIds).map(async (playerId) => {
-        const achievements = await this.evaluateAchievements(playerId, now);
-        const achievementCount = achievements.filter((a) => a.unlocked).length;
-        const points = this.activities.getContributionPoints(playerId);
-        const stats = this.playerStats.get(playerId);
-        const profile = this.resolvePublicProfile(playerId);
-        const fallbackAlias = `Villager ${playerId.slice(-4)}`;
-
-        return {
-          playerId,
-          displayNameOrAlias: profile?.displayNameOrAlias ?? fallbackAlias,
-          avatarId: profile?.avatarId ?? "avatar_01",
-          contributionPoints: points,
-          achievementCount,
-          firstPointAt: stats?.firstPointAt ?? now.toISOString(),
-        };
-      }),
+    const rows = (await this.standings()).map((standing) => ({
+      ...standing,
+      ...playerLevel(standing.lifetimeSpent),
+      achievementCount:
+        this.unlockedAchievements.get(standing.playerId)?.size ?? 0,
+    }));
+    rows.sort(
+      (a, b) =>
+        b.level - a.level ||
+        b.lifetimeSpent - a.lifetimeSpent ||
+        b.achievementCount - a.achievementCount ||
+        a.playerId.localeCompare(b.playerId),
     );
-    const rankedRows = rows
-      .filter((row) => row.contributionPoints > 0)
-      .sort((a, b) => {
-        if (b.contributionPoints !== a.contributionPoints) {
-          return b.contributionPoints - a.contributionPoints;
-        }
-        if (b.achievementCount !== a.achievementCount) {
-          return b.achievementCount - a.achievementCount;
-        }
-        if (a.firstPointAt !== b.firstPointAt) {
-          return a.firstPointAt.localeCompare(b.firstPointAt);
-        }
-        return a.playerId.localeCompare(b.playerId);
-      })
-      .slice(0, boundedLimit);
-
-    const entries: LeaderboardEntry[] = rankedRows.map((row, index) =>
-      sanitizeLeaderboardEntry({
-        rank: index + 1,
-        playerId: row.playerId,
-        displayNameOrAlias: row.displayNameOrAlias,
-        avatarId: row.avatarId,
-        contributionPoints: row.contributionPoints,
-        achievementCount: row.achievementCount,
-      }),
-    );
-
+    const entries: LeaderboardEntry[] = rows
+      .slice(0, boundedLimit)
+      .map((row, index) => {
+        const profile = this.resolvePublicProfile(row.playerId);
+        return sanitizeLeaderboardEntry({
+          rank: index + 1,
+          playerId: row.playerId,
+          displayNameOrAlias:
+            row.displayName ??
+            profile?.displayNameOrAlias ??
+            `Villager ${row.playerId.slice(-4)}`,
+          avatarId: row.avatarId ?? profile?.avatarId ?? "avatar_01",
+          level: row.level,
+          title: row.title,
+          lifetimeSpent: row.lifetimeSpent,
+          achievementCount: row.achievementCount,
+        });
+      });
     return {
       generatedAt: now.toISOString(),
       scoringRule:
-        "Points derive exclusively from server-verified free activities, quests, and Common Tree offerings. Paid purchases award 0 points.",
+        "Player level comes from Snowflakes spent on successful purchases.",
       tieBreakRule:
-        "Ordered by contribution points, then unlocked achievements, then earliest progression timestamp.",
-      paidPurchasesAwardPoints: false,
+        "By level, then lifetime Snowflakes spent, then achievements.",
       entries,
     };
   }
@@ -418,18 +413,17 @@ export class ProgressionService {
           idempotencyKey,
           result.resource,
           result.quantity,
-          result.pointsAwarded,
+          0, // no points are awarded any more
           JSON.stringify(result),
           timestamp,
         ],
       );
       await client.query(
         `UPDATE tree_state
-         SET total_community_points = $1,
-             total_contributions_count = $2,
-             updated_at = $3
+         SET total_contributions_count = $1,
+             updated_at = $2
          WHERE singleton = true`,
-        [this.totalCommunityPoints, this.totalContributionsCount, timestamp],
+        [this.totalContributionsCount, timestamp],
       );
       await client.query(
         `INSERT INTO player_progression_stats
@@ -444,12 +438,6 @@ export class ProgressionService {
           stats.treeContributions,
           stats.firstPointAt,
         ],
-      );
-      await client.query(
-        `INSERT INTO player_gameplay_points (player_id, points)
-         VALUES ($1, $2)
-         ON CONFLICT (player_id) DO UPDATE SET points = EXCLUDED.points`,
-        [result.playerId, result.totalContributionPoints],
       );
       for (const [achievementId, unlockedAt] of this.unlockedAchievements.get(
         result.playerId,

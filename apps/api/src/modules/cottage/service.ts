@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   COTTAGE_HOUSE_MODEL_ID,
   COTTAGE_MANIFEST,
+  wardrobeItemByInventoryId,
   canPlaceInAnchor,
   type CottageConfiguration,
   type CottageDecorationPurchaseResult,
@@ -12,8 +13,9 @@ import {
 import { ApiRouteError } from "../../http/router.js";
 import type { InventoryService } from "../inventory/service.js";
 import type { ResourceLedgerService } from "../activities/ledger.js";
-import type { InventoryGrantSink } from "../purchases/service.js";
+import type { InventoryGrantSink } from "../inventory/grants.js";
 import type { Pool } from "pg";
+import type { PurchaseReceiptRecorder } from "../receipts/recorder.js";
 
 export function getCottageId(playerId: PlayerId): string {
   const digest = createHash("md5").update(playerId).digest("hex");
@@ -31,14 +33,71 @@ export class CottageService {
     PlayerId,
     CottageVisitVisibility
   >();
-  private readonly memoryPurchases = new Map<string, { itemId: ItemId }>();
+  private readonly memoryPurchases = new Map<
+    string,
+    {
+      playerId: PlayerId;
+      itemId: ItemId;
+      price: number;
+      sourcePurchaseId: string;
+      refunded?: boolean;
+    }
+  >();
 
   constructor(
     private readonly inventory: InventoryService,
     private readonly pool?: Pool,
     private readonly ledger?: ResourceLedgerService,
     private readonly grants: InventoryGrantSink = inventory.grants,
+    /** Set when purchases get an on-chain receipt. Needs a database. */
+    private readonly receipts?: PurchaseReceiptRecorder,
   ) {}
+
+  get recordsReceipts(): boolean {
+    return Boolean(this.pool && this.receipts);
+  }
+
+  /** The refund row and its receipt, or neither. True if newly inserted. */
+  private async insertRefund(refund: {
+    sourcePurchaseId: string;
+    playerId: PlayerId;
+    price: number;
+    actorId: PlayerId;
+    reason: string;
+    now: Date;
+  }): Promise<boolean> {
+    const client = await this.pool!.connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query(
+        `INSERT INTO purchase_refunds
+           (source_purchase_id, player_id, amount, actor_id, reason, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (source_purchase_id) DO NOTHING`,
+        [
+          refund.sourcePurchaseId,
+          refund.playerId,
+          refund.price,
+          refund.actorId,
+          refund.reason,
+          refund.now,
+        ],
+      );
+      if (inserted.rowCount)
+        await this.receipts?.refund(client, {
+          sourcePurchaseId: refund.sourcePurchaseId,
+          amount: refund.price,
+          at: refund.now,
+        });
+      await client.query("COMMIT");
+      return Boolean(inserted.rowCount);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
 
   async initialize(): Promise<void> {
     if (!this.pool) return;
@@ -260,11 +319,177 @@ export class CottageService {
     return this.getConfiguration(playerId);
   }
 
+  /**
+   * What each player has spent on settled purchases, less audited refunds.
+   * Purchases are recorded in the same transaction as the debit, so a failed
+   * or unfinished one is never counted.
+   */
+  async lifetimeSpending(): Promise<Map<PlayerId, number>> {
+    const totals = new Map<PlayerId, number>();
+    if (this.pool) {
+      const { rows } = await this.pool.query<{
+        player_id: string;
+        spent: string;
+      }>(
+        `SELECT p.player_id, SUM(p.snowflake_price) AS spent
+         FROM cottage_decoration_purchases p
+         WHERE NOT EXISTS (
+           SELECT 1 FROM purchase_refunds r
+           WHERE r.source_purchase_id = p.source_purchase_id
+         )
+         GROUP BY p.player_id`,
+      );
+      for (const row of rows) totals.set(row.player_id, Number(row.spent));
+      return totals;
+    }
+    for (const entry of this.memoryPurchases.values())
+      if (!entry.refunded)
+        totals.set(
+          entry.playerId,
+          (totals.get(entry.playerId) ?? 0) + entry.price,
+        );
+    return totals;
+  }
+
+  /** A player's settled purchases, for staff deciding on a refund. */
+  async listPurchases(playerId: PlayerId) {
+    if (this.pool) {
+      const { rows } = await this.pool.query<{
+        source_purchase_id: string;
+        item_id: string;
+        snowflake_price: number;
+        refunded: boolean;
+      }>(
+        `SELECT p.source_purchase_id, p.item_id, p.snowflake_price,
+                r.source_purchase_id IS NOT NULL AS refunded
+         FROM cottage_decoration_purchases p
+         LEFT JOIN purchase_refunds r USING (source_purchase_id)
+         WHERE p.player_id = $1
+         ORDER BY p.created_at`,
+        [playerId],
+      );
+      return rows.map((row) => ({
+        sourcePurchaseId: row.source_purchase_id,
+        itemId: row.item_id,
+        price: row.snowflake_price,
+        refunded: row.refunded,
+      }));
+    }
+    return [...this.memoryPurchases.values()]
+      .filter((e) => e.playerId === playerId)
+      .map((e) => ({
+        sourcePurchaseId: e.sourcePurchaseId,
+        itemId: e.itemId,
+        price: e.price,
+        refunded: Boolean(e.refunded),
+      }));
+  }
+
+  /** A refunded item comes down wherever it was placed. */
+  private async unplace(playerId: PlayerId, itemId: ItemId, now: Date) {
+    const { anchors } = this.getConfiguration(playerId);
+    for (const [anchorId, placed] of Object.entries(anchors))
+      if (placed === itemId)
+        await this.setAnchor(playerId, anchorId, null, now);
+  }
+
+  /**
+   * The refund policy: staff only, once per purchase, with a written reason.
+   * The Snowflakes go back, the item is taken back, and the purchase stops
+   * counting towards the player's level.
+   */
+  async refundPurchase(input: {
+    playerId: PlayerId;
+    sourcePurchaseId: string;
+    actorId: PlayerId;
+    reason: string;
+    now?: Date;
+  }): Promise<{ refunded: number }> {
+    const { playerId, sourcePurchaseId, actorId, reason } = input;
+    const now = input.now ?? new Date();
+    const missing = () =>
+      new ApiRouteError(404, "PURCHASE_NOT_FOUND", "No such purchase");
+    const already = () =>
+      new ApiRouteError(409, "ALREADY_REFUNDED", "Already refunded");
+    const credit = async (price: number) => {
+      // Keyed by the purchase, so a retry can never pay twice.
+      await this.ledger!.credit({
+        playerId,
+        grants: [{ resource: "snowflakes", quantity: price }],
+        sourceType: "purchase_refund",
+        sourceId: sourcePurchaseId,
+        reason: `Refund: ${reason}`,
+        idempotencyKey: `refund:${sourcePurchaseId}`,
+        timestamp: now.toISOString(),
+      });
+    };
+    if (!this.ledger) throw missing();
+    if (this.pool) {
+      const found = await this.pool.query<{
+        snowflake_price: number;
+        item_id: string;
+      }>(
+        `SELECT snowflake_price, item_id FROM cottage_decoration_purchases
+         WHERE player_id = $1 AND source_purchase_id = $2`,
+        [playerId, sourcePurchaseId],
+      );
+      if (!found.rows[0]) throw missing();
+      const price = found.rows[0].snowflake_price;
+      const inserted = await this.insertRefund({
+        sourcePurchaseId,
+        playerId,
+        price,
+        actorId,
+        reason,
+        now,
+      });
+      // Both steps below are safe to repeat if an earlier attempt stopped.
+      await credit(price);
+      await this.pool.query(
+        `DELETE FROM inventory_grants
+         WHERE player_id = $1 AND source_purchase_id = $2`,
+        [playerId, sourcePurchaseId],
+      );
+      await this.grants.refreshPlayer?.(playerId);
+      await this.unplace(playerId, found.rows[0].item_id, now);
+      if (!inserted) throw already();
+      return { refunded: price };
+    }
+    const entry = [...this.memoryPurchases.values()].find(
+      (e) => e.playerId === playerId && e.sourcePurchaseId === sourcePurchaseId,
+    );
+    if (!entry) throw missing();
+    if (entry.refunded) throw already();
+    entry.refunded = true;
+    await credit(entry.price);
+    this.grants.revoke?.(playerId, sourcePurchaseId);
+    await this.unplace(playerId, entry.itemId, now);
+    return { refunded: entry.price };
+  }
+
+  /** The server's own price and balance for what is about to be bought. */
+  quote(playerId: PlayerId, itemIds: readonly ItemId[]) {
+    const catalogue = this.inventory.listCatalogue();
+    const items = itemIds.map((id) => {
+      const clothing = wardrobeItemByInventoryId(id);
+      const listed = catalogue.find((c) => c.id === id);
+      const price = clothing?.price ?? listed?.snowflakePrice;
+      if (price === undefined || (!clothing && !listed?.available))
+        throw new ApiRouteError(404, "ITEM_NOT_FOUND", "Item unavailable");
+      return { id, name: clothing?.name ?? listed!.name, price };
+    });
+    const total = items.reduce((sum, item) => sum + item.price, 0);
+    const balance = this.ledger?.getBalanceOf(playerId, "snowflakes") ?? 0;
+    return { items, total, balance, remaining: balance - total };
+  }
+
   async purchaseDecoration(
     playerId: PlayerId,
     itemId: ItemId,
     idempotencyKey: string,
     now: Date = new Date(),
+    /** The price the player confirmed; refused if it has since changed. */
+    shownPrice?: number,
   ): Promise<CottageDecorationPurchaseResult> {
     if (!this.ledger) {
       throw new ApiRouteError(
@@ -273,9 +498,19 @@ export class CottageService {
         "Cottage purchases are not configured",
       );
     }
-    const item = this.inventory
-      .listCatalogue()
-      .find((candidate) => candidate.id === itemId);
+    // Cottage and shop stock, or a priced piece of clothing.
+    const clothing = wardrobeItemByInventoryId(itemId);
+    const item = clothing
+      ? {
+          name: clothing.name,
+          available: true,
+          snowflakePrice: clothing.price,
+          compatibleAnchorIds: [] as string[],
+          category: "market_goods" as const,
+        }
+      : this.inventory
+          .listCatalogue()
+          .find((candidate) => candidate.id === itemId);
     const price = item?.snowflakePrice;
     if (!item || !item.available || price === undefined) {
       throw new ApiRouteError(
@@ -287,15 +522,25 @@ export class CottageService {
     if (
       !Number.isSafeInteger(price) ||
       price <= 0 ||
-      !item.compatibleAnchorIds.some((anchorId) =>
-        COTTAGE_MANIFEST.anchors.some(
-          (anchor) =>
-            anchor.id === anchorId && canPlaceInAnchor(anchorId, item.category),
-        ),
-      )
+      // Keepsakes (sweets, woollens) have no cottage slot; others need a real one.
+      (item.compatibleAnchorIds.length > 0 &&
+        !item.compatibleAnchorIds.some((anchorId) =>
+          COTTAGE_MANIFEST.anchors.some(
+            (anchor) =>
+              anchor.id === anchorId &&
+              canPlaceInAnchor(anchorId, item.category),
+          ),
+        ))
     ) {
       throw new Error(`Catalogue item ${itemId} has invalid cottage pricing`);
     }
+
+    if (shownPrice !== undefined && shownPrice !== price)
+      throw new ApiRouteError(
+        409,
+        "PRICE_CHANGED",
+        "The price changed. Please check it and confirm again.",
+      );
 
     const operationKey = `${playerId}:${idempotencyKey}`;
     if (this.pool) {
@@ -334,6 +579,16 @@ export class CottageService {
       }
     }
 
+    // One of each: a second purchase would only take money for nothing.
+    const alreadyOwned = () =>
+      new ApiRouteError(409, "ALREADY_OWNED", "You already own this item");
+    if (
+      this.grants
+        .getOwnedItems(playerId)
+        .some((grant) => grant.itemId === itemId)
+    )
+      throw alreadyOwned();
+
     const sourcePurchaseId = `cottage_decoration_${createHash("md5")
       .update(operationKey)
       .digest("hex")}`;
@@ -348,6 +603,27 @@ export class CottageService {
         timestamp: now.toISOString(),
       },
       async (client) => {
+        // Checked again while the debit holds the player's lock, so two
+        // requests at once cannot both buy it.
+        if (
+          client
+            ? (
+                await client.query(
+                  `SELECT 1 FROM inventory_grants
+                   WHERE player_id = $1 AND item_id = $2
+                     AND source_purchase_id <> $3`,
+                  [playerId, itemId, sourcePurchaseId],
+                )
+              ).rows.length > 0
+            : this.grants
+                .getOwnedItems(playerId)
+                .some(
+                  (grant) =>
+                    grant.itemId === itemId &&
+                    grant.sourcePurchaseId !== sourcePurchaseId,
+                )
+        )
+          throw alreadyOwned();
         if (!client) {
           const previous = this.memoryPurchases.get(operationKey);
           if (previous && previous.itemId !== itemId) {
@@ -401,9 +677,19 @@ export class CottageService {
               "This purchase key was already used for a different item",
             );
           }
+          await this.receipts?.purchase(client, {
+            playerId,
+            itemId,
+            price,
+            sourcePurchaseId,
+            at: now,
+          });
         } else {
           this.memoryPurchases.set(operationKey, {
+            playerId,
             itemId,
+            price,
+            sourcePurchaseId,
           });
         }
       },

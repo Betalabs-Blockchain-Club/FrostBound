@@ -35,7 +35,7 @@ describe("GET /v1/auth/session", () => {
       playerAuth: {
         verifier: createFirebaseTokenVerifier({
           projectId: TEST_PROJECT_ID,
-          keys: issuer.keys,
+          verifyIdToken: issuer.verifyIdToken,
         }),
         eligibility: createEligibilityPolicy({
           allowedDomains: ["college.edu"],

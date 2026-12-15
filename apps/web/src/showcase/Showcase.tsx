@@ -181,8 +181,8 @@ export function Showcase() {
         </Row>
         <Row>
           <ResourcePill icon="❄️" label="Snowflakes" value={12} />
-          <ResourcePill icon="🔔" label="Bells" value={3} />
-          <ResourcePill icon="🎁" label="Gift tokens" value={1250} />
+          <ResourcePill icon="❄️" label="Snowflakes" value={3} />
+          <ResourcePill icon="❄️" label="Snowflakes" value={1250} />
         </Row>
       </Section>
 

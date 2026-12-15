@@ -1,16 +1,6 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { DEFAULT_AVATAR_ID } from "@frostbound/contracts";
-import {
-  ConfirmEmailScreen,
-  LinkSentScreen,
-  SignInScreen,
-} from "./features/auth/SignInScreens.js";
+import { SignInScreen } from "./features/auth/SignInScreens.js";
 import { ProfileForm } from "./features/profile/ProfileForm.js";
 import type {
   SessionController,
@@ -19,12 +9,6 @@ import type {
 import { AuthenticatedApp } from "./features/app/AuthenticatedApp.js";
 import { AccessDeniedScreen } from "./features/app/AppShell.js";
 import { LoadingState } from "./components/ui/index.js";
-
-const LazyEmbeddedWalletProvider = lazy(() =>
-  import("./features/wallet/EmbeddedWalletProvider.js").then((module) => ({
-    default: module.EmbeddedWalletProvider,
-  })),
-);
 
 function MessageScreen(props: {
   title: string;
@@ -58,21 +42,7 @@ function SessionContent(props: {
       return (
         <SignInScreen
           notice={state.notice}
-          onSendLink={controller.sendSignInLink}
-        />
-      );
-    case "linkSent":
-      return (
-        <LinkSentScreen
-          email={state.email}
-          onBack={controller.useDifferentEmail}
-        />
-      );
-    case "confirmEmail":
-      return (
-        <ConfirmEmailScreen
-          error={state.error}
-          onConfirm={controller.confirmEmail}
+          onGoogle={controller.signInWithGoogle}
         />
       );
     case "onboarding":
@@ -93,8 +63,8 @@ function SessionContent(props: {
     case "unverified":
       return (
         <MessageScreen title="Verify your email" onSignOut={signOut}>
-          Your college email isn't verified yet. Sign out and sign in again with
-          the emailed link.
+          This Google account's email isn't verified. Sign out and choose a
+          verified account.
         </MessageScreen>
       );
     case "ineligible":
@@ -147,7 +117,7 @@ export function App({ controller }: { controller: SessionController | null }) {
   return (
     <div className="fb-app-root">
       {controller ? (
-        <AuthenticatedSession controller={controller} />
+        <Screen controller={controller} />
       ) : (
         <main className="fb-login">
           <p className="eyebrow">
@@ -161,32 +131,5 @@ export function App({ controller }: { controller: SessionController | null }) {
         </main>
       )}
     </div>
-  );
-}
-
-function AuthenticatedSession({
-  controller,
-}: {
-  controller: SessionController;
-}) {
-  const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const [walletProviderLoaded, setWalletProviderLoaded] = useState(false);
-
-  useEffect(() => {
-    if (state.status === "ready" || state.status === "onboarding") {
-      setWalletProviderLoaded(true);
-    }
-  }, [state.status]);
-
-  const screen = <Screen controller={controller} />;
-  if (!walletProviderLoaded || !import.meta.env.VITE_PRIVY_APP_ID) {
-    return screen;
-  }
-  return (
-    <Suspense fallback={screen}>
-      <LazyEmbeddedWalletProvider controller={controller}>
-        {screen}
-      </LazyEmbeddedWalletProvider>
-    </Suspense>
   );
 }

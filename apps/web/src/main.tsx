@@ -6,53 +6,27 @@ import {
   firebaseConfigFromEnv,
 } from "./auth/firebaseAuthClient.js";
 import { createPlayerApi } from "./session/playerApi.js";
-import {
-  createSessionController,
-  type EmailStore,
-} from "./session/sessionController.js";
+import { createSessionController } from "./session/sessionController.js";
 import "./styles/tokens.css";
 import "./style.css";
 
-const EMAIL_KEY = "frostbound.pendingSignInEmail";
+// Development-only Demo Mode (src/demo). The DEV constant makes production
+// builds drop this branch and the whole module, whatever the browser holds.
+const demo =
+  import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === "true"
+    ? (await import("./demo/index.js")).installDemo()
+    : null;
 
-const emailStore: EmailStore = {
-  get: () => {
-    try {
-      return window.localStorage.getItem(EMAIL_KEY);
-    } catch {
-      return null;
-    }
-  },
-  set: (email) => {
-    try {
-      window.localStorage.setItem(EMAIL_KEY, email);
-    } catch {
-      /* ignore */
-    }
-  },
-  clear: () => {
-    try {
-      window.localStorage.removeItem(EMAIL_KEY);
-    } catch {
-      /* ignore */
-    }
-  },
-};
+const firebaseConfig = demo ? null : firebaseConfigFromEnv(import.meta.env);
+const auth =
+  demo?.auth ??
+  (firebaseConfig ? createFirebaseAuthClient(firebaseConfig) : null);
 
-const firebaseConfig = firebaseConfigFromEnv(import.meta.env);
-
-const controller = firebaseConfig
+const controller = auth
   ? createSessionController({
-      auth: createFirebaseAuthClient(
-        firebaseConfig,
-        `${window.location.origin}/`,
-      ),
+      auth,
       createApi: (user) =>
         createPlayerApi({ getToken: (force) => user.getIdToken(force) }),
-      emailStore,
-      initialUrl: window.location.href,
-      clearSignInUrl: () =>
-        window.history.replaceState(null, "", window.location.pathname),
     })
   : null;
 
@@ -65,12 +39,6 @@ const Showcase = lazy(() =>
 
 const showcaseEnabled =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_SHOWCASE === "true";
-
-const ActivitiesPreview = lazy(() =>
-  import("./showcase/ActivitiesPreview.js").then((module) => ({
-    default: module.ActivitiesPreview,
-  })),
-);
 
 const VillageMapPreview = lazy(() =>
   import("./showcase/VillageMapPreview.js").then((module) => ({
@@ -93,7 +61,6 @@ const Village3DPreview = lazy(() =>
 // Dev-only preview pages, never part of the main bundle.
 const PREVIEWS: Record<string, ComponentType> = {
   "/showcase": Showcase,
-  "/preview/activities": ActivitiesPreview,
   "/village-map": VillageMapPreview,
   "/preview/cottage": CottagePreview,
   "/preview/village-3d": Village3DPreview,

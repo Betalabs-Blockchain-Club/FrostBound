@@ -52,7 +52,6 @@ export default defineConfig({
       VITE_FIREBASE_API_KEY: "",
       VITE_FIREBASE_AUTH_DOMAIN: "",
       VITE_FIREBASE_PROJECT_ID: "",
-      VITE_PRIVY_APP_ID: "",
       VITE_API_BASE_URL: "",
     },
   },

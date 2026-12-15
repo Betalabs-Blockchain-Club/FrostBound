@@ -1,5 +1,5 @@
 import type { ISODateTime, ItemId, PlayerId } from "./index.js";
-import type { POLYGON_AMOY_CHAIN_ID } from "./wallet.js";
+import type { POLYGON_AMOY_CHAIN_ID } from "./chain.js";
 
 export type PurchaseLifecycleStatus =
   | "QUOTE_CREATED"

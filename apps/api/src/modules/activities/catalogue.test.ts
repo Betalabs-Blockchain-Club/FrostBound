@@ -8,7 +8,6 @@ import {
 describe("server activity catalogue & daily reset window", () => {
   it("resolves authoritative activity and quest rules by stable ID", () => {
     const greeting = defaultActivityCatalogue.getActivity("daily_greeting");
-    expect(greeting?.reward.pointsAwarded).toBe(10);
     expect(greeting?.maxCompletionsPerDay).toBe(1);
 
     const quest = defaultActivityCatalogue.getQuest("quest_daily_warmth");
@@ -16,7 +15,6 @@ describe("server activity catalogue & daily reset window", () => {
       "daily_greeting",
       "lantern_lighting",
     ]);
-    expect(quest?.reward.pointsAwarded).toBe(30);
   });
 
   it("computes Asia/Kolkata daily buckets across UTC midnight boundary", () => {

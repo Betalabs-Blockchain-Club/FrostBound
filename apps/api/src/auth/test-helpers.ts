@@ -1,23 +1,38 @@
 import {
-  createLocalJWKSet,
-  exportJWK,
+  errors,
   generateKeyPair,
+  jwtVerify,
   SignJWT,
   type CryptoKey,
   type JWTPayload,
 } from "jose";
+import type { DecodedFirebaseToken, VerifyIdToken } from "./tokens.js";
 
 export const TEST_PROJECT_ID = "frostbound-test";
 
 /** A throwaway RS256 key pair plus a token minter shaped like Firebase. */
 export async function createTestIssuer() {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
-  const jwk = {
-    ...(await exportJWK(publicKey)),
-    kid: "test-key",
-    alg: "RS256",
+
+  /** Stands in for the Admin SDK: the same checks, against the test key. */
+  const verifyIdToken: VerifyIdToken = async (token) => {
+    try {
+      const { payload } = await jwtVerify(token, publicKey, {
+        issuer: `https://securetoken.google.com/${TEST_PROJECT_ID}`,
+        audience: TEST_PROJECT_ID,
+        algorithms: ["RS256"],
+        requiredClaims: ["exp", "iat", "sub"],
+        clockTolerance: 5,
+      });
+      return { ...payload, uid: payload.sub } as DecodedFirebaseToken;
+    } catch (error) {
+      if (error instanceof errors.JWTExpired)
+        throw Object.assign(new Error("expired"), {
+          code: "auth/id-token-expired",
+        });
+      throw error;
+    }
   };
-  const keys = createLocalJWKSet({ keys: [jwk] });
 
   async function mint(
     claims: JWTPayload = {},
@@ -33,6 +48,7 @@ export async function createTestIssuer() {
     return new SignJWT({
       email: "snow@college.edu",
       email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
       ...claims,
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key" })
@@ -46,5 +62,5 @@ export async function createTestIssuer() {
       .sign(options.key ?? privateKey);
   }
 
-  return { keys, mint };
+  return { verifyIdToken, mint };
 }

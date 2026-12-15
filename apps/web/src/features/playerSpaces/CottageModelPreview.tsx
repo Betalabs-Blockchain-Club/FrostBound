@@ -18,6 +18,16 @@ const MODEL_FILES: Record<CottageDecorationModelId, string> = {
   snowman: "snowman.glb",
   "wrapped-present-pile": "wrapped-present-pile.glb",
   "front-yard-fir-tree": "front-yard-fir-tree.glb",
+  "icicle-light-run": "icicle-light-run.glb",
+  "light-up-wireframe-reindeer": "light-up-wireframe-reindeer.glb",
+  "cut-fir-in-a-bucket": "cut-fir-in-a-bucket.glb",
+  "columnar-evergreen-shrub": "columnar-evergreen-shrub.glb",
+  "village-christmas-tree": "village-christmas-tree.glb",
+};
+
+/** Kit models that need resizing to suit the slot they share. */
+const MODEL_SCALE: Partial<Record<CottageDecorationModelId, number>> = {
+  "village-christmas-tree": 0.35,
 };
 
 function LoadedModel({
@@ -108,7 +118,9 @@ function CottageWorld({
               url={`${KIT_PATH}${MODEL_FILES[modelAssetId]}`}
               position={anchor.modelTransform.position}
               rotation={anchor.modelTransform.rotation}
-              scale={anchor.modelTransform.scale}
+              scale={
+                anchor.modelTransform.scale * (MODEL_SCALE[modelAssetId] ?? 1)
+              }
             />
           );
         })}

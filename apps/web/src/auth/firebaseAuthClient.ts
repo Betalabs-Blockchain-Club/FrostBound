@@ -1,10 +1,9 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
-  isSignInWithEmailLink,
+  GoogleAuthProvider,
   onAuthStateChanged,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
+  signInWithPopup,
   signOut,
 } from "firebase/auth";
 import type { AuthClient } from "./authClient.js";
@@ -29,26 +28,22 @@ export function firebaseConfigFromEnv(
 }
 
 /**
- * Firebase Authentication with email-link (passwordless) sign-in. Clicking
- * the emailed link proves mailbox ownership, so `email_verified` is true in
- * the ID token the API checks. Firebase keeps the session in local storage,
- * which is what restores returning players.
+ * Firebase Authentication with Google, the only way in. Firebase keeps the
+ * session in local storage, which is what restores returning players, and
+ * links Google to an existing account with the same verified email, so the
+ * uid (and everything keyed on it) stays the same.
  */
 export function createFirebaseAuthClient(
   config: FirebaseWebConfig,
-  continueUrl: string,
 ): AuthClient {
   const auth = getAuth(initializeApp(config));
+  const google = new GoogleAuthProvider();
+  // Always offer the chooser: players switch accounts with the one button.
+  google.setCustomParameters({ prompt: "select_account" });
   return {
     onUserChanged: (listener) => onAuthStateChanged(auth, listener),
-    sendSignInLink: (email) =>
-      sendSignInLinkToEmail(auth, email, {
-        url: continueUrl,
-        handleCodeInApp: true,
-      }),
-    isSignInLink: (url) => isSignInWithEmailLink(auth, url),
-    completeSignIn: async (email, url) => {
-      await signInWithEmailLink(auth, email, url);
+    signInWithGoogle: async () => {
+      await signInWithPopup(auth, google);
     },
     signOut: () => signOut(auth),
   };

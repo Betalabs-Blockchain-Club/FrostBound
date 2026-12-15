@@ -24,7 +24,7 @@ export class KitchenService {
         {
           recipeId: RECIPE_ID,
           title: "Winter supper",
-          resource: "ingredients",
+          resource: "snowflakes",
           contributionCost: 1,
           contributed: this.contributions.length,
           goal: CONTRIBUTION_GOAL,
@@ -33,7 +33,7 @@ export class KitchenService {
           ).length,
         },
       ],
-      ingredientBalance: this.ledger.getBalanceOf(playerId, "ingredients"),
+      snowflakeBalance: this.ledger.getBalanceOf(playerId, "snowflakes"),
       updatedAt: this.updatedAt,
     };
   }
@@ -96,10 +96,10 @@ export class KitchenService {
       };
       await this.ledger.debit({
         playerId,
-        grants: [{ resource: "ingredients", quantity: 1 }],
+        grants: [{ resource: "snowflakes", quantity: 1 }],
         sourceType: "community_kitchen",
         sourceId: RECIPE_ID,
-        reason: "Contributed one free ingredient to the shared Kitchen",
+        reason: "Gave one snowflake to the shared Kitchen",
         idempotencyKey: `kitchen:${idempotencyKey}`,
         timestamp: contribution.createdAt,
       });

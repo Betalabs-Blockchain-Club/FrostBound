@@ -1,3 +1,4 @@
+import { COMMUNITY_STAGE_RULES } from "@frostbound/contracts";
 import { useState, type FormEvent } from "react";
 import {
   TREE_ELIGIBLE_RESOURCES,
@@ -17,8 +18,6 @@ export interface TreePanelProps {
 }
 
 const RESOURCE_LABELS: Record<TreeEligibleResource, string> = {
-  lanterns: "Lanterns",
-  bells: "Bells",
   snowflakes: "Snowflakes",
 };
 
@@ -30,7 +29,7 @@ export function TreePanel({
   submitting = false,
   onContribute,
 }: TreePanelProps) {
-  const [resource, setResource] = useState<TreeEligibleResource>("lanterns");
+  const [resource, setResource] = useState<TreeEligibleResource>("snowflakes");
   const [quantity, setQuantity] = useState<number>(1);
   const [localMessage, setLocalMessage] = useState<string | null>(null);
 
@@ -95,9 +94,24 @@ export function TreePanel({
 
       <div className="fb-stat-row">
         <div>
-          <span className="note">Community Points</span>
+          <span className="note">Eligible players</span>
+          <strong className="fb-tabular">{treeState.eligiblePlayers}</strong>
+        </div>
+        <div>
+          <span className="note">Average level</span>
+          <strong className="fb-tabular">{treeState.averageLevel}</strong>
+        </div>
+        <div>
+          <span className="note">Village stage</span>
+          <strong>
+            {COMMUNITY_STAGE_RULES.stages[treeState.currentStage - 1]?.name}
+          </strong>
+        </div>
+        <div>
+          <span className="note">Community level</span>
           <strong className="fb-tabular">
-            {treeState.totalCommunityPoints}
+            {treeState.communityLevel}
+            {treeState.nextStageAt !== null && ` / ${treeState.nextStageAt}`}
           </strong>
         </div>
         <div>
@@ -110,8 +124,8 @@ export function TreePanel({
           <div>
             <span className="note">Next Milestone</span>
             <strong className="fb-tabular">
-              {treeState.nextMilestone.title} (
-              {treeState.nextMilestone.thresholdPoints} pts)
+              {treeState.nextMilestone.title} (community level{" "}
+              {treeState.nextMilestone.thresholdPoints})
             </strong>
           </div>
         ) : (
@@ -136,7 +150,7 @@ export function TreePanel({
               <strong>{milestone.title}</strong> ({milestone.visualStateId})
             </span>
             <span className="fb-tabular">
-              {milestone.thresholdPoints} pts ·{" "}
+              Community level {milestone.thresholdPoints} ·{" "}
               {milestone.unlocked ? "Unlocked" : "Locked"}
             </span>
           </li>
@@ -189,8 +203,8 @@ export function TreePanel({
       </form>
 
       <p className="note">
-        Points and milestone thresholds are verified on the server from free
-        resources only. Paid POL purchases never award leaderboard points.
+        The stage follows the players' levels. Offerings are gifts to the tree
+        and do not raise a level.
       </p>
       {localMessage ? <p className="note">{localMessage}</p> : null}
     </section>

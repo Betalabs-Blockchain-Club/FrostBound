@@ -1,3 +1,5 @@
+import type {} from "@frostbound/contracts";
+import type { GameApi, GameOverview } from "../admin/GameOps.js";
 import type {
   AdminAuditEvent,
   CommunityFeedItem,
@@ -17,6 +19,11 @@ export interface CommunityApi {
     details: string,
   ): Promise<void>;
   getAdminContext(): Promise<{ roles: StaffRole[]; modules: string[] }>;
+  getGame?: GameApi["getGame"];
+  changeGame?: GameApi["changeGame"];
+  getAnnouncements?(): Promise<{
+    items: Array<{ id: string; title: string; body: string }>;
+  }>;
   getModerationQueue(): Promise<ModerationQueueItem[]>;
   getAuditEvents(): Promise<AdminAuditEvent[]>;
   moderate(
@@ -79,6 +86,21 @@ export function createCommunityApi(options: {
         body: JSON.stringify({ wishId, reason, details }),
       });
     },
+    getGame: () => call("/v1/admin/game") as Promise<GameOverview>,
+    changeGame: (
+      section: string,
+      target: string,
+      value: unknown,
+      reason: string,
+    ) =>
+      call(`/v1/admin/game/${section}/${encodeURIComponent(target)}`, {
+        method: "PUT",
+        body: JSON.stringify({ value, reason }),
+      }),
+    getAnnouncements: () =>
+      call("/v1/announcements") as Promise<{
+        items: Array<{ id: string; title: string; body: string }>;
+      }>,
     getAdminContext: () =>
       call("/v1/admin/context") as Promise<{
         roles: StaffRole[];

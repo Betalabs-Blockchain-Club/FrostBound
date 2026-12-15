@@ -1,3 +1,6 @@
+import { TrophyShowcase } from "../leaderboard/TrophyShowcase.js";
+import { VillageProgress } from "./VillageProgress.js";
+import type { TreeState } from "@frostbound/contracts";
 import {
   Component,
   Suspense,
@@ -7,9 +10,11 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type ErrorInfo,
   type PointerEvent,
   type ReactNode,
+  lazy,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
@@ -17,33 +22,87 @@ import {
   useAnimations,
   useGLTF,
   useProgress,
+  useTexture,
 } from "@react-three/drei";
 import {
   Box3,
+  Group,
   Color,
   Mesh,
   NoToneMapping,
   Raycaster,
   SRGBColorSpace,
   type Object3D,
+  type PerspectiveCamera,
   Vector3,
 } from "three";
 import type {
+  LeaderboardSnapshot,
   PlayerInventorySnapshot,
   ResourceBalance,
 } from "@frostbound/contracts";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import {
   FOCUSED_ENVIRONMENT_ASSETS,
-  focusedEnvironmentUrl,
-  locationForFeaturePath,
+  isFocusedLocation,
+  locationAssetUrls,
   polyforkAssetUrl,
+  type FocusedLocationId,
 } from "./focusedEnvironments.js";
+import {
+  WISH_SUBMITTED_EVENT,
+  environmentForFeaturePath,
+  environmentKey,
+  featureSurfaceForPath,
+  type RoomEnvironmentId,
+  type SceneEnvironment,
+} from "./environments.js";
+import { FeatureSurface } from "./FeatureSurface.js";
+import {
+  RoomEnvironment,
+  WorldHotspotProjector,
+  useReducedMotion,
+  type WorldHotspotSpec,
+  type InventoryDisplayItem,
+  type RoomWorldData,
+} from "./RoomEnvironment.js";
+import { ROOM_COMPOSITIONS, roomAssetUrls } from "./roomCompositions.js";
+import { VILLAGE_ADDITIONS } from "./villageAdditions.js";
+import { PROP_MODEL_URLS, buildTown } from "./townScene.js";
+import { Villagers } from "./npc/Villagers.js";
+import { FrostyActor, FROSTY_URL, FROSTY_SPOT } from "../frosty/FrostyActor.js";
+import { FrostyGuide } from "../frosty/FrostyGuide.js";
+import { useFrosty } from "../frosty/useFrosty.js";
+import {
+  Atmosphere,
+  type AtmosphereListener,
+  type LampSpot,
+} from "./atmosphere/Atmosphere.js";
+import { villageFraming, villageOffset } from "./atmosphere/framing.js";
+import { addNightGlow } from "./atmosphere/glow.js";
+import { Landscape, measureRim } from "./atmosphere/Landscape.js";
+import { avatarLook } from "../profile/avatars.js";
 import {
   FOCUSED_ENVIRONMENT_COMPOSITIONS,
   type EnvironmentPlacement,
 } from "./environmentCompositions.js";
 import type { ActivitiesApi } from "../activities/api.js";
+import {
+  IdleReindeer,
+  PASTIMES,
+  PastimeHud,
+  PastimeScene,
+  preloadPastime,
+  type Session,
+} from "../pastimes/index.js";
+import { shopFor } from "../shops/products.js";
+import { ShopPanel } from "../shops/ShopPanel.js";
+import { ShopScene } from "../shops/ShopScene.js";
+import { createShopStore, type ShopState } from "../shops/store.js";
+import { useStore, type Store } from "../pastimes/store.js";
+import type { QuestApi } from "../quests/api.js";
+import { QuestBoard } from "../quests/QuestBoard.js";
+import { localityFor } from "../quests/localities.js";
 import type { PlayerSpacesApi } from "../playerSpaces/api.js";
 import {
   canOccupy,
@@ -52,18 +111,48 @@ import {
 } from "./navigation.js";
 import {
   INITIAL_VILLAGE_LOCATION_INTERACTION_STATE,
-  VILLAGE_GAMEPLAY_DESTINATIONS,
   VILLAGE_LOCATIONS,
   activateNearbyVillageLocation,
   findNearbyVillageLocation,
   navigateToVillageLocation,
-  resolveVillageLocations,
   villageLocationInteractionReducer,
   type ResolvedVillageLocation,
-  type VillageLocation,
   type VillageLocationId,
 } from "./locations.js";
+import { guideEntries, type Destination } from "./destinations.js";
+import {
+  GLOW,
+  MUSIC_TRACKS,
+  UNAVAILABLE_MESSAGE,
+  hotspotState,
+  showsProp,
+  type HotspotState,
+  type VillageStage,
+} from "./stages/stages.js";
+import {
+  closedBoards,
+  darken,
+  dressTree,
+  siteMarker,
+} from "./stages/stageScene.js";
+import { Finale } from "./stages/Finale.js";
+import { initialStage } from "./stages/StageSwitcher.js";
+import { stageGlow } from "./atmosphere/glow.js";
+import { MusicMenu } from "../music/MusicMenu.js";
+import { music } from "../music/music.js";
 import "./village-3d.css";
+import {
+  ProfileRoomAvatar,
+  SceneAvatar,
+  WalkingAvatar,
+} from "../avatar/SceneAvatar.js";
+import { CottageFraming, CottageHud } from "../cottage/CottageHud.js";
+import { ExteriorSlots } from "../cottage/ExteriorSlots.js";
+import InteriorScene from "../cottage/InteriorScene.js";
+import { cottageStore } from "../cottage/store.js";
+import { appearanceStore } from "../avatar/store.js";
+
+const DressingRoom = lazy(() => import("../avatar/DressingRoom.js"));
 
 const SCENE_URL = `${import.meta.env.BASE_URL}assets/polyfork/kit-christmas-village-fbc27a/scene.glb`;
 const EYE_HEIGHT = 1.55;
@@ -91,31 +180,6 @@ type HotspotElements = Partial<
   Record<VillageLocationId, HTMLButtonElement | null>
 >;
 
-function createNavigationData(scene: Object3D): NavigationData {
-  scene.updateMatrixWorld(true);
-  const terrain = scene.getObjectByName("christmas-village-terrain");
-  if (!terrain)
-    throw new Error("The original scene has no named terrain mesh.");
-
-  const bounds = new Box3().setFromObject(terrain);
-  if (bounds.isEmpty()) throw new Error("The original scene terrain is empty.");
-
-  const composition = scene.getObjectByName("kit-composition");
-  if (!composition) {
-    throw new Error("The original scene composition root is missing.");
-  }
-  const obstacles = composition.children
-    .filter((child) => child !== terrain)
-    .map((child) => new Box3().setFromObject(child))
-    .filter((box) => {
-      if (box.isEmpty()) return false;
-      const height = box.max.y - box.min.y;
-      return height > 0.55;
-    });
-
-  return { terrain, bounds, obstacles, raycaster: new Raycaster() };
-}
-
 function groundHeight(
   data: NavigationData,
   x: number,
@@ -138,16 +202,18 @@ function groundHeight(
 }
 
 function chooseSpawn(data: NavigationData): Vector3 {
+  // `?at=x,z` starts somewhere else, for previews. Development builds only.
+  const at = import.meta.env.DEV
+    ? new URLSearchParams(window.location.search).get("at")?.split(",")
+    : undefined;
   const candidates: readonly [number, number][] = [
-    [4, 2],
-    [4, 5],
-    [0, 3],
-    [7, 2],
-    [-4, 2],
-    [0, -4],
-    [6, 8],
-    [-5, 8],
-    [10, 4],
+    ...(at ? [[Number(at[0]), Number(at[1])] as [number, number]] : []),
+    [3, 9],
+    [0, 9],
+    [6, 6],
+    [-3, 9],
+    [0, 14],
+    [9, 0],
   ];
   for (const [x, z] of candidates) {
     const y = groundHeight(data, x, z);
@@ -161,25 +227,79 @@ function chooseSpawn(data: NavigationData): Vector3 {
 }
 
 function OriginalScene({
-  focusedLocationId,
+  stage,
+  focused,
   onNearbyLocationChange,
   hotspotElements,
+  frosty,
+  reducedMotion,
+  onAtmosphere,
 }: {
-  focusedLocationId: VillageLocationId | null;
+  stage: VillageStage | null;
+  reducedMotion: boolean;
+  onAtmosphere: AtmosphereListener;
+  frosty: Omit<
+    Parameters<typeof FrostyActor>[0],
+    "groundY" | "playerPosition" | "target" | "visible"
+  > & { enabled: boolean; targetId: VillageLocationId | null };
+  focused: boolean;
   onNearbyLocationChange: (id: VillageLocationId | null) => void;
   hotspotElements: { current: HotspotElements };
 }) {
   const { scene, animations } = useGLTF(SCENE_URL);
   const { actions } = useAnimations(animations, scene);
-  const nav = useMemo(() => createNavigationData(scene), [scene]);
-  const composition = scene.getObjectByName("kit-composition");
-  if (!composition) {
-    throw new Error("The original scene composition root is missing.");
-  }
-  const locations = useMemo(
-    () => resolveVillageLocations(composition),
-    [composition],
+  const additionUrls = Object.values(VILLAGE_ADDITIONS).map(({ url }) => url);
+  const additionModels = useGLTF(additionUrls);
+  const propModels = useGLTF(Object.values(PROP_MODEL_URLS));
+  const town = useMemo(
+    () =>
+      buildTown(
+        scene,
+        additionModels.map((model) => model.scene),
+        Object.fromEntries(
+          Object.keys(PROP_MODEL_URLS).map((name, i) => [
+            name,
+            propModels[i]!.scene,
+          ]),
+        ),
+        stage,
+      ),
+    [additionModels, propModels, scene, stage],
   );
+  const { nav, additions, props, locations, cast, extras } = town;
+  // Each stage builds its own ground; let the last one go.
+  useEffect(
+    () => () =>
+      town.ground.traverse((object) => {
+        if (object instanceof Mesh) object.geometry.dispose();
+      }),
+    [town],
+  );
+  const frostyY = useMemo(() => {
+    const [x, z] = FROSTY_SPOT;
+    const y = groundHeight(nav, x, z) ?? 0;
+    nav.obstacles.push(
+      new Box3(
+        new Vector3(x - 0.6, y, z - 0.4),
+        new Vector3(x + 0.6, y + 1.8, z + 0.4),
+      ),
+    );
+    return y;
+  }, [nav]);
+  const { rim, lamps } = useMemo(() => {
+    for (const root of [scene, additions, props, extras]) {
+      addNightGlow(root);
+      root.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+      });
+    }
+    const posts: LampSpot[] = props.children
+      .filter((child) => child.name === "garland-lamp-post" && child.visible)
+      .map((post) => post.getWorldPosition(new Vector3()));
+    return { rim: measureRim(nav.terrain), lamps: posts };
+  }, [additions, extras, nav, props, scene]);
   const spawn = useMemo(() => chooseSpawn(nav), [nav]);
   const controls = useRef<OrbitControlsImpl>(null);
   const position = useRef(spawn.clone());
@@ -187,8 +307,10 @@ function OriginalScene({
   const desiredTarget = useRef(new Vector3());
   const targetShift = useRef(new Vector3());
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
-  const { camera } = useThree();
-  const focused = focusedLocationId !== null;
+  const { camera, size } = useThree();
+  const mobile = size.width <= 760;
+  const framing = villageFraming(size.width, size.height);
+  const framedDistance = useRef(framing.distance);
 
   useEffect(() => {
     const idle = actions.Idle;
@@ -201,7 +323,13 @@ function OriginalScene({
 
   useEffect(() => {
     const target = spawn.clone().add(new Vector3(0, EYE_HEIGHT, 0));
-    const offset = new Vector3(30, 22, 30);
+    // `?zoom=18` previews a closer camera. Development builds only.
+    const closer = import.meta.env.DEV
+      ? Number(new URLSearchParams(window.location.search).get("zoom"))
+      : 0;
+    const offset = new Vector3(
+      ...villageOffset(closer || framedDistance.current),
+    );
     camera.position.copy(target).add(offset);
     camera.lookAt(target);
     if (controls.current) {
@@ -209,6 +337,31 @@ function OriginalScene({
       controls.current.update();
     }
   }, [camera, spawn]);
+
+  // Rotating a phone or resizing keeps the same share of the village in view.
+  useEffect(() => {
+    const ratio = framing.distance / framedDistance.current;
+    framedDistance.current = framing.distance;
+    const target = controls.current?.target;
+    if (ratio === 1 || !target || savedView.current) return;
+    camera.position.sub(target).multiplyScalar(ratio).add(target);
+  }, [camera, framing.distance]);
+
+  // Shift the lens up so the horizon shows without tilting the village away.
+  useEffect(() => {
+    const lens = camera as PerspectiveCamera;
+    if (focused) return;
+    const { width, height } = size;
+    lens.setViewOffset(
+      width,
+      height,
+      0,
+      -height * framing.skyShift,
+      width,
+      height,
+    );
+    return () => lens.clearViewOffset();
+  }, [camera, focused, framing.skyShift, size]);
 
   useEffect(() => {
     if (focused) {
@@ -290,27 +443,26 @@ function OriginalScene({
 
   return (
     <>
-      <hemisphereLight args={["#e8f2ff", "#687386", 1.7]} />
-      <directionalLight
-        castShadow
-        color="#fff0d6"
-        intensity={2.2}
-        position={[-12, 26, 18]}
-        shadow-mapSize-width={512}
-        shadow-mapSize-height={512}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
-        shadow-camera-far={64}
-        shadow-bias={-0.0002}
-      />
-      <directionalLight
-        color="#c5dcff"
-        intensity={0.75}
-        position={[24, 15, -20]}
-      />
+      {!focused && (
+        <>
+          <Atmosphere
+            reducedMotion={reducedMotion}
+            mobile={mobile}
+            shadowRadius={56}
+            lamps={lamps}
+            onChange={onAtmosphere}
+          />
+          <Landscape rim={rim} trees={mobile ? 320 : 700} />
+        </>
+      )}
+      <primitive object={town.ground} dispose={null} visible={!focused} />
       <primitive object={scene} dispose={null} visible={!focused} />
+      <primitive object={additions} dispose={null} visible={!focused} />
+      <primitive object={props} dispose={null} visible={!focused} />
+      <primitive object={extras} dispose={null} visible={!focused} />
+      {stage === 4 && !focused && (
+        <Finale mobile={mobile} reducedMotion={reducedMotion} />
+      )}
       <LocationHotspotProjector
         locations={locations}
         hotspotElements={hotspotElements}
@@ -322,14 +474,42 @@ function OriginalScene({
         dampingFactor={0.08}
         enablePan={false}
         minDistance={4}
-        maxDistance={68}
+        maxDistance={175}
         minPolarAngle={0.12}
-        maxPolarAngle={Math.PI / 2.03}
+        maxPolarAngle={Math.PI * 0.44}
         rotateSpeed={0.55}
         zoomSpeed={0.8}
         screenSpacePanning={false}
       />
       <NavigationSurface />
+      <Suspense fallback={null}>
+        <WalkingAvatar position={position} visible={!focused} />
+        <Villagers
+          figures={cast}
+          stage={stage}
+          nav={nav}
+          doors={town.doors}
+          playerPosition={position}
+          mobile={mobile}
+          visible={!focused}
+          reducedMotion={reducedMotion}
+        />
+      </Suspense>
+      {frosty.enabled && (
+        <Suspense fallback={null}>
+          <FrostyActor
+            {...frosty}
+            groundY={frostyY}
+            playerPosition={position}
+            target={
+              locations.find(
+                ({ location }) => location.id === frosty.targetId,
+              ) ?? null
+            }
+            visible={!focused}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -339,25 +519,43 @@ function FramedPolyforkModel({
   children,
   frameRadius,
   targetY,
+  reducedMotion,
+  onAtmosphere,
+  busy,
 }: {
-  locationId: VillageLocationId;
+  /** An activity is running the camera. */
+  busy: boolean;
+  onAtmosphere: AtmosphereListener;
+  locationId: FocusedLocationId;
   children: ReactNode;
   frameRadius: number;
   targetY: number;
+  reducedMotion: boolean;
 }) {
   const asset = FOCUSED_ENVIRONMENT_ASSETS[locationId];
   const camera = useThree((state) => state.camera);
   const controls = useRef<OrbitControlsImpl>(null);
   const transitionComplete = useRef(false);
   const destination = useMemo(
-    () => new Vector3(0, targetY + frameRadius * 0.42, frameRadius * 2.4),
-    [frameRadius, targetY],
+    // The rink is flat, so look down on it enough to see over the snow.
+    () =>
+      new Vector3(
+        0,
+        targetY + frameRadius * (locationId === "ice-rink" ? 1.3 : 0.42),
+        frameRadius * (locationId === "ice-rink" ? 1.8 : 2.4),
+      ),
+    [frameRadius, targetY, locationId],
   );
   const target = useMemo(() => new Vector3(0, targetY, 0), [targetY]);
 
   useFrame((_, delta) => {
+    if (busy) {
+      // Re-frame the close-up once the activity ends.
+      transitionComplete.current = false;
+      return;
+    }
     if (transitionComplete.current) return;
-    const alpha = 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
+    const alpha = reducedMotion ? 1 : 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
     camera.position.lerp(destination, alpha);
     if (controls.current) {
       controls.current.target.lerp(target, alpha);
@@ -374,17 +572,9 @@ function FramedPolyforkModel({
 
   return (
     <>
-      <color attach="background" args={["#9fb6c9"]} />
-      <hemisphereLight args={["#e8f2ff", "#687386", 1.7]} />
-      <directionalLight
-        color="#fff0d6"
-        intensity={2.2}
-        position={[-12, 26, 18]}
-      />
-      <directionalLight
-        color="#c5dcff"
-        intensity={0.75}
-        position={[24, 15, -20]}
+      <FocusedSurroundings
+        reducedMotion={reducedMotion}
+        onAtmosphere={onAtmosphere}
       />
       <group
         name={`focused-environment-${locationId}`}
@@ -392,24 +582,60 @@ function FramedPolyforkModel({
       >
         {children}
       </group>
-      <OrbitControls
-        ref={controls}
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-        enablePan
-        minDistance={Math.max(2, frameRadius * 0.7)}
-        maxDistance={Math.max(32, frameRadius * 6)}
-        maxPolarAngle={Math.PI / 1.95}
+      {!busy && (
+        <OrbitControls
+          ref={controls}
+          makeDefault
+          enableDamping
+          dampingFactor={0.08}
+          enablePan
+          minDistance={Math.max(2, frameRadius * 0.7)}
+          maxDistance={Math.max(32, frameRadius * 6)}
+          maxPolarAngle={Math.PI / 1.95}
+        />
+      )}
+    </>
+  );
+}
+
+/** Sky and snowfields around a close-up, fitted to its terrain tile. */
+function FocusedSurroundings({
+  reducedMotion,
+  onAtmosphere,
+}: {
+  reducedMotion: boolean;
+  onAtmosphere: AtmosphereListener;
+}) {
+  const { scene } = useGLTF(polyforkAssetUrl("terrain.glb"));
+  const mobile = useThree((state) => state.size.width <= 760);
+  const rim = useMemo(() => {
+    const tile = scene.clone(true);
+    tile.position.set(0.4, -0.35, 0);
+    tile.scale.setScalar(0.36);
+    return measureRim(tile);
+  }, [scene]);
+  return (
+    <>
+      <Atmosphere
+        reducedMotion={reducedMotion}
+        mobile={mobile}
+        shadowRadius={14}
+        onChange={onAtmosphere}
       />
+      <Landscape rim={rim} trees={mobile ? 120 : 240} openFront />
     </>
   );
 }
 
 function FocusedEnvironmentPlacement({
   placement,
+  state = "open",
+  stage,
 }: {
   placement: EnvironmentPlacement;
+  /** The hotspot's state at this stage; only for the building itself. */
+  state?: HotspotState;
+  stage: VillageStage | null;
 }) {
   const { scene } = useGLTF(polyforkAssetUrl(placement.file));
   const model = useMemo(() => {
@@ -420,8 +646,18 @@ function FocusedEnvironmentPlacement({
         object.receiveShadow = true;
       }
     });
-    return clone;
-  }, [scene]);
+    addNightGlow(clone);
+    if (placement.file === "village-christmas-tree.glb" && state === "open")
+      clone.add(dressTree(clone, stage));
+    if (state !== "closed" && state !== "site") return clone;
+    const holder = new Group();
+    clone.updateMatrixWorld(true);
+    const bounds = new Box3().setFromObject(clone);
+    const door: [number, number] = [0, bounds.max.z + 1];
+    if (state === "site") return holder.add(siteMarker(bounds, door));
+    darken(clone);
+    return holder.add(clone, closedBoards(bounds, door));
+  }, [scene, state, stage, placement.file]);
   const rotation = (placement.rotation ?? [0, 0, 0]).map(
     (degrees) => (degrees * Math.PI) / 180,
   ) as [number, number, number];
@@ -436,7 +672,33 @@ function FocusedEnvironmentPlacement({
   );
 }
 
-function FocusedEnvironment({ locationId }: { locationId: VillageLocationId }) {
+const noSubscription = () => () => {};
+
+function FocusedEnvironment({
+  shopStore,
+  session,
+  onStart,
+  locationId,
+  stage,
+  reducedMotion,
+  onAtmosphere,
+}: {
+  /** Set when this close-up is a shop. */
+  shopStore: Store<ShopState> | null;
+  /** The free activity in progress here, if any. */
+  session: Session | null;
+  onStart: () => void;
+  locationId: FocusedLocationId;
+  stage: VillageStage | null;
+  reducedMotion: boolean;
+  onAtmosphere: AtmosphereListener;
+}) {
+  const shop = shopFor(locationId);
+  const browsing = useSyncExternalStore(
+    shopStore?.subscribe ?? noSubscription,
+    () => shopStore?.get().open ?? false,
+    () => false,
+  );
   const composition = FOCUSED_ENVIRONMENT_COMPOSITIONS[locationId];
   const placements = [
     {
@@ -444,20 +706,68 @@ function FocusedEnvironment({ locationId }: { locationId: VillageLocationId }) {
       position: [0, 0, 0] as const,
       scale: composition.mainScale ?? 1,
     },
-    ...composition.placements,
+    ...composition.placements.filter(
+      ({ file }) =>
+        showsProp(stage, file) &&
+        // The stable's reindeer are drawn alive instead of as still copies.
+        !(locationId === "reindeer-stable" && file === "reindeer.glb"),
+    ),
   ];
   return (
     <FramedPolyforkModel
       locationId={locationId}
       frameRadius={composition.frameRadius}
       targetY={composition.targetY}
+      reducedMotion={reducedMotion}
+      onAtmosphere={onAtmosphere}
+      busy={session !== null || browsing}
     >
-      {placements.map((placement, index) => (
-        <FocusedEnvironmentPlacement
-          key={`${placement.file}-${index}`}
-          placement={placement}
+      {session && <PastimeScene session={session} />}
+      {locationId === "your-cottage" && <ExteriorSlots />}
+      {/* The rink draws the player as the skater itself. */}
+      {!browsing && !(session && locationId === "ice-rink") && (
+        <SceneAvatar
+          position={[
+            composition.frameRadius * 0.3,
+            locationId === "reindeer-stable" ? 0.65 : 0,
+            composition.frameRadius *
+              // In front of the rink boards rather than among them.
+              (locationId === "ice-rink" ? 0.7 : 0.42),
+          ]}
         />
-      ))}
+      )}
+      {shop && shopStore && <ShopScene shop={shop} store={shopStore} />}
+      {!session &&
+        locationId === "reindeer-stable" &&
+        showsProp(stage, "reindeer") && <IdleReindeer />}
+      {placements.map((placement, index) => {
+        const model = (
+          <FocusedEnvironmentPlacement
+            key={`${placement.file}-${index}`}
+            placement={placement}
+            stage={stage}
+            {...(index === 0 ? { state: hotspotState(stage, locationId) } : {})}
+          />
+        );
+        // Only the place's own building answers a tap, and only where a tap
+        // starts something: a shop is entered with its "Browse the shop"
+        // button alone, and props and scenery around it never take clicks.
+        if (index !== 0 || shop || session || browsing) return model;
+        if (!PASTIMES[locationId] && locationId !== "your-cottage")
+          return model;
+        return (
+          <group
+            key={`${placement.file}-${index}`}
+            onClick={(event) => {
+              if (event.delta > 6) return;
+              event.stopPropagation();
+              onStart();
+            }}
+          >
+            {model}
+          </group>
+        );
+      })}
     </FramedPolyforkModel>
   );
 }
@@ -502,8 +812,10 @@ function LocationHotspots({
   hotspotElements,
   nearbyLocationId,
   selectedLocationId,
+  guidedLocationId,
   onSelect,
 }: {
+  guidedLocationId: VillageLocationId | null;
   hotspotElements: { current: HotspotElements };
   nearbyLocationId: VillageLocationId | null;
   selectedLocationId: VillageLocationId | null;
@@ -515,12 +827,7 @@ function LocationHotspots({
       role="group"
       aria-label="Village location hotspots"
     >
-      {VILLAGE_LOCATIONS.filter(
-        (
-          location,
-        ): location is Extract<VillageLocation, { kind: "physical" }> =>
-          location.kind === "physical",
-      ).map((location) => (
+      {VILLAGE_LOCATIONS.map((location) => (
         <button
           key={location.id}
           ref={(element) => {
@@ -531,6 +838,7 @@ function LocationHotspots({
             "fb-3d-hotspot",
             nearbyLocationId === location.id ? "is-nearby" : "",
             selectedLocationId === location.id ? "is-selected" : "",
+            guidedLocationId === location.id ? "is-guided" : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -553,6 +861,8 @@ export function VillageGameplayTools({
   spacesApi,
   activitiesApi,
   onNavigate,
+  onInventory,
+  onOpen,
   cottageVisitingEnabled,
   optionalFeatures,
   isStaff,
@@ -560,6 +870,8 @@ export function VillageGameplayTools({
   spacesApi: PlayerSpacesApi;
   activitiesApi: ActivitiesApi;
   onNavigate: (path: string) => void;
+  onInventory: () => void;
+  onOpen: (locationId: VillageLocationId) => void;
   cottageVisitingEnabled: boolean;
   optionalFeatures?: {
     postOffice: boolean;
@@ -574,6 +886,13 @@ export function VillageGameplayTools({
   );
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const guide = useRef<HTMLDetailsElement>(null);
+  const travel = (destination: Destination) => {
+    if (guide.current) guide.current.open = false;
+    // A place is entered exactly as its hotspot on the map enters it.
+    if (destination.hotspot) onOpen(destination.hotspot);
+    else onNavigate(destination.path);
+  };
 
   useEffect(() => {
     let active = true;
@@ -597,11 +916,12 @@ export function VillageGameplayTools({
       }
     };
     void load();
-    const timer = window.setInterval(
-      () => setRefresh((value) => value + 1),
-      30_000,
-    );
+    const reload = () => setRefresh((value) => value + 1);
+    const timer = window.setInterval(reload, 30_000);
+    // A quest reward shows in the counters straight away.
+    window.addEventListener("fb:rewards", reload);
     return () => {
+      window.removeEventListener("fb:rewards", reload);
       active = false;
       window.clearInterval(timer);
     };
@@ -621,28 +941,31 @@ export function VillageGameplayTools({
     <div className="fb-3d-gameplay-tools">
       <div className="fb-3d-account-summary" aria-label="Your village account">
         <span aria-live="polite">
-          ❄ Snowflakes:{" "}
+          ❄ <span className="fb-hud-word">Snowflakes:</span>{" "}
           {snowflakes === null
             ? error
               ? "Unavailable"
               : "Loading…"
             : snowflakes}
         </span>
-        <button type="button" onClick={() => onNavigate("/inventory")}>
-          Inventory:{" "}
+        <button
+          type="button"
+          onClick={onInventory}
+          aria-label={`Inventory: ${
+            ownedItemCount === undefined
+              ? error
+                ? "Unavailable"
+                : "Loading…"
+              : ownedItemCount
+          }`}
+        >
+          <span aria-hidden="true">🎁</span>{" "}
+          <span className="fb-hud-word">Inventory:</span>{" "}
           {ownedItemCount === undefined
             ? error
               ? "Unavailable"
               : "Loading…"
             : ownedItemCount}
-        </button>
-        <button
-          type="button"
-          className="fb-3d-account-summary__refresh"
-          aria-label="Refresh snowflakes and inventory"
-          onClick={() => setRefresh((value) => value + 1)}
-        >
-          ↻
         </button>
       </div>
       {error && (
@@ -650,38 +973,26 @@ export function VillageGameplayTools({
           Account summary unavailable. {error}
         </p>
       )}
-      <details className="fb-3d-inworld-menu">
+      <details ref={guide} className="fb-3d-inworld-menu" data-menu>
         <summary>Village guide</summary>
         <nav className="fb-3d-feature-nav" aria-label="Village features">
-          {[
-            ...VILLAGE_GAMEPLAY_DESTINATIONS,
-            { label: "Community", path: "/community" },
-            { label: "Profile", path: "/profile" },
-            { label: "Account & wallet", path: "/wallet" },
-            ...(optionalFeatures?.postOffice
-              ? [{ label: "Post Office", path: "/post-office" }]
-              : []),
-            ...(optionalFeatures?.secretSanta
-              ? [{ label: "Secret Santa", path: "/secret-santa" }]
-              : []),
-            ...(optionalFeatures?.kitchen
-              ? [{ label: "Kitchen", path: "/kitchen" }]
-              : []),
-            ...(isStaff ? [{ label: "Moderation", path: "/admin" }] : []),
-          ].map((destination) => (
+          {guideEntries({
+            features: {
+              ...optionalFeatures,
+              cottageVisiting: cottageVisitingEnabled,
+            },
+            isStaff: !!isStaff,
+          }).map((destination) => (
             <button
               type="button"
-              key={destination.path}
-              onClick={() => onNavigate(destination.path)}
+              key={destination.id}
+              data-destination={destination.id}
+              onClick={() => travel(destination)}
             >
-              {destination.label}
+              {destination.name}
+              {!destination.open && <small> · closed for now</small>}
             </button>
           ))}
-          {cottageVisitingEnabled && (
-            <button type="button" onClick={() => onNavigate("/visit-cottage")}>
-              Visit a public cottage
-            </button>
-          )}
         </nav>
       </details>
     </div>
@@ -806,29 +1117,162 @@ function TouchJoystick({
   );
 }
 
+export interface VillageWorldApi {
+  getLeaderboard(): Promise<LeaderboardSnapshot>;
+}
+
+function errorFree<T>(promise: Promise<T>): Promise<T | null> {
+  return promise.catch(() => null);
+}
+
+/** Live data shown as objects in the active room (read-only dressing). */
+function useRoomWorldData({
+  room,
+  refreshKey,
+  avatarId,
+  spacesApi,
+  activitiesApi,
+  worldApi,
+}: {
+  room: RoomEnvironmentId | null;
+  refreshKey: number;
+  avatarId: string;
+  spacesApi: PlayerSpacesApi | undefined;
+  activitiesApi: ActivitiesApi | undefined;
+  worldApi: VillageWorldApi | undefined;
+}): RoomWorldData {
+  const [leaderboard, setLeaderboard] = useState<LeaderboardSnapshot | null>(
+    null,
+  );
+  const [inventory, setInventory] = useState<InventoryDisplayItem[] | null>(
+    null,
+  );
+  const [publicWishes, setPublicWishes] = useState<string[] | null>(null);
+  const [wishCount, setWishCount] = useState(0);
+  const [wishBurst, setWishBurst] = useState(0);
+  const [snowflakes, setSnowflakes] = useState<number | null>(null);
+  const [wishRefresh, setWishRefresh] = useState(0);
+
+  useEffect(() => {
+    const onWish = () => {
+      setWishBurst((value) => value + 1);
+      setWishRefresh((value) => value + 1);
+    };
+    window.addEventListener(WISH_SUBMITTED_EVENT, onWish);
+    return () => window.removeEventListener(WISH_SUBMITTED_EVENT, onWish);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (room === "leaderboard" && worldApi) {
+      void errorFree(worldApi.getLeaderboard()).then((snapshot) => {
+        if (active && snapshot) setLeaderboard(snapshot);
+      });
+    }
+    if (room === "inventory" && spacesApi) {
+      void errorFree(
+        Promise.all([spacesApi.getInventory(), spacesApi.getCatalogue()]),
+      ).then((result) => {
+        if (!active || !result) return;
+        const [owned, catalogue] = result;
+        setInventory(
+          owned.ownedItems.map((item) => ({
+            id: item.itemId,
+            name:
+              catalogue.find((entry) => entry.id === item.itemId)?.name ??
+              item.itemId,
+            quantity: item.quantity,
+          })),
+        );
+      });
+    }
+    if ((room === "wishing-well" || room === "community") && spacesApi) {
+      void errorFree(
+        Promise.all([
+          spacesApi.getPublicWishes(),
+          room === "wishing-well"
+            ? spacesApi.getMyWishes()
+            : Promise.resolve([]),
+        ]),
+      ).then((result) => {
+        if (!active || !result) return;
+        const [shared, mine] = result;
+        setPublicWishes(shared.map((wish) => wish.content));
+        setWishCount(
+          shared.length +
+            mine.filter((wish) => wish.visibility === "private").length,
+        );
+      });
+    }
+    if (room === "treasury" && activitiesApi) {
+      void errorFree(activitiesApi.listActivities()).then((result) => {
+        if (!active || !result) return;
+        setSnowflakes(
+          result.balances.find((balance) => balance.resource === "snowflakes")
+            ?.quantity ?? 0,
+        );
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [activitiesApi, refreshKey, room, spacesApi, wishRefresh, worldApi]);
+
+  return {
+    leaderboard,
+    inventory,
+    publicWishes,
+    wishCount,
+    wishBurst,
+    snowflakes,
+    avatarId,
+  };
+}
+
+function preloadEnvironment(environment: SceneEnvironment | null) {
+  if (!environment) return;
+  if (environment.kind === "room") {
+    const { models, textures } = roomAssetUrls(environment.id);
+    for (const url of models) useGLTF.preload(url);
+    for (const url of textures) useTexture.preload(url);
+  } else {
+    for (const url of locationAssetUrls(environment.id)) useGLTF.preload(url);
+  }
+}
+
 export function Village3DScreen({
+  playerId,
   playerName,
+  avatarId = "avatar_01",
   onExit,
   onNavigate,
   featurePath,
   featurePanel,
+  notices,
   onSignOut,
-  onProfile,
   spacesApi,
   activitiesApi,
+  questApi,
+  worldApi,
   cottageVisitingEnabled = false,
   optionalFeatures,
   isStaff = false,
+  isAdmin = false,
 }: {
+  /** Enables Frosty and remembers this player's onboarding. */
+  playerId?: string;
   playerName: string;
+  avatarId?: string;
   onExit: () => void;
   onNavigate: (path: string) => void;
   featurePath: string;
   featurePanel: ReactNode | null;
+  notices?: ReactNode;
   onSignOut: () => void;
-  onProfile: () => void;
   spacesApi?: PlayerSpacesApi;
   activitiesApi?: ActivitiesApi;
+  questApi?: QuestApi;
+  worldApi?: VillageWorldApi;
   cottageVisitingEnabled?: boolean;
   optionalFeatures?: {
     postOffice: boolean;
@@ -836,11 +1280,55 @@ export function Village3DScreen({
     kitchen: boolean;
   };
   isStaff?: boolean;
+  /** Confirmed by the server; allows the stage preview. */
+  isAdmin?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [locationState, dispatchLocation] = useReducer(
     villageLocationInteractionReducer,
     INITIAL_VILLAGE_LOCATION_INTERACTION_STATE,
+  );
+  const [surfaceOpen, setSurfaceOpen] = useState(false);
+  const [visited, setVisited] = useState<{
+    id: VillageLocationId;
+    path: string;
+  } | null>(null);
+  const [worldRefresh, setWorldRefresh] = useState(0);
+  // A look at a stage for development; production has none yet.
+  // `?previewStage=` is the administrator's look at a stage. It is ignored for
+  // everyone the server has not confirmed as an admin, and only changes what
+  // this browser draws: applying a stage is a separate, admin-only call.
+  const [search, setSearch] = useState(() =>
+    typeof window === "undefined" ? "" : window.location.search,
+  );
+  useEffect(() => {
+    const read = () => setSearch(window.location.search);
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+  const asked = isAdmin
+    ? new URLSearchParams(search).get("previewStage")
+    : null;
+  const preview = asked ? initialStage(`?stage=${asked}`) : null;
+  // Before the scene renders, so that the first frame already has it.
+  stageGlow.value = preview ? GLOW[preview] : 1;
+  useEffect(() => {
+    music.setTracks(preview ? MUSIC_TRACKS[preview] : 4);
+  }, [preview]);
+  const reducedMotion = useReducedMotion();
+  const frosty = useFrosty(playerId);
+  const frostyMarker = useRef<HTMLButtonElement>(null);
+  const frostyCompass = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const showAtmosphere = useCallback(
+    (state: Parameters<AtmosphereListener>[0]) => {
+      Object.assign(worldRef.current?.dataset ?? {}, {
+        dayPhase: state.phase,
+        snowfall: state.snow,
+        streetlights: state.streetlights,
+      });
+    },
+    [],
   );
   const locationSelectionRoute = useRef<string | null>(null);
   const inputRef = useRef<MovementInput & { backward: number; left: number }>({
@@ -854,10 +1342,76 @@ export function Village3DScreen({
   const nearbyLocationId = useRef(locationState.nearbyLocationId);
   nearbyLocationId.current = locationState.nearbyLocationId;
   const hotspotElements = useRef<HotspotElements>({});
-  const selectedLocation = VILLAGE_LOCATIONS.find(
-    ({ id }) => id === locationState.selectedLocationId,
+  const worldHotspotElements = useRef<Record<string, HTMLButtonElement | null>>(
+    {},
   );
-  const featureLocation = locationForFeaturePath(featurePath);
+  const selectedId = locationState.selectedLocationId;
+  const selectedFocusId =
+    selectedId && isFocusedLocation(selectedId) ? selectedId : null;
+  const selectedLocation = VILLAGE_LOCATIONS.find(
+    ({ id }) => id === selectedFocusId,
+  );
+  const routeEnvironment = environmentForFeaturePath(featurePath);
+  const surfaceMeta = featureSurfaceForPath(featurePath);
+  const featureLocation =
+    routeEnvironment?.kind === "village-location" ? routeEnvironment.id : null;
+  const activeRoom =
+    routeEnvironment?.kind === "room" ? routeEnvironment.id : null;
+  const activeEnvironment: SceneEnvironment | null = activeRoom
+    ? { kind: "room", id: activeRoom }
+    : selectedLocation
+      ? { kind: "village-location", id: selectedFocusId! }
+      : null;
+  const activeKey = environmentKey(activeEnvironment);
+  // Which close-up is up, and the activity running in it.
+  const closeUpId =
+    activeEnvironment && !activeRoom ? (selectedFocusId ?? null) : null;
+  const [session, setSession] = useState<{
+    at: string;
+    value: Session;
+  } | null>(null);
+  const playing = session && session.at === closeUpId ? session.value : null;
+  const shop = shopFor(closeUpId);
+  // A fresh shop for each visit: its own selection and light settings.
+  const shopStore = useMemo(
+    () => (shopFor(closeUpId) ? createShopStore() : null),
+    [closeUpId],
+  );
+  const [noShop] = useState(createShopStore);
+  const browsingShop = useStore(shopStore ?? noShop).open;
+  const startActivity = useCallback(() => {
+    if (shopStore) {
+      setSurfaceOpen(false);
+      shopStore.set({ open: true });
+      return;
+    }
+    const pastime = closeUpId ? PASTIMES[closeUpId] : undefined;
+    if (!pastime) return;
+    setSurfaceOpen(false);
+    setSession({ at: closeUpId!, value: pastime.open() });
+  }, [closeUpId, shopStore]);
+  const startActivityRef = useRef(() => {});
+  startActivityRef.current = startActivity;
+  useEffect(() => {
+    if (closeUpId) preloadPastime(closeUpId);
+    else setSession(null);
+  }, [closeUpId]);
+  const locality = activeEnvironment
+    ? localityFor(
+        visited?.path === featurePath
+          ? visited.id
+          : locationState.selectedLocationId,
+        featurePath,
+      )
+    : null;
+  const worldData = useRoomWorldData({
+    room: activeRoom,
+    refreshKey: worldRefresh,
+    avatarId,
+    spacesApi,
+    activitiesApi,
+    worldApi,
+  });
 
   useEffect(() => {
     if (!featureLocation) {
@@ -872,33 +1426,104 @@ export function Village3DScreen({
     locationSelectionRoute.current = null;
     dispatchLocation({ type: "select", locationId: featureLocation });
   }, [featureLocation, featurePath]);
-  const panelDestinations: Array<[string, string]> = [
-    ["Market", "/market"],
-    ["Inventory", "/inventory"],
-    ["Cottage", "/cottage"],
-    ["Profile", "/profile"],
-    ["Diary", "/diary"],
-    ["Wishing Well", "/wishes"],
-    ["Activities & Quests", "/activities"],
-    ["Leaderboard & Achievements", "/leaderboard"],
-    ["Village Tree", "/tree"],
-    ["Observatory", "/observatory"],
-    ["Community", "/community"],
-    ["Wallet", "/wallet"],
-    ...(cottageVisitingEnabled
-      ? [["Visit Cottage", "/visit-cottage"] as [string, string]]
-      : []),
-    ...(optionalFeatures?.postOffice
-      ? [["Post Office", "/post-office"] as [string, string]]
-      : []),
-    ...(optionalFeatures?.secretSanta
-      ? [["Secret Santa", "/secret-santa"] as [string, string]]
-      : []),
-    ...(optionalFeatures?.kitchen
-      ? [["Kitchen", "/kitchen"] as [string, string]]
-      : []),
-    ...(isStaff ? [["Moderation", "/admin"] as [string, string]] : []),
-  ];
+
+  // Set by the HUD's Inventory button: open the panel on arrival.
+  const panelWanted = useRef<string | null>(null);
+  useEffect(() => {
+    setSurfaceOpen(panelWanted.current === featurePath);
+    panelWanted.current = null;
+  }, [featurePath]);
+
+  // Opening the place Frosty is leading to counts as arriving.
+  const { arrive, target: frostyTarget } = frosty;
+  useEffect(() => {
+    const place = VILLAGE_LOCATIONS.find(({ id }) => id === frostyTarget);
+    if (place?.path === featurePath) arrive();
+  }, [arrive, featurePath, frostyTarget]);
+
+  // Softer indoors and in the close-ups, full again out in the village.
+  const indoors = activeEnvironment !== null;
+  useEffect(() => {
+    music.setQuiet(indoors);
+    return () => music.setQuiet(false);
+  }, [indoors]);
+  const environmentToPreload = useRef(activeEnvironment);
+  environmentToPreload.current = activeEnvironment;
+  useEffect(() => {
+    preloadEnvironment(environmentToPreload.current);
+  }, [activeKey]);
+
+  const cottage = useSyncExternalStore(
+    cottageStore.subscribe,
+    cottageStore.get,
+    cottageStore.get,
+  );
+  const atCottage = featurePath === "/cottage" && !!spacesApi;
+  const indoorsAtHome = atCottage && cottage.inside;
+  const wasAtCottage = useRef(false);
+  useEffect(() => {
+    // Walking away forgets whose cottage was open and where you stood in it.
+    if (wasAtCottage.current && !atCottage)
+      cottageStore.set({
+        config: null,
+        owner: null,
+        inside: false,
+        decorating: false,
+        slot: null,
+        preview: null,
+      });
+    wasAtCottage.current = atCottage;
+  }, [atCottage]);
+
+  // The village looks as the players' levels have made it. The developer
+  // preview, when chosen, only changes what is drawn here.
+  const [liveStage, setLiveStage] = useState<VillageStage | null>(null);
+  const [village, setVillage] = useState<TreeState | null>(null);
+  useEffect(() => {
+    if (!spacesApi) return;
+    let live = true;
+    const read = () =>
+      void spacesApi.getCommunityLevel().then(
+        (village) => {
+          const stage = village?.currentStage;
+          if (live && village) setVillage(village);
+          if (live && [1, 2, 3, 4].includes(stage))
+            setLiveStage(stage as VillageStage);
+        },
+        () => undefined,
+      );
+    read();
+    window.addEventListener("fb:rewards", read);
+    // An administrator can change the stage while the village is open.
+    const timer = window.setInterval(read, 20_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("fb:rewards", read);
+    };
+  }, [spacesApi]);
+
+  const [trophyOpen, setTrophyOpen] = useState(false);
+  useEffect(() => setTrophyOpen(false), [activeRoom]);
+  const [wardrobeShut, setWardrobeShut] = useState(false);
+  useEffect(() => setWardrobeShut(false), [activeRoom]);
+  const wardrobeOpen =
+    activeRoom === "profile" && !wardrobeShut && !surfaceOpen && !!spacesApi;
+
+  // The rink and stable have no other panel: their marker starts the activity.
+  const openSurface = useCallback(() => {
+    if (/^\/(activities|reindeer-stable|market|shops\/)/.test(featurePath))
+      startActivityRef.current();
+    else if (featurePath === "/cottage") cottageStore.set({ inside: true });
+    else if (featurePath === "/profile") {
+      appearanceStore.set({ bed: "up" });
+      setWardrobeShut(false);
+    } else setSurfaceOpen(true);
+  }, [featurePath]);
+  const closeSurface = useCallback(() => {
+    setSurfaceOpen(false);
+    setWorldRefresh((value) => value + 1);
+  }, []);
 
   const updateCanvasInputs = useCallback(() => {
     const canvas = containerRef.current?.querySelector("canvas");
@@ -917,13 +1542,25 @@ export function Village3DScreen({
     (locationId: VillageLocationId) => {
       const location = VILLAGE_LOCATIONS.find(({ id }) => id === locationId);
       if (!location) throw new Error(`Unknown village location: ${locationId}`);
-      locationSelectionRoute.current = location.path;
-      dispatchLocation({ type: "select", locationId });
+      if (isFocusedLocation(locationId)) {
+        locationSelectionRoute.current = location.path;
+        dispatchLocation({ type: "select", locationId });
+      }
+      // Rooms are not "selected", but their quests still go by the hotspot.
+      setVisited({ id: locationId, path: location.path });
       navigateToVillageLocation(locationId, onNavigate);
     },
     [onNavigate],
   );
   const selectLocation = openLocation;
+  const openInventory = useCallback(() => {
+    if (featurePath === "/inventory") {
+      setSurfaceOpen(true);
+      return;
+    }
+    panelWanted.current = "/inventory";
+    openLocation("inventory-shelf");
+  }, [featurePath, openLocation]);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent, pressed: boolean) => {
@@ -931,7 +1568,8 @@ export function Village3DScreen({
       if (
         target instanceof HTMLElement &&
         (target.isContentEditable ||
-          ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName))
+          ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) ||
+          target.closest(".fb-surface, .fb-frosty-stage"))
       ) {
         return;
       }
@@ -985,71 +1623,85 @@ export function Village3DScreen({
     [],
   );
   const retry = useCallback(() => {
-    if (!selectedLocation) {
-      useGLTF.clear(SCENE_URL);
-    } else if (selectedLocation.id === "ice-rink") {
-      for (const filename of [
-        "ice-rink-tile.glb",
-        "rink-board-run.glb",
-        "pair-of-ice-skates.glb",
-      ])
-        useGLTF.clear(polyforkAssetUrl(filename));
-    } else {
-      useGLTF.clear(focusedEnvironmentUrl(selectedLocation.id));
+    useGLTF.clear(SCENE_URL);
+    if (activeRoom) {
+      const { models, textures } = roomAssetUrls(activeRoom);
+      for (const url of models) useGLTF.clear(url);
+      for (const url of textures) useTexture.clear(url);
+    } else if (selectedLocation) {
+      for (const url of locationAssetUrls(selectedFocusId!)) useGLTF.clear(url);
     }
     setAttempt((value) => value + 1);
-  }, [selectedLocation]);
+  }, [activeRoom, selectedLocation]);
+
+  const placeLabel = activeRoom
+    ? ROOM_COMPOSITIONS[activeRoom].label
+    : selectedLocation?.title;
+  const hotspotLabel = featurePanel && surfaceMeta ? surfaceMeta.action : null;
+  const lostPath = Boolean(featurePanel) && !surfaceMeta;
+  const primaryHotspotPosition = activeRoom
+    ? null
+    : selectedLocation
+      ? FOCUSED_ENVIRONMENT_COMPOSITIONS[selectedFocusId!].hotspot
+      : null;
+  const worldHotspots = useMemo<WorldHotspotSpec[]>(() => {
+    // Indoors the door itself is the way out.
+    if (!hotspotLabel || indoorsAtHome) return [];
+    if (activeRoom)
+      return ROOM_COMPOSITIONS[activeRoom].hotspots.map((hotspot, index) => ({
+        id: `${activeRoom}-${index}`,
+        label: index === 0 ? hotspotLabel : hotspot.label,
+        position: hotspot.position,
+        primary: index === 0,
+        opens: hotspot.opens,
+      }));
+    if (primaryHotspotPosition)
+      return [
+        {
+          id: activeKey,
+          label: hotspotLabel,
+          position: primaryHotspotPosition,
+          primary: true,
+        },
+      ];
+    return [];
+  }, [
+    indoorsAtHome,
+    activeKey,
+    activeRoom,
+    hotspotLabel,
+    primaryHotspotPosition,
+  ]);
 
   return (
     <section
       ref={containerRef}
-      className="fb-page fb-3d-page"
+      className="fb-3d-page"
       aria-labelledby="fb-3d-title"
     >
-      <header className="fb-3d-header">
-        <div>
-          <p className="fb-eyebrow">FROSTBOUND · Polyfork Village</p>
-          <h1 id="fb-3d-title" className="fb-page-title">
-            Winter Village
-          </h1>
-        </div>
-        <div className="fb-3d-player-menu">
-          <span aria-label="Signed in player">{playerName}</span>
-          <button type="button" className="secondary" onClick={onProfile}>
-            Account
-          </button>
-          <button type="button" className="secondary" onClick={onSignOut}>
-            Sign out
-          </button>
-        </div>
-      </header>
-
-      {spacesApi && activitiesApi && (
-        <VillageGameplayTools
-          spacesApi={spacesApi}
-          activitiesApi={activitiesApi}
-          onNavigate={onNavigate}
-          cottageVisitingEnabled={cottageVisitingEnabled}
-          {...(optionalFeatures ? { optionalFeatures } : {})}
-          isStaff={isStaff}
-        />
-      )}
-
       <div
+        ref={worldRef}
         className="fb-3d-world"
-        data-focused-location-id={locationState.selectedLocationId ?? undefined}
+        data-environment={activeKey}
+        data-room-id={activeRoom ?? undefined}
+        data-surface-open={surfaceOpen || lostPath ? "true" : undefined}
+        data-village-stage={preview ?? liveStage ?? undefined}
+        data-focused-location-id={
+          activeRoom
+            ? undefined
+            : (locationState.selectedLocationId ?? undefined)
+        }
         data-focused-asset={
-          locationState.selectedLocationId
-            ? FOCUSED_ENVIRONMENT_ASSETS[locationState.selectedLocationId].file
+          selectedLocation && !activeRoom
+            ? FOCUSED_ENVIRONMENT_ASSETS[selectedFocusId!].file
             : undefined
         }
         data-focused-assets={
-          locationState.selectedLocationId
+          selectedLocation && !activeRoom
             ? [
-                FOCUSED_ENVIRONMENT_ASSETS[locationState.selectedLocationId]
-                  .file,
+                FOCUSED_ENVIRONMENT_ASSETS[selectedFocusId!].file,
                 ...FOCUSED_ENVIRONMENT_COMPOSITIONS[
-                  locationState.selectedLocationId
+                  selectedFocusId!
                 ].placements.map(({ file }) => file),
               ].join(",")
             : undefined
@@ -1065,9 +1717,9 @@ export function Village3DScreen({
       >
         <SceneErrorBoundary key={attempt} onRetry={retry}>
           <Canvas
-            shadows={Boolean(selectedLocation)}
+            shadows="percentage"
             dpr={[1, 1.5]}
-            camera={{ fov: 42, near: 0.1, far: 240, position: [30, 22, 30] }}
+            camera={{ fov: 42, near: 0.5, far: 600, position: [30, 22, 30] }}
             gl={{ antialias: false, powerPreference: "high-performance" }}
             onCreated={({ gl }) => {
               gl.outputColorSpace = SRGBColorSpace;
@@ -1077,29 +1729,146 @@ export function Village3DScreen({
           >
             <Suspense fallback={null}>
               <OriginalScene
-                focusedLocationId={locationState.selectedLocationId}
+                stage={preview ?? liveStage}
+                focused={activeEnvironment !== null}
                 onNearbyLocationChange={updateNearbyLocation}
                 hotspotElements={hotspotElements}
+                reducedMotion={reducedMotion}
+                onAtmosphere={showAtmosphere}
+                frosty={{
+                  enabled: frosty.enabled,
+                  targetId: frosty.target,
+                  markerRef: frostyMarker,
+                  compassRef: frostyCompass,
+                  awaitWalk: Boolean(frosty.step?.walk) && frosty.exploring,
+                  reducedMotion,
+                  onArrive: frosty.arrive,
+                  onTalk: () => frosty.setChatOpen(true),
+                }}
               />
-              {selectedLocation && (
-                <FocusedEnvironment
-                  key={selectedLocation.id}
-                  locationId={selectedLocation.id}
+              {atCottage && <CottageFraming />}
+              {indoorsAtHome && (
+                <InteriorScene
+                  onExit={() => cottageStore.set({ inside: false })}
+                  onWardrobe={
+                    cottage.owner ? null : () => onNavigate("/profile")
+                  }
                 />
               )}
+              {selectedLocation && !activeRoom && !indoorsAtHome && (
+                <FocusedEnvironment
+                  shopStore={shopStore}
+                  session={playing}
+                  onStart={startActivity}
+                  stage={preview ?? liveStage}
+                  key={selectedFocusId}
+                  locationId={selectedFocusId!}
+                  reducedMotion={reducedMotion}
+                  onAtmosphere={showAtmosphere}
+                />
+              )}
+              {activeRoom &&
+                (activeRoom === "profile" ? (
+                  <ProfileRoomAvatar />
+                ) : (
+                  <SceneAvatar position={[1.2, 0, 0.9]} />
+                ))}
+              {activeRoom && (
+                <RoomEnvironment
+                  key={activeRoom}
+                  stage={preview ?? liveStage}
+                  id={activeRoom}
+                  data={worldData}
+                  reducedMotion={reducedMotion}
+                  wardrobe={wardrobeOpen}
+                />
+              )}
+              <WorldHotspotProjector
+                hotspots={worldHotspots}
+                elements={worldHotspotElements}
+              />
             </Suspense>
           </Canvas>
           <SceneLoading />
         </SceneErrorBoundary>
-        {!selectedLocation && (
+        <div
+          key={`${activeKey}-${indoorsAtHome}`}
+          className="fb-3d-fade"
+          aria-hidden="true"
+        />
+        {atCottage && !surfaceOpen && <CottageHud api={spacesApi} />}
+        {worldHotspots.length > 0 && (
+          <div
+            className="fb-3d-world-hotspots"
+            role="group"
+            aria-label={`Things to use in the ${placeLabel ?? "village"}`}
+          >
+            {worldHotspots.map((hotspot) => (
+              <button
+                key={hotspot.id}
+                ref={(element) => {
+                  worldHotspotElements.current[hotspot.id] = element;
+                }}
+                type="button"
+                className={`fb-3d-world-hotspot${hotspot.primary ? " is-primary" : ""}`}
+                data-world-hotspot={hotspot.primary ? "primary" : "secondary"}
+                aria-label={hotspot.label}
+                onClick={() =>
+                  hotspot.opens === "trophy"
+                    ? setTrophyOpen(true)
+                    : openSurface()
+                }
+              >
+                <span
+                  className="fb-3d-world-hotspot__marker"
+                  aria-hidden="true"
+                >
+                  ✦
+                </span>
+                <span className="fb-3d-world-hotspot__label" aria-hidden="true">
+                  {hotspot.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {!activeEnvironment && (
           <LocationHotspots
             hotspotElements={hotspotElements}
             nearbyLocationId={locationState.nearbyLocationId}
             selectedLocationId={locationState.selectedLocationId}
+            guidedLocationId={frosty.target}
             onSelect={selectLocation}
           />
         )}
-        {locationState.nearbyLocationId && !selectedLocation && (
+        {frosty.enabled && !activeEnvironment && (
+          <button
+            ref={frostyMarker}
+            type="button"
+            className="fb-frosty-marker"
+            aria-label="Talk to Frosty"
+            onClick={() => frosty.setChatOpen(true)}
+          >
+            ✦ Frosty
+          </button>
+        )}
+        {frosty.enabled && (
+          <FrostyGuide
+            frosty={frosty}
+            playerName={playerName}
+            featurePath={featurePath}
+            inVillage={!activeEnvironment}
+            surfaceOpen={surfaceOpen || lostPath}
+            compassRef={frostyCompass}
+            onBackToVillage={onExit}
+            onFocusWorld={() =>
+              containerRef.current
+                ?.querySelector<HTMLElement>(".fb-3d-world")
+                ?.focus({ preventScroll: true })
+            }
+          />
+        )}
+        {locationState.nearbyLocationId && !activeEnvironment && (
           <div className="fb-3d-approach" role="status" aria-live="polite">
             <span>
               <strong>
@@ -1125,82 +1894,207 @@ export function Village3DScreen({
             </button>
           </div>
         )}
-        {optionalFeatures?.postOffice && (
-          <button type="button" onClick={() => onNavigate("/post-office")}>
-            Post Office
-          </button>
-        )}
-        {optionalFeatures?.secretSanta && (
-          <button type="button" onClick={() => onNavigate("/secret-santa")}>
-            Secret Santa
-          </button>
-        )}
-        {optionalFeatures?.kitchen && (
-          <button type="button" onClick={() => onNavigate("/kitchen")}>
-            Kitchen
-          </button>
-        )}
-        {isStaff && (
-          <button type="button" onClick={() => onNavigate("/admin")}>
-            Moderation
-          </button>
-        )}
-        {!selectedLocation && (
+
+        {preview && (
           <button
             type="button"
-            className="fb-3d-cottage-access"
-            onClick={() => selectLocation("your-cottage")}
+            className="fb-preview-banner"
+            onClick={() => {
+              history.pushState({}, "", "/admin");
+              dispatchEvent(new PopStateEvent("popstate"));
+            }}
           >
-            Your Cottage
+            Preview only · Stage {preview} · Back to Admin
           </button>
         )}
-        {selectedLocation && (
-          <button type="button" className="fb-3d-back" onClick={() => onExit()}>
-            ← Back to Village
-          </button>
+        {locationState.selectedLocationId &&
+          UNAVAILABLE_MESSAGE[
+            hotspotState(preview, locationState.selectedLocationId)
+          ] && (
+            <p className="fb-3d-unavailable" role="status">
+              {
+                UNAVAILABLE_MESSAGE[
+                  hotspotState(preview, locationState.selectedLocationId)
+                ]
+              }
+            </p>
+          )}
+
+        <div className="fb-3d-hud-layer">
+          <header className="fb-3d-hud fb-3d-hud--top">
+            <div className="fb-3d-hud__place">
+              <h1 id="fb-3d-title" className="fb-3d-title">
+                <span aria-hidden="true">❄</span> Winter Village
+              </h1>
+              {placeLabel && <p className="fb-3d-place-label">{placeLabel}</p>}
+              {activeEnvironment && (
+                <button
+                  type="button"
+                  className="fb-3d-back"
+                  onClick={() => onExit()}
+                >
+                  ← Back to Village
+                </button>
+              )}
+            </div>
+            <div className="fb-3d-hud__tools">
+              {spacesApi && activitiesApi && (
+                <VillageGameplayTools
+                  spacesApi={spacesApi}
+                  activitiesApi={activitiesApi}
+                  onNavigate={onNavigate}
+                  onOpen={openLocation}
+                  onInventory={openInventory}
+                  cottageVisitingEnabled={cottageVisitingEnabled}
+                  {...(optionalFeatures ? { optionalFeatures } : {})}
+                  isStaff={isStaff}
+                />
+              )}
+              <MusicMenu />
+              <details className="fb-3d-player-menu" data-menu>
+                <summary aria-label={`Player menu for ${playerName}`}>
+                  <span aria-hidden="true">{avatarLook(avatarId).symbol}</span>
+                  <span aria-label="Signed in player">{playerName}</span>
+                </summary>
+                <div className="fb-3d-player-menu__panel">
+                  <button type="button" onClick={onSignOut}>
+                    Sign out
+                  </button>
+                </div>
+              </details>
+            </div>
+          </header>
+          <div className="fb-3d-hud-dock">
+            {village && !activeEnvironment && !preview && (
+              <VillageProgress village={village} />
+            )}
+            {questApi &&
+              locality &&
+              !surfaceOpen &&
+              !playing &&
+              !browsingShop && (
+                <QuestBoard
+                  key={locality}
+                  api={questApi}
+                  locality={locality}
+                  storyApi={activitiesApi}
+                  onRewarded={() =>
+                    window.dispatchEvent(new Event("fb:rewards"))
+                  }
+                />
+              )}
+          </div>
+        </div>
+
+        {notices && <div className="fb-3d-notices">{notices}</div>}
+
+        {trophyOpen && spacesApi?.getAchievements && (
+          <TrophyShowcase
+            playerName={playerName}
+            load={async () => {
+              const [list, level] = await Promise.all([
+                spacesApi.getAchievements!(),
+                spacesApi.getLevel?.().catch(() => null),
+              ]);
+              return {
+                achievements: list.achievements ?? [],
+                level: level ?? null,
+              };
+            }}
+            onClose={() => setTrophyOpen(false)}
+          />
         )}
-        <TouchJoystick onChange={moveTouch} />
-        {!selectedLocation && (
-          <div className="fb-3d-compass" aria-hidden="true">
-            Drag to look · scroll/pinch to zoom
+        {surfaceOpen && featurePanel && surfaceMeta && (
+          <FeatureSurface
+            title={surfaceMeta.title}
+            theme={surfaceMeta.theme}
+            onClose={closeSurface}
+          >
+            {featurePanel}
+          </FeatureSurface>
+        )}
+        {wardrobeOpen && spacesApi && (
+          <Suspense fallback={null}>
+            <DressingRoom
+              api={spacesApi}
+              onProfile={() => setSurfaceOpen(true)}
+              onClose={() => setWardrobeShut(true)}
+            />
+          </Suspense>
+        )}
+        {shop && shopStore && browsingShop && spacesApi && (
+          <ShopPanel
+            key={shop.id}
+            shop={shop}
+            store={shopStore}
+            api={spacesApi}
+            onClose={() => shopStore.set({ open: false })}
+          />
+        )}
+        {shop && shopStore && !browsingShop && !surfaceOpen && (
+          <div className="fb-pastime-start">
+            <button type="button" onClick={startActivity}>
+              Browse the shop
+            </button>
           </div>
         )}
-      </div>
-
-      {featurePanel && (
-        <section className="fb-3d-feature-panel" aria-label="Village feature">
-          <nav className="fb-3d-panel-nav" aria-label="Switch village feature">
-            {panelDestinations.map(([label, path]) => (
-              <button type="button" key={path} onClick={() => onNavigate(path)}>
-                {label}
-              </button>
-            ))}
-          </nav>
-          <Suspense fallback={<p role="status">Opening village feature…</p>}>
+        {playing && (
+          <PastimeHud session={playing} onExit={() => setSession(null)} />
+        )}
+        {!playing && !surfaceOpen && closeUpId && PASTIMES[closeUpId] && (
+          <div className="fb-pastime-start">
+            <button type="button" onClick={startActivity}>
+              {PASTIMES[closeUpId].start}
+            </button>
+          </div>
+        )}
+        {lostPath && (
+          <FeatureSurface
+            title="Lost in the snow"
+            theme="parchment"
+            onClose={() => onExit()}
+          >
             {featurePanel}
-          </Suspense>
-        </section>
-      )}
+          </FeatureSurface>
+        )}
 
-      <p id="fb-3d-help" className="fb-3d-help">
-        <span>
-          <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to
-          walk
-        </span>
-        <span>
-          Approach a marked location and press <kbd>E</kbd> to interact
-        </span>
-        <span>
-          Drag to look around · scroll or pinch to zoom · mobile joystick to
-          move
-        </span>
-        <span>
-          Movement stays on the terrain and stops at buildings, trees, and the
-          world edge.
-        </span>
-      </p>
+        {!activeEnvironment && <TouchJoystick onChange={moveTouch} />}
+        <details className="fb-3d-help" data-menu>
+          <summary aria-label="Controls help">?</summary>
+          <div id="fb-3d-help" className="fb-3d-help__body">
+            <span>
+              <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys
+              to walk
+            </span>
+            <span>
+              Approach a marked location and press <kbd>E</kbd> to interact
+            </span>
+            <span>
+              Drag to look around · scroll or pinch to zoom · mobile joystick to
+              move
+            </span>
+            <span>
+              Inside a place, select the glowing ✦ marker to use it; press{" "}
+              <kbd>Esc</kbd> to close.
+            </span>
+            <span>
+              3D art: Polyfork (CC BY 4.0); Quaternius, CreativeTrio and Kenney
+              (CC0).{" "}
+              <a
+                href={`${import.meta.env.BASE_URL}assets/external/CREDITS.txt`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Full credits
+              </a>
+            </span>
+          </div>
+        </details>
+      </div>
     </section>
   );
 }
 
 useGLTF.preload(SCENE_URL);
+useGLTF.preload(FROSTY_URL);
+useGLTF.preload(Object.values(PROP_MODEL_URLS));

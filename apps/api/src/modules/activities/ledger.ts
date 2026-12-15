@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   isValidResourceType,
   RESOURCE_TYPES,
+  RETIRED_RESOURCE_TYPES,
   type LedgerSourceType,
   type PlayerId,
   type ResourceBalance,
@@ -74,7 +75,15 @@ export class ResourceLedgerService {
 
     for (const balance of balances.rows) {
       if (!isValidResourceType(balance.resource)) {
-        throw new Error(`Unknown persisted resource type: ${balance.resource}`);
+        const retired = (RETIRED_RESOURCE_TYPES as readonly string[]).includes(
+          balance.resource,
+        );
+        throw new Error(
+          `Unknown persisted resource type: ${balance.resource}` +
+            (retired
+              ? " (a retired currency: run `npm run db:migrate --workspace @frostbound/api`)"
+              : ""),
+        );
       }
       this.getOrCreateWallet(balance.player_id).set(
         balance.resource,
@@ -416,12 +425,20 @@ export class ResourceLedgerService {
       created = [];
       for (const grant of grants) {
         const delta = operation === "credit" ? grant.quantity : -grant.quantity;
+        // A debit cannot be an upsert: PostgreSQL checks `quantity >= 0` on
+        // the row proposed for insert, the negative delta, before it ever
+        // reaches ON CONFLICT. The row exists and is locked, from above.
         const balanceResult = await client.query<{ quantity: string }>(
-          `INSERT INTO player_balances (player_id, resource, quantity)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (player_id, resource)
-           DO UPDATE SET quantity = player_balances.quantity + EXCLUDED.quantity
-           RETURNING quantity`,
+          operation === "debit"
+            ? `UPDATE player_balances SET quantity = quantity + $3
+               WHERE player_id = $1 AND resource = $2
+               RETURNING quantity`
+            : `INSERT INTO player_balances (player_id, resource, quantity)
+               VALUES ($1, $2, $3)
+               ON CONFLICT (player_id, resource)
+               DO UPDATE SET
+                 quantity = player_balances.quantity + EXCLUDED.quantity
+               RETURNING quantity`,
           [input.playerId, grant.resource, delta],
         );
         const balanceAfter = Number(balanceResult.rows[0]!.quantity);

@@ -1,3 +1,4 @@
+import type { DecorationCategory } from "./cottage.js";
 import {
   isValidWei,
   type CatalogueItem,
@@ -7,18 +8,17 @@ import {
   type PurchaseQuote,
 } from "./index.js";
 import type { CottageDecorationModelId } from "./cottage.js";
-import type { POLYGON_AMOY_CHAIN_ID } from "./wallet.js";
+import type { POLYGON_AMOY_CHAIN_ID } from "./chain.js";
 
-/** Fixed display convention: 1 Play Money = 0.005 POL (5 * 10^15 wei). */
-export const PLAY_MONEY_POL_RATE_WEI = "5000000000000000" as const;
+/** Fixed display convention: 1 Snowflakes = 0.005 POL (5 * 10^15 wei). */
+export const SNOWFLAKE_POL_RATE_WEI = "5000000000000000" as const;
 
 export interface MarketCatalogueItem extends CatalogueItem {
-  category:
-    "ornament" | "lighting" | "cottage_trim" | "tree_decor" | "yard_decor";
+  category: DecorationCategory;
   assetId: string;
   modelAssetId?: CottageDecorationModelId;
   scope: "cottage" | "common_tree" | "eligible_location";
-  playMoneyPrice: number;
+  snowflakePrice: number;
   priceWei: string;
   leaderboardPoints: 0;
   limitedStock: false;
@@ -29,7 +29,7 @@ export interface AuthoritativePurchaseQuote extends PurchaseQuote {
   walletAddress: string;
   chainId: typeof POLYGON_AMOY_CHAIN_ID;
   paymentReference: string;
-  playMoneyPrice: number;
+  snowflakePrice: number;
   estimatedGasWei: string;
   createdAt: ISODateTime;
 }
@@ -38,11 +38,11 @@ export interface CreatePurchaseQuoteRequest {
   itemId: ItemId;
 }
 
-export function playMoneyToWei(playMoneyUnits: number): string {
-  if (!Number.isInteger(playMoneyUnits) || playMoneyUnits <= 0) {
-    throw new Error("playMoneyUnits must be a positive integer");
+export function snowflakesToWei(snowflakeUnits: number): string {
+  if (!Number.isInteger(snowflakeUnits) || snowflakeUnits <= 0) {
+    throw new Error("snowflakeUnits must be a positive integer");
   }
-  return (BigInt(playMoneyUnits) * BigInt(PLAY_MONEY_POL_RATE_WEI)).toString();
+  return (BigInt(snowflakeUnits) * BigInt(SNOWFLAKE_POL_RATE_WEI)).toString();
 }
 
 export function formatWeiAsPol(wei: string, decimals = 6): string {
@@ -65,7 +65,7 @@ export function formatWeiAsPol(wei: string, decimals = 6): string {
 const FORBIDDEN_QUOTE_KEYS = [
   "amountWei",
   "priceWei",
-  "playMoneyPrice",
+  "snowflakePrice",
   "recipientAddress",
   "chainId",
   "playerId",

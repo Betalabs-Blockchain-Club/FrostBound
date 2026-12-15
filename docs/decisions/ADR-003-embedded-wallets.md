@@ -1,6 +1,6 @@
 # ADR-003: Embedded student wallets and sponsored purchases
 
-- Status: Accepted for prototype; production activation remains gated
+- Status: **Superseded 2026-12-15.** Privy and embedded wallets were removed; the only wallet is the administrator's MetaMask (see `docs/purchase-receipts.md`). Kept for history.
 - Date: 2026-12-11
 - Decision owner: FROSTBOUND maintainers
 
@@ -78,7 +78,7 @@ rehearsal cannot be verified by local automated tests.
 ## Required configuration
 
 - Frontend: `VITE_PRIVY_APP_ID`, optional public
-  `VITE_POLYGON_AMOY_RPC_URL`, and `VITE_FROSTBOUND_PAYMENT_ROUTER_ADDRESS`.
+  `VITE_POLYGON_AMOY_RPC_URL`.
 - API: `PRIVY_JWT_PRIVATE_KEY`, `PRIVY_JWT_ISSUER`,
   `PRIVY_JWT_AUDIENCE`, `FROSTBOUND_PAYMENT_ROUTER_ADDRESS`, and
   `PRIVY_GAS_SPONSORSHIP_ENABLED=false` until all gates pass.

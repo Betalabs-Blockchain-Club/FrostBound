@@ -14,11 +14,19 @@ export function ProfileForm(props: {
   submitLabel: string;
   onSubmit: (displayName: string, avatarId: AvatarId) => Promise<ActionResult>;
   onCancel?: () => void;
+  /** Controlled avatar, e.g. when a look is picked in the 3D profile room. */
+  avatar?: AvatarId;
+  onAvatarChange?: (avatarId: AvatarId) => void;
 }) {
   const nameId = useId();
   const hintId = useId();
   const [name, setName] = useState(props.initialName);
-  const [avatar, setAvatar] = useState<AvatarId>(props.initialAvatar);
+  const [ownAvatar, setOwnAvatar] = useState<AvatarId>(props.initialAvatar);
+  const avatar = props.avatar ?? ownAvatar;
+  const setAvatar = (next: AvatarId) => {
+    setOwnAvatar(next);
+    props.onAvatarChange?.(next);
+  };
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -56,7 +64,7 @@ export function ProfileForm(props: {
       </p>
 
       <fieldset className="avatar-picker">
-        <legend>Avatar</legend>
+        <legend>Profile picture</legend>
         {AVATAR_OPTIONS.map((option) => (
           <label key={option.id} className="avatar-option">
             <input

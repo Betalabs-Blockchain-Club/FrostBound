@@ -9,7 +9,6 @@ export function Village3DPreview() {
       featurePath="/village"
       featurePanel={null}
       onSignOut={() => undefined}
-      onProfile={() => window.location.assign("/profile")}
     />
   );
 }

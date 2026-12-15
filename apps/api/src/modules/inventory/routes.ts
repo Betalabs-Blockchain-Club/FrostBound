@@ -26,13 +26,11 @@ export async function handleInventoryRoutes(
 
   if (ctx.request.method === "GET" && ctx.url.pathname === "/v1/inventory") {
     const player = await requireEligiblePlayer(ctx.request, deps.auth);
+    await deps.inventory.refresh(player.playerId);
     sendSuccess(ctx.response, ctx.requestId, {
       playerId: player.playerId,
       ...deps.inventory.getInventory(player.playerId),
       resources: deps.activities.ledger.getBalances(player.playerId),
-      totalContributionPoints: deps.activities.getContributionPoints(
-        player.playerId,
-      ),
     });
     return true;
   }

@@ -9,6 +9,12 @@ test-results/
 .firebase/
 .vite/
 *.log
+.omc
 
 # Participant allowlist and other local secrets
 secrets/
+
+/secrets/
+contracts/artifacts/
+contracts/cache/
+contracts/types/

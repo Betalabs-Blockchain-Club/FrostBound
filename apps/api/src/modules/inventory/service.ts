@@ -3,7 +3,7 @@ import type {
   PlayerId,
   PlayerInventory,
 } from "@frostbound/contracts";
-import type { InventoryGrantSink } from "../purchases/service.js";
+import type { InventoryGrantSink } from "../inventory/grants.js";
 import type { MarketService } from "../market/service.js";
 
 export class InventoryService {
@@ -22,9 +22,14 @@ export class InventoryService {
       compatibleAnchorIds: [...item.compatibleAnchorIds],
       available: item.enabled,
       acquisition: "market",
-      snowflakePrice: item.playMoneyPrice,
+      snowflakePrice: item.snowflakePrice,
       ...(item.modelAssetId ? { modelAssetId: item.modelAssetId } : {}),
     }));
+  }
+
+  /** Re-reads what the player owns, where it is stored in a database. */
+  async refresh(playerId: PlayerId): Promise<void> {
+    await this.grants.refreshPlayer?.(playerId);
   }
 
   getInventory(playerId: PlayerId): PlayerInventory {

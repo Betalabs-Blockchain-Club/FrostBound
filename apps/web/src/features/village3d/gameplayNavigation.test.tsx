@@ -18,26 +18,31 @@ describe("3D gameplay navigation", () => {
         spacesApi={spacesApi}
         activitiesApi={activitiesApi}
         onNavigate={vi.fn()}
+        onInventory={vi.fn()}
+        onOpen={vi.fn()}
         cottageVisitingEnabled={false}
       />,
     );
 
     expect(html).toContain('aria-label="Your village account"');
-    expect(html).toContain("Snowflakes: Loading");
-    expect(html).toContain('aria-label="Refresh snowflakes and inventory"');
+    const text = html.replace(/<[^>]+>/g, "");
+    expect(text).toContain("Snowflakes: Loading");
+    expect(html).toContain('aria-label="Inventory: Loading…"');
+    expect(html).not.toContain("Refresh snowflakes");
+    expect(html).toMatch(/<button[^>]*aria-label="Inventory: Loading…"/);
     expect(html).toContain('aria-label="Village features"');
     for (const label of [
       "Market",
       "Inventory",
       "Diary",
       "Wishing Well",
-      "Activities &amp; Quests",
       "Leaderboard &amp; Achievements",
       "Village Tree",
       "Observatory",
     ])
       expect(html).toContain(label);
-    expect(html).not.toContain("Visit a public cottage");
+    // The house still stands, so it stays listed, marked as closed.
+    expect(html).toContain("closed for now");
     expect(spacesApi.getInventory).not.toHaveBeenCalled();
     expect(activitiesApi.listActivities).not.toHaveBeenCalled();
   });
@@ -48,6 +53,8 @@ describe("3D gameplay navigation", () => {
         spacesApi={spacesApi}
         activitiesApi={activitiesApi}
         onNavigate={vi.fn()}
+        onOpen={vi.fn()}
+        onInventory={vi.fn()}
         cottageVisitingEnabled
       />,
     );

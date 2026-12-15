@@ -8,16 +8,17 @@ describe("LeaderboardPanel (FB-20)", () => {
       <LeaderboardPanel
         snapshot={{
           generatedAt: "2026-11-24T10:00:00.000Z",
-          scoringRule: "Free gameplay only. Paid purchases award 0 points.",
-          tieBreakRule: "Points then badges.",
-          paidPurchasesAwardPoints: false,
+          scoringRule: "By Snowflakes spent.",
+          tieBreakRule: "Level then spend.",
           entries: [
             {
               rank: 1,
               playerId: "player_1",
               displayNameOrAlias: "WinterOwl",
               avatarId: "avatar_01",
-              contributionPoints: 45,
+              level: 2,
+              title: "Explorer",
+              lifetimeSpent: 140,
               achievementCount: 2,
             },
           ],
@@ -44,6 +45,7 @@ describe("LeaderboardPanel (FB-20)", () => {
 
     expect(html).toContain("Hall of Fame");
     expect(html).toContain("WinterOwl");
+    expect(html).toContain("Explorer");
     expect(html).toContain("First Winter Spark");
     expect(html).toContain("Unlocked");
   });

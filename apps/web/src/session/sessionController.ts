@@ -13,9 +13,7 @@ export type SignedOutNotice = "expired" | "signedOut";
 
 export type SessionState =
   | { status: "loading" }
-  | { status: "signedOut"; notice?: SignedOutNotice; error?: string }
-  | { status: "linkSent"; email: string }
-  | { status: "confirmEmail"; error?: string }
+  | { status: "signedOut"; notice?: SignedOutNotice }
   | { status: "onboarding"; me: Me }
   | { status: "ready"; me: Me }
   | { status: "unverified" }
@@ -25,32 +23,30 @@ export type SessionState =
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
-/** Where the email for a pending sign-in link is remembered (same device). */
-export interface EmailStore {
-  get(): string | null;
-  set(email: string): void;
-  clear(): void;
-}
-
 export interface SessionControllerDeps {
   auth: AuthClient;
   createApi: (user: AuthUser) => PlayerApi;
-  emailStore: EmailStore;
-  /** The page URL at startup, used to finish an email-link sign-in. */
-  initialUrl: string;
-  /** Removes the one-time sign-in parameters from the address bar. */
-  clearSignInUrl?: () => void;
 }
 
-const SIMPLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** What to say for each way the Google popup can fail; "" says nothing. */
+const POPUP_ERRORS: Record<string, string> = {
+  "auth/popup-closed-by-user": "Sign-in was cancelled.",
+  "auth/cancelled-popup-request": "",
+  "auth/user-cancelled": "Sign-in was cancelled.",
+  "auth/popup-blocked":
+    "Your browser blocked the Google window. Allow pop-ups and try again.",
+  "auth/network-request-failed":
+    "We couldn't reach Google. Check your connection and try again.",
+  "auth/unauthorized-domain":
+    "Google sign-in isn't enabled for this website yet.",
+  "auth/operation-not-allowed": "Google sign-in isn't switched on yet.",
+};
 
 export function createSessionController(deps: SessionControllerDeps) {
   let state: SessionState = { status: "loading" };
   let api: PlayerApi | null = null;
   let currentUser: AuthUser | null = null;
   let pendingNotice: SignedOutNotice | undefined;
-  let awaitingLink = false;
-  let linkHandled = false;
   const listeners = new Set<() => void>();
 
   function setState(next: SessionState) {
@@ -108,21 +104,6 @@ export function createSessionController(deps: SessionControllerDeps) {
     }
   }
 
-  async function finishLink(email: string): Promise<ActionResult> {
-    try {
-      await deps.auth.completeSignIn(email, deps.initialUrl);
-      deps.emailStore.clear();
-      deps.clearSignInUrl?.();
-      awaitingLink = false;
-      return { ok: true };
-    } catch {
-      const message =
-        "That sign-in link didn't work. It may have expired or been used already";
-      setState({ status: "confirmEmail", error: message });
-      return { ok: false, message };
-    }
-  }
-
   async function playerAction(
     run: (api: PlayerApi) => Promise<Me>,
   ): Promise<ActionResult> {
@@ -146,16 +127,8 @@ export function createSessionController(deps: SessionControllerDeps) {
       return () => listeners.delete(listener);
     },
 
-    /** Restores any existing session and finishes a pending sign-in link. */
+    /** Restores any existing session. */
     start(): () => void {
-      // A sign-in link is single-use; React StrictMode may call start() twice.
-      if (!linkHandled && deps.auth.isSignInLink(deps.initialUrl)) {
-        linkHandled = true;
-        awaitingLink = true;
-        const email = deps.emailStore.get();
-        if (email) void finishLink(email);
-        else setState({ status: "confirmEmail" });
-      }
       return deps.auth.onUserChanged((user) => {
         if (user) {
           currentUser = user;
@@ -165,7 +138,6 @@ export function createSessionController(deps: SessionControllerDeps) {
         }
         currentUser = null;
         api = null;
-        if (awaitingLink) return;
         const notice = pendingNotice;
         pendingNotice = undefined;
         setState(
@@ -174,32 +146,18 @@ export function createSessionController(deps: SessionControllerDeps) {
       });
     },
 
-    async sendSignInLink(rawEmail: string): Promise<ActionResult> {
-      const email = rawEmail.trim();
-      if (!SIMPLE_EMAIL.test(email))
-        return { ok: false, message: "Enter your college email address" };
+    async signInWithGoogle(): Promise<ActionResult> {
       try {
-        await deps.auth.sendSignInLink(email);
-        deps.emailStore.set(email);
-        setState({ status: "linkSent", email });
+        await deps.auth.signInWithGoogle();
         return { ok: true };
-      } catch {
+      } catch (error) {
+        const code = String((error as { code?: unknown }).code);
         return {
           ok: false,
-          message: "We couldn't send the sign-in email. Please try again",
+          message:
+            POPUP_ERRORS[code] ?? "Google sign-in failed. Please try again.",
         };
       }
-    },
-
-    /** Finishes a link opened on a device that doesn't remember the email. */
-    confirmEmail(rawEmail: string): Promise<ActionResult> {
-      return finishLink(rawEmail.trim());
-    },
-
-    /** Goes back from "check your inbox" to the email form. */
-    useDifferentEmail() {
-      deps.emailStore.clear();
-      setState({ status: "signedOut" });
     },
 
     completeOnboarding(input: OnboardingInput): Promise<ActionResult> {

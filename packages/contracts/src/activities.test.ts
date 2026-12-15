@@ -14,24 +14,20 @@ describe("activity & quest catalogue contracts", () => {
     expect(result).toEqual({ valid: true, errors: [] });
   });
 
-  it("rejects unknown resource types and client-side or non-zero ungranted points", () => {
+  it("rejects unknown resource types and malformed rewards", () => {
     expect(isValidResourceType("snowflakes")).toBe(true);
     expect(isValidResourceType("pol")).toBe(false);
 
     expect(
       isValidActivityRewardRule({
-        resources: [{ resource: "bells", quantity: 1 }],
-        pointsAwarded: 10,
-        grantsLeaderboardPoints: true,
+        resources: [{ resource: "snowflakes", quantity: 1 }],
         sourceType: "free_activity",
       }),
     ).toBe(true);
 
     expect(
       isValidActivityRewardRule({
-        resources: [{ resource: "bells", quantity: 1 }],
-        pointsAwarded: 10,
-        grantsLeaderboardPoints: false,
+        resources: [{ resource: "snowflakes", quantity: 0 }],
         sourceType: "free_activity",
       }),
     ).toBe(false);

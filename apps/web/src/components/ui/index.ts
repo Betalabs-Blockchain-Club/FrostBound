@@ -7,3 +7,4 @@ export { Badge, ResourcePill, TextField } from "./Inputs.js";
 export type { BadgeTone, TextFieldProps } from "./Inputs.js";
 export { EmptyState, ErrorState, LoadingState, Spinner } from "./States.js";
 export { Card, Dialog, Panel } from "./Surfaces.js";
+export { Snowflakes } from "./Snowflakes.js";

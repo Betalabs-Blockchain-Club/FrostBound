@@ -1,11 +1,29 @@
+import { FOCUSED_ENVIRONMENT_COMPOSITIONS } from "./environmentCompositions.js";
 import type { VillageLocationId } from "./locations.js";
+
+/** Locations with their own focused 3D scene; the rest open a room. */
+export type FocusedLocationId = Extract<
+  VillageLocationId,
+  keyof typeof FOCUSED_ENVIRONMENT_COMPOSITIONS
+>;
+
+export function isFocusedLocation(
+  id: VillageLocationId,
+): id is FocusedLocationId {
+  return id in FOCUSED_ENVIRONMENT_COMPOSITIONS;
+}
 
 const KIT_ASSET_ROOT = `${import.meta.env.BASE_URL}assets/polyfork/kit-christmas-village-fbc27a/`;
 
 /** Individual models shipped in the canonical Polyfork Christmas Village kit. */
 export const FOCUSED_ENVIRONMENT_ASSETS: Readonly<
-  Record<VillageLocationId, { file: string; label: string }>
+  Record<FocusedLocationId, { file: string; label: string }>
 > = {
+  "neighbour-cottage": {
+    file: "split-level-house.glb",
+    label: "Split Level House",
+  },
+  "santas-sack": { file: "sack-of-toys.glb", label: "Santa's Sack" },
   "common-tree": {
     file: "village-christmas-tree.glb",
     label: "Village Christmas Tree",
@@ -34,7 +52,7 @@ export const FOCUSED_ENVIRONMENT_ASSETS: Readonly<
   },
 };
 
-export function focusedEnvironmentUrl(locationId: VillageLocationId): string {
+export function focusedEnvironmentUrl(locationId: FocusedLocationId): string {
   return polyforkAssetUrl(FOCUSED_ENVIRONMENT_ASSETS[locationId].file);
 }
 
@@ -42,21 +60,14 @@ export function polyforkAssetUrl(filename: string): string {
   return `${KIT_ASSET_ROOT}${filename}`;
 }
 
-export function locationForFeaturePath(path: string): VillageLocationId | null {
-  switch (path) {
-    case "/tree":
-      return "common-tree";
-    case "/market":
-      return "candy-shop";
-    case "/activities":
-      return "ice-rink";
-    case "/cottage":
-      return "your-cottage";
-    case "/post-office":
-      return "post-office";
-    case "/kitchen":
-      return "hot-cocoa-stand";
-    default:
-      return null;
-  }
+/** Every Polyfork file a focused location loads, for preloading and Retry. */
+export function locationAssetUrls(locationId: FocusedLocationId): string[] {
+  return [
+    ...new Set([
+      focusedEnvironmentUrl(locationId),
+      ...FOCUSED_ENVIRONMENT_COMPOSITIONS[locationId].placements.map(
+        ({ file }) => polyforkAssetUrl(file),
+      ),
+    ]),
+  ];
 }

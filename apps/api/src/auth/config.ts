@@ -28,6 +28,13 @@ export function loadAuthServiceFromEnv(
     .filter(Boolean);
   const allowlistPath = env.AUTH_ALLOWLIST_PATH?.trim();
 
+  // The Admin SDK trusts unsigned tokens when this is set.
+  if (
+    process.env.FIREBASE_AUTH_EMULATOR_HOST ||
+    env.FIREBASE_AUTH_EMULATOR_HOST
+  )
+    throw new AuthConfigError("Unset FIREBASE_AUTH_EMULATOR_HOST");
+
   if (!projectId && domains.length === 0 && !allowlistPath) {
     if (env.NODE_ENV === "production")
       throw new AuthConfigError(
@@ -46,6 +53,20 @@ export function loadAuthServiceFromEnv(
       `Missing auth configuration: ${missing.join(", ")}`,
     );
 
+  // Optional: the only addresses whose `admin` claim counts.
+  const adminEmails = (env.AUTH_ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  for (const email of adminEmails)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new AuthConfigError("AUTH_ADMIN_EMAILS has an invalid address");
+
+  const policy = (text: string) =>
+    createEligibilityPolicy({
+      allowedDomains: domains,
+      allowlist: parseAllowlist(text),
+    });
   let allowlistText: string;
   try {
     allowlistText = readFile(allowlistPath);
@@ -53,12 +74,26 @@ export function loadAuthServiceFromEnv(
     // Do not echo file contents or OS error details.
     throw new AuthConfigError("Could not read the participant allowlist file");
   }
+  let current = policy(allowlistText);
 
   return {
-    verifier: createFirebaseTokenVerifier({ projectId }),
-    eligibility: createEligibilityPolicy({
-      allowedDomains: domains,
-      allowlist: parseAllowlist(allowlistText),
-    }),
+    verifier: createFirebaseTokenVerifier({ projectId, adminEmails }),
+    eligibility: {
+      // Read on every check, so adding or removing a participant needs no
+      // restart. A file that cannot be read admits nobody.
+      check(email) {
+        let text: string;
+        try {
+          text = readFile(allowlistPath);
+        } catch {
+          return { eligible: false, reason: "not_on_allowlist" };
+        }
+        if (text !== allowlistText) {
+          allowlistText = text;
+          current = policy(text);
+        }
+        return current.check(email);
+      },
+    },
   };
 }

@@ -1,9 +1,5 @@
-import {
-  createRemoteJWKSet,
-  errors,
-  jwtVerify,
-  type JWTVerifyGetKey,
-} from "jose";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { STAFF_ROLES, type StaffRole } from "@frostbound/contracts";
 
 /** Identity extracted from a provider token that passed signature checks. */
@@ -28,62 +24,88 @@ export interface TokenVerifier {
   verify(token: string): Promise<VerifiedIdentity>;
 }
 
-/** Google's published signing keys for Firebase Authentication ID tokens. */
-export const FIREBASE_JWKS_URL =
-  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+/** The part of a decoded Firebase ID token this API reads. */
+export interface DecodedFirebaseToken {
+  uid: string;
+  email?: string;
+  email_verified?: boolean;
+  firebase?: { sign_in_provider?: string };
+  frostbound_roles?: unknown;
+}
+
+export type VerifyIdToken = (token: string) => Promise<DecodedFirebaseToken>;
+
+/** The Admin SDK needs only the project id to verify ID tokens. */
+function adminVerifyIdToken(projectId: string): VerifyIdToken {
+  const name = `frostbound-${projectId}`;
+  const app =
+    getApps().find((candidate) => candidate.name === name) ??
+    initializeApp({ projectId }, name);
+  const auth = getAuth(app);
+  return (token) => auth.verifyIdToken(token);
+}
 
 /**
- * Verifies Firebase Authentication ID tokens (RS256 JWTs) without a service
- * account: signature against Google's JWKS, issuer, audience, expiry and
- * issued-at are all checked. `keys` can be injected for tests or emulators.
+ * Verifies Firebase ID tokens with the Admin SDK (signature, issuer, audience
+ * and expiry) and accepts only those from Google sign-in. `verifyIdToken` can
+ * be injected for tests.
  */
 export function createFirebaseTokenVerifier(options: {
   projectId: string;
-  keys?: JWTVerifyGetKey;
-  clockToleranceSeconds?: number;
+  verifyIdToken?: VerifyIdToken;
+  /**
+   * If set, the `admin` role is honoured only for these addresses, and only
+   * when Google has verified the address. A claim on anyone else is ignored,
+   * so a mistaken or stolen claim cannot make another account an admin.
+   */
+  adminEmails?: readonly string[];
 }): TokenVerifier {
-  const keys = options.keys ?? createRemoteJWKSet(new URL(FIREBASE_JWKS_URL));
-  const issuer = `https://securetoken.google.com/${options.projectId}`;
+  const adminEmails = options.adminEmails?.length
+    ? new Set(options.adminEmails.map((email) => email.trim().toLowerCase()))
+    : undefined;
+  const verifyIdToken =
+    options.verifyIdToken ?? adminVerifyIdToken(options.projectId);
 
   return {
     async verify(token) {
-      let payload;
+      let decoded: DecodedFirebaseToken;
       try {
-        ({ payload } = await jwtVerify(token, keys, {
-          issuer,
-          audience: options.projectId,
-          algorithms: ["RS256"],
-          requiredClaims: ["exp", "iat", "sub"],
-          clockTolerance: options.clockToleranceSeconds ?? 5,
-        }));
+        decoded = await verifyIdToken(token);
       } catch (error) {
-        if (error instanceof errors.JWTExpired)
-          throw new TokenVerificationError("expired");
-        throw new TokenVerificationError("invalid");
+        throw new TokenVerificationError(
+          (error as { code?: unknown }).code === "auth/id-token-expired"
+            ? "expired"
+            : "invalid",
+        );
       }
 
-      const { sub, email, email_verified: emailVerified } = payload;
+      const { uid, email } = decoded;
       if (
-        typeof sub !== "string" ||
-        sub.length === 0 ||
-        sub.length > 128 ||
+        typeof uid !== "string" ||
+        uid.length === 0 ||
+        uid.length > 128 ||
         typeof email !== "string" ||
-        email.length === 0
+        email.length === 0 ||
+        decoded.firebase?.sign_in_provider !== "google.com"
       )
         throw new TokenVerificationError("invalid");
 
-      const rolesClaim = payload.frostbound_roles;
-      const roles = Array.isArray(rolesClaim)
-        ? rolesClaim.filter(
+      const mayBeAdmin =
+        !adminEmails ||
+        (decoded.email_verified === true &&
+          adminEmails.has(email.trim().toLowerCase()));
+      const roles = Array.isArray(decoded.frostbound_roles)
+        ? decoded.frostbound_roles.filter(
             (role): role is StaffRole =>
               typeof role === "string" &&
-              (STAFF_ROLES as readonly string[]).includes(role),
+              (STAFF_ROLES as readonly string[]).includes(role) &&
+              (role !== "admin" || mayBeAdmin),
           )
         : [];
       return {
-        uid: sub,
+        uid,
         email,
-        emailVerified: emailVerified === true,
+        emailVerified: decoded.email_verified === true,
         ...(roles.length > 0 ? { roles: [...new Set(roles)] } : {}),
       };
     },

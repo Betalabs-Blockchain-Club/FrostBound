@@ -49,7 +49,6 @@ export interface PlayerInventory {
 
 export interface PlayerInventorySnapshot extends PlayerInventory {
   resources: ResourceBalance[];
-  totalContributionPoints: number;
 }
 
 export type CottageVisitVisibility = "private" | "public";

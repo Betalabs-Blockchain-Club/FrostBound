@@ -17,6 +17,11 @@ export const APP_ROUTES: readonly AppRoute[] = [
     description: "Free village activities",
   },
   {
+    path: "/reindeer-stable",
+    label: "Reindeer Stable",
+    description: "Care for the reindeer",
+  },
+  {
     path: "/inventory",
     label: "Inventory",
     description: "Your owned decorations",
@@ -38,6 +43,31 @@ export const APP_ROUTES: readonly AppRoute[] = [
     description: "Public village wishes and support",
   },
   { path: "/market", label: "Market", description: "Seasonal catalogue" },
+  {
+    path: "/shops/candy-shop",
+    label: "Candy Shop",
+    description: "Visit the shop in the village",
+  },
+  {
+    path: "/shops/ornament-shop",
+    label: "Ornament Shop",
+    description: "Visit the shop in the village",
+  },
+  {
+    path: "/shops/lights-shop",
+    label: "Christmas Lights Shop",
+    description: "Visit the shop in the village",
+  },
+  {
+    path: "/shops/market-stall",
+    label: "Christmas Market Stall",
+    description: "Visit the shop in the village",
+  },
+  {
+    path: "/shops/tree-lot",
+    label: "Christmas Tree Lot",
+    description: "Visit the shop in the village",
+  },
   { path: "/tree", label: "Common Tree", description: "Shared village tree" },
   {
     path: "/leaderboard",
@@ -49,5 +79,9 @@ export const APP_ROUTES: readonly AppRoute[] = [
     label: "Observatory",
     description: "Village transactions",
   },
-  { path: "/wallet", label: "Wallet", description: "Optional wallet setup" },
+  {
+    path: "/purchases",
+    label: "Purchase History",
+    description: "Your purchases and their blockchain receipts",
+  },
 ];

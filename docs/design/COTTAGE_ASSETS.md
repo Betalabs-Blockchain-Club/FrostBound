@@ -6,13 +6,13 @@ below. There is no free positioning, dragging, rotating, building, or
 player-created geometry. Saved cottage state is a map of `anchorId → itemId`
 and never contains coordinates.
 
-| What | Where |
-|---|---|
-| Anchor manifest (source of truth) | `packages/contracts/src/cottage.ts` (`COTTAGE_MANIFEST`) |
-| Cottage scenes | `apps/web/src/assets/cottage/cottage-{exterior,interior}-v1.svg` |
-| Decoration sprites | `apps/web/src/assets/decorations/item_<id>.svg` |
-| Web helpers | `apps/web/src/features/cottage/cottageAssets.ts` |
-| Preview (dev) | `/preview/cottage` |
+| What                              | Where                                                            |
+| --------------------------------- | ---------------------------------------------------------------- |
+| Anchor manifest (source of truth) | `packages/contracts/src/cottage.ts` (`COTTAGE_MANIFEST`)         |
+| Cottage scenes                    | `apps/web/src/assets/cottage/cottage-{exterior,interior}-v1.svg` |
+| Decoration sprites                | `apps/web/src/assets/decorations/item_<id>.svg`                  |
+| Web helpers                       | `apps/web/src/features/cottage/cottageAssets.ts`                 |
+| Preview (dev)                     | `/preview/cottage`                                               |
 
 The current artwork is a **placeholder** that already follows the final
 coordinate system and conventions.
@@ -30,16 +30,16 @@ coordinate system and conventions.
 
 ## Anchors (cottage v1)
 
-| ID | Scene | Type | Allowed categories | Pivot |
-|---|---|---|---|---|
-| `cottage_roof_peak` | exterior | roof | ornament, lighting | bottom centre |
-| `cottage_window_left` | exterior | window | ornament, lighting | centre |
-| `cottage_window_right` | exterior | window | ornament, lighting | centre |
-| `cottage_door_wreath` | exterior | door | cottage_trim, ornament | centre |
-| `cottage_porch_lantern` | exterior | porch | lighting | bottom centre |
-| `cottage_front_yard` | exterior | yard | yard_decor, lighting | bottom centre |
-| `cottage_hearth_mantel` | interior | mantel | cottage_trim, ornament, tree_decor | bottom centre |
-| `cottage_indoor_tree` | interior | indoor_tree | tree_decor, ornament, lighting | bottom centre |
+| ID                      | Scene    | Type        | Allowed categories                 | Pivot         |
+| ----------------------- | -------- | ----------- | ---------------------------------- | ------------- |
+| `cottage_roof_peak`     | exterior | roof        | ornament, lighting                 | bottom centre |
+| `cottage_window_left`   | exterior | window      | ornament, lighting                 | centre        |
+| `cottage_window_right`  | exterior | window      | ornament, lighting                 | centre        |
+| `cottage_door_wreath`   | exterior | door        | cottage_trim, ornament             | centre        |
+| `cottage_porch_lantern` | exterior | porch       | lighting                           | bottom centre |
+| `cottage_front_yard`    | exterior | yard        | yard_decor, lighting               | bottom centre |
+| `cottage_hearth_mantel` | interior | mantel      | cottage_trim, ornament, tree_decor | bottom centre |
+| `cottage_indoor_tree`   | interior | indoor_tree | tree_decor, ornament, lighting     | bottom centre |
 
 - **IDs are stable.** The market catalogue (`compatibleAnchorIds`) and
   saved cottages refer to them, so never rename or reuse one. The first six
@@ -79,6 +79,7 @@ front-yard pieces such as snowmen or sleds.
 ## Checks
 
 Tests cover:
+
 - the manifest is valid: unique `cottage_*` IDs, known scenes and
   categories, boxes inside the scene, tappable size, no overlap within a
   scene;

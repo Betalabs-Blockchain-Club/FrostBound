@@ -1,3 +1,4 @@
+import { Snowflakes } from "../../components/ui/Snowflakes.js";
 import type {
   LeaderboardSnapshot,
   PlayerAchievement,
@@ -49,7 +50,7 @@ export function LeaderboardPanel({
           <p className="eyebrow">Fair Play Standings</p>
           <h2>Hall of Fame</h2>
         </div>
-        <span className="fb-badge">Free Gameplay Only</span>
+        <span className="fb-badge">By Player Level</span>
       </header>
 
       {snapshot ? <p className="note">{snapshot.scoringRule}</p> : null}
@@ -65,7 +66,8 @@ export function LeaderboardPanel({
             <tr>
               <th>Rank</th>
               <th>Villager</th>
-              <th>Points</th>
+              <th>Level</th>
+              <th>Spent</th>
               <th>Badges</th>
             </tr>
           </thead>
@@ -74,7 +76,12 @@ export function LeaderboardPanel({
               <tr key={entry.playerId}>
                 <td className="fb-tabular">#{entry.rank}</td>
                 <td>{entry.displayNameOrAlias}</td>
-                <td className="fb-tabular">{entry.contributionPoints}</td>
+                <td className="fb-tabular">
+                  {entry.level} · {entry.title}
+                </td>
+                <td className="fb-tabular">
+                  <Snowflakes amount={entry.lifetimeSpent} />
+                </td>
                 <td className="fb-tabular">{entry.achievementCount}</td>
               </tr>
             ))}

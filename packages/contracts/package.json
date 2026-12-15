@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./records": {
+      "types": "./dist/records.d.ts",
+      "import": "./dist/records.js"
+    },
+    "./receipt-artifact": {
+      "types": "./dist/receiptArtifact.d.ts",
+      "import": "./dist/receiptArtifact.js"
     }
   },
   "scripts": {
@@ -19,5 +27,8 @@
   },
   "devDependencies": {
     "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "viem": "^2.58.6"
   }
 }

@@ -136,27 +136,6 @@ export class PostOfficeService {
       }
 
       const id = `note_${randomUUID()}`;
-      if (input.giftTokens === 1) {
-        const timestamp = now.toISOString();
-        await this.ledger.debit({
-          playerId: senderPlayerId,
-          grants: [{ resource: "gift_tokens", quantity: 1 }],
-          sourceType: "community_gift",
-          sourceId: id,
-          reason: "Sent one free gift token through the Post Office",
-          idempotencyKey: `post-office-send:${input.idempotencyKey}`,
-          timestamp,
-        });
-        await this.ledger.credit({
-          playerId: input.recipientPlayerId,
-          grants: [{ resource: "gift_tokens", quantity: 1 }],
-          sourceType: "community_gift",
-          sourceId: id,
-          reason: "Received one free gift token through the Post Office",
-          idempotencyKey: `post-office-receive:${input.idempotencyKey}`,
-          timestamp,
-        });
-      }
       const message: StoredMessage = {
         id,
         senderPlayerId,
@@ -523,11 +502,12 @@ export class PostOfficeService {
       );
     }
     const giftTokens = body.giftTokens ?? 0;
-    if (giftTokens !== 0 && giftTokens !== 1) {
+    // Gifts would be a way to earn without a quest, so notes carry none.
+    if (giftTokens !== 0) {
       throw new ApiRouteError(
         400,
         "VALIDATION_ERROR",
-        "giftTokens must be 0 or 1",
+        "Notes can no longer carry gifts",
       );
     }
     if (

@@ -44,7 +44,6 @@ export class ActivityService {
     string,
     ActivityCompletionResult
   >();
-  private readonly pointsByPlayer = new Map<PlayerId, number>();
 
   constructor(
     readonly catalogue: ActivityCatalogueRegistry = defaultActivityCatalogue,
@@ -54,7 +53,7 @@ export class ActivityService {
 
   async initialize(): Promise<void> {
     if (!this.pool) return;
-    const [completions, claims, points] = await Promise.all([
+    const [completions, claims] = await Promise.all([
       this.pool.query<{
         player_id: string;
         activity_id: string;
@@ -75,15 +74,11 @@ export class ActivityService {
         bucket_date: string;
         data: StoredQuestClaim;
       }>("SELECT player_id, quest_id, bucket_date, data FROM quest_claims"),
-      this.pool.query<{ player_id: string; points: string }>(
-        "SELECT player_id, points FROM player_gameplay_points",
-      ),
     ]);
 
     this.eventsByPlayer.clear();
     this.questClaimsByPlayer.clear();
     this.completionResultsByKey.clear();
-    this.pointsByPlayer.clear();
     for (const row of completions.rows) {
       const { event, bucketDate, result } = row.data;
       this.getPlayerEvents(row.player_id).push({ event, bucketDate });
@@ -94,9 +89,6 @@ export class ActivityService {
     }
     for (const row of claims.rows) {
       this.getPlayerQuestClaims(row.player_id).push(row.data);
-    }
-    for (const row of points.rows) {
-      this.pointsByPlayer.set(row.player_id, Number(row.points));
     }
   }
 
@@ -118,23 +110,6 @@ export class ActivityService {
     return list;
   }
 
-  getContributionPoints(playerId: PlayerId): number {
-    return this.pointsByPlayer.get(playerId) ?? 0;
-  }
-
-  /**
-   * Adds gameplay-derived contribution points. Used exclusively by trusted
-   * backend gameplay modules (activities, quests, tree contributions).
-   */
-  addGameplayPoints(playerId: PlayerId, points: number): number {
-    if (!Number.isInteger(points) || points < 0) {
-      throw new Error("Gameplay points delta must be a non-negative integer");
-    }
-    const next = (this.pointsByPlayer.get(playerId) ?? 0) + points;
-    this.pointsByPlayer.set(playerId, next);
-    return next;
-  }
-
   listActivities(
     playerId: PlayerId,
     now: Date = new Date(),
@@ -142,7 +117,6 @@ export class ActivityService {
     activities: ActivityWithStatus[];
     balances: ResourceBalance[];
     resetWindow: DailyResetWindow;
-    totalContributionPoints: number;
   } {
     const resetWindow = computeDailyResetWindow(
       now,
@@ -188,7 +162,6 @@ export class ActivityService {
       activities,
       balances: this.ledger.getBalances(playerId),
       resetWindow,
-      totalContributionPoints: this.getContributionPoints(playerId),
     };
   }
 
@@ -203,50 +176,48 @@ export class ActivityService {
     const playerEvents = this.getPlayerEvents(playerId);
     const questClaims = this.getPlayerQuestClaims(playerId);
 
-    const quests: QuestProgress[] = this.catalogue
-      .getCatalogue()
-      .quests.map((quest) => {
-        const completedSet = new Set(
-          playerEvents
-            .filter(
-              (entry) =>
-                quest.frequency === "milestone" ||
-                entry.bucketDate === resetWindow.bucketDate,
-            )
-            .map((entry) => entry.event.activityId),
-        );
+    const quests: QuestProgress[] = this.catalogue.quests().map((quest) => {
+      const completedSet = new Set(
+        playerEvents
+          .filter(
+            (entry) =>
+              quest.frequency === "milestone" ||
+              entry.bucketDate === resetWindow.bucketDate,
+          )
+          .map((entry) => entry.event.activityId),
+      );
 
-        const completedActivityIds = quest.requiredActivityIds.filter((id) =>
-          completedSet.has(id),
-        );
-        const remainingActivityIds = quest.requiredActivityIds.filter(
-          (id) => !completedSet.has(id),
-        );
-        const claimsInWindow = questClaims.filter(
-          (claim) =>
-            claim.questId === quest.id &&
-            (quest.frequency === "milestone" ||
-              claim.bucketDate === resetWindow.bucketDate),
-        ).length;
-        const claimedInWindow = claimsInWindow >= quest.maxClaimsPerWindow;
-        const progressCount = Math.min(
-          completedActivityIds.length,
-          quest.targetCount,
-        );
+      const completedActivityIds = quest.requiredActivityIds.filter((id) =>
+        completedSet.has(id),
+      );
+      const remainingActivityIds = quest.requiredActivityIds.filter(
+        (id) => !completedSet.has(id),
+      );
+      const claimsInWindow = questClaims.filter(
+        (claim) =>
+          claim.questId === quest.id &&
+          (quest.frequency === "milestone" ||
+            claim.bucketDate === resetWindow.bucketDate),
+      ).length;
+      const claimedInWindow = claimsInWindow >= quest.maxClaimsPerWindow;
+      const progressCount = Math.min(
+        completedActivityIds.length,
+        quest.targetCount,
+      );
 
-        return {
-          quest,
-          completedActivityIds,
-          remainingActivityIds,
-          progressCount,
-          targetCount: quest.targetCount,
-          claimedInWindow,
-          claimable:
-            quest.enabled &&
-            !claimedInWindow &&
-            progressCount >= quest.targetCount,
-        };
-      });
+      return {
+        quest,
+        completedActivityIds,
+        remainingActivityIds,
+        progressCount,
+        targetCount: quest.targetCount,
+        claimedInWindow,
+        claimable:
+          quest.enabled &&
+          !claimedInWindow &&
+          progressCount >= quest.targetCount,
+      };
+    });
 
     return { quests, resetWindow };
   }
@@ -298,7 +269,6 @@ export class ActivityService {
         return {
           ...existingResult,
           balances: this.ledger.getBalances(playerId),
-          totalContributionPoints: this.getContributionPoints(playerId),
           deduplicated: true,
         };
       }
@@ -323,7 +293,6 @@ export class ActivityService {
         completedAt: timestamp,
         idempotencyKey,
         rewards: activity.reward.resources.map((r) => ({ ...r })),
-        pointsAwarded: activity.reward.pointsAwarded,
       };
 
       const ledgerEntries = await this.ledger.credit({
@@ -336,7 +305,6 @@ export class ActivityService {
         timestamp,
       });
 
-      this.addGameplayPoints(playerId, activity.reward.pointsAwarded);
       playerEvents.push({ event, bucketDate: resetWindow.bucketDate });
 
       const unlockedQuests = await this.evaluateAndAwardQuests(
@@ -351,7 +319,6 @@ export class ActivityService {
         ledgerEntries,
         unlockedQuests,
         balances: this.ledger.getBalances(playerId),
-        totalContributionPoints: this.getContributionPoints(playerId),
         deduplicated: false,
       };
 
@@ -377,7 +344,6 @@ export class ActivityService {
             timestamp,
           ],
         );
-        await this.saveContributionPoints(playerId);
       }
       return result;
     });
@@ -470,8 +436,6 @@ export class ActivityService {
         timestamp,
       });
 
-      this.addGameplayPoints(playerId, quest.reward.pointsAwarded);
-
       const questEvent: ActivityEvent = {
         id: `qst_${randomUUID()}`,
         playerId,
@@ -479,7 +443,6 @@ export class ActivityService {
         completedAt: timestamp,
         idempotencyKey: questKey,
         rewards: quest.reward.resources.map((r) => ({ ...r })),
-        pointsAwarded: quest.reward.pointsAwarded,
       };
       questClaims.push({ questId: quest.id, bucketDate, event: questEvent });
       if (this.pool) {
@@ -509,22 +472,11 @@ export class ActivityService {
       unlocked.push({
         questId: quest.id,
         title: quest.title,
-        pointsAwarded: quest.reward.pointsAwarded,
         rewards: quest.reward.resources.map((r) => ({ ...r })),
         ledgerEntries,
       });
     }
 
     return unlocked;
-  }
-
-  async saveContributionPoints(playerId: PlayerId): Promise<void> {
-    if (!this.pool) return;
-    await this.pool.query(
-      `INSERT INTO player_gameplay_points (player_id, points)
-       VALUES ($1, $2)
-       ON CONFLICT (player_id) DO UPDATE SET points = EXCLUDED.points`,
-      [playerId, this.getContributionPoints(playerId)],
-    );
   }
 }

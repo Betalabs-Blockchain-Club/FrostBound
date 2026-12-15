@@ -25,7 +25,7 @@ describe("player profile and onboarding API", () => {
       playerAuth: {
         verifier: createFirebaseTokenVerifier({
           projectId: TEST_PROJECT_ID,
-          keys: issuer.keys,
+          verifyIdToken: issuer.verifyIdToken,
         }),
         eligibility: createEligibilityPolicy({
           allowedDomains: ["college.edu"],

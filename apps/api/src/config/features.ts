@@ -15,10 +15,7 @@ export function loadOptionalFeaturesFromEnv(
     secretSanta: isEnabled(env.SECRET_SANTA_ENABLED),
     kitchen: isEnabled(env.KITCHEN_ENABLED),
     cottageVisiting: isEnabled(env.COTTAGE_VISITING_ENABLED),
-    purchases: isEnabled(env.PURCHASES_ENABLED),
-    distribution: isEnabled(env.DISTRIBUTION_WORKER_ENABLED),
     chainIndexer: isEnabled(env.CHAIN_INDEXER_ENABLED),
-    sponsoredGas: isEnabled(env.PRIVY_GAS_SPONSORSHIP_ENABLED),
   };
 }
 

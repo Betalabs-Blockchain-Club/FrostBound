@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import { TreePanel } from "./TreePanel.js";
 
 describe("TreePanel (FB-20)", () => {
-  it("renders milestone stages, community totals, and zero-point purchase notice", () => {
+  it("renders milestone stages, community level, and the gift notice", () => {
     const html = renderToStaticMarkup(
       <TreePanel
         treeState={{
-          totalCommunityPoints: 30,
+          eligiblePlayers: 10,
+          communityLevel: 15,
+          averageLevel: 1.5,
+          nextStageAt: 23,
           totalContributionsCount: 2,
-          currentStage: 1,
+          currentStage: 2,
           visualStateId: "tree_stage_1",
           milestones: [
             {
@@ -40,6 +43,7 @@ describe("TreePanel (FB-20)", () => {
     expect(html).toContain("Common Christmas Tree");
     expect(html).toContain("tree_stage_1");
     expect(html).toContain("First Warm Glow");
-    expect(html).toContain("Paid POL purchases never award leaderboard points");
+    expect(html).toContain("Awakening");
+    expect(html).toContain("do not raise a level");
   });
 });

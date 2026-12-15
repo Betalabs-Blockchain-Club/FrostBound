@@ -1,19 +1,31 @@
+import { CommunitySummary, LevelCard } from "../levels/LevelCards.js";
+import { Announcements } from "./Announcements.js";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { music } from "../music/music.js";
 import {
   DEFAULT_AVATAR_ID,
   isAllowedAvatarId,
+  type AvatarId,
+  type LeaderboardSnapshot,
   type Me,
   type OptionalFeatureFlags,
 } from "@frostbound/contracts";
 import { createActivitiesApi } from "../activities/api.js";
+import { createQuestApi } from "../quests/api.js";
 import { ProfileForm } from "../profile/ProfileForm.js";
 import type { SessionController } from "../../session/sessionController.js";
 import { AppShell, NotFoundScreen } from "./AppShell.js";
 import { APP_ROUTES } from "./routes.js";
 import { createPlayerSpacesApi } from "../playerSpaces/api.js";
 import { LoadingState } from "../../components/ui/index.js";
+import { appearanceStore } from "../avatar/store.js";
 import { createCommunityApi } from "../community/api.js";
-import { ApiRequestError } from "../../lib/api.js";
+import {
+  ApiRequestError,
+  createAuthenticatedApiRequest,
+  type AuthenticatedApiRequest,
+} from "../../lib/api.js";
+import { WISH_SUBMITTED_EVENT } from "../village3d/environments.js";
 import "../admin/admin.css";
 import "../community/community.css";
 import { createOptionalFeatureApi } from "../optional/api.js";
@@ -21,16 +33,6 @@ import "../optional/optional.css";
 import "../playerSpaces/player-spaces.css";
 import "./app.css";
 
-const ActivitiesScreen = lazy(() =>
-  import("../activities/ActivitiesScreen.js").then((m) => ({
-    default: m.ActivitiesScreen,
-  })),
-);
-const CottageScreen = lazy(() =>
-  import("../playerSpaces/CottageScreen.js").then((m) => ({
-    default: m.CottageScreen,
-  })),
-);
 const DiaryScreen = lazy(() =>
   import("../playerSpaces/DiaryScreen.js").then((m) => ({
     default: m.DiaryScreen,
@@ -45,6 +47,9 @@ const WishesScreen = lazy(() =>
   import("../playerSpaces/WishesScreen.js").then((m) => ({
     default: m.WishesScreen,
   })),
+);
+const ChainScreen = lazy(() =>
+  import("../chain/ChainScreen.js").then((m) => ({ default: m.ChainScreen })),
 );
 const AdminScreen = lazy(() =>
   import("../admin/AdminScreen.js").then((m) => ({ default: m.AdminScreen })),
@@ -84,19 +89,15 @@ const LeaderboardScreen = lazy(() =>
     default: m.LeaderboardScreen,
   })),
 );
-const MarketScreen = lazy(() =>
-  import("../integrated/FeatureScreens.js").then((m) => ({
-    default: m.MarketScreen,
-  })),
-);
 const ObservatoryScreen = lazy(() =>
   import("../integrated/FeatureScreens.js").then((m) => ({
     default: m.ObservatoryScreen,
   })),
 );
-const WalletScreen = lazy(() =>
-  import("../integrated/FeatureScreens.js").then((m) => ({
-    default: m.WalletScreen,
+
+const PurchaseHistoryScreen = lazy(() =>
+  import("../purchases/PurchaseHistoryScreen.js").then((m) => ({
+    default: m.PurchaseHistoryScreen,
   })),
 );
 
@@ -126,6 +127,8 @@ function ProfileScreen(props: {
   me: Me;
   controller: SessionController;
   onNavigate: (path: string) => void;
+  avatar: AvatarId;
+  onAvatarChange: (avatarId: AvatarId) => void;
 }) {
   const { player } = props.me;
   return (
@@ -139,6 +142,8 @@ function ProfileScreen(props: {
             ? player.avatarId
             : DEFAULT_AVATAR_ID
         }
+        avatar={props.avatar}
+        onAvatarChange={props.onAvatarChange}
         submitLabel="Save profile"
         onCancel={() => props.onNavigate("/village")}
         onSubmit={async (displayName, avatarId) => {
@@ -159,11 +164,14 @@ function resolvePage(
     me: Me;
     controller: SessionController;
     spacesApi: ReturnType<typeof createPlayerSpacesApi>;
+    request: AuthenticatedApiRequest;
     activitiesApi: ReturnType<typeof createActivitiesApi>;
     communityApi: ReturnType<typeof createCommunityApi>;
     optionalApi: ReturnType<typeof createOptionalFeatureApi>;
     optionalFeatures: OptionalFeatureFlags;
     onNavigate: (path: string) => void;
+    avatar: AvatarId;
+    onAvatarChange: (avatarId: AvatarId) => void;
   },
 ) {
   switch (path) {
@@ -172,23 +180,25 @@ function resolvePage(
     case "/explore":
       return null;
     case "/activities":
-      return (
-        <ActivitiesScreen
-          api={createActivitiesApi({
-            getToken: () => props.controller.getAccessToken(),
-          })}
-        />
-      );
+    case "/reindeer-stable":
+      // The rink and stable have no other panel: their quests are on screen.
+      return <p>Today's quests are waiting in the panel beside you.</p>;
     case "/inventory":
       return <InventoryScreen api={props.spacesApi} />;
     case "/cottage":
-      return <CottageScreen api={props.spacesApi} />;
+      // The cottage is walked into and decorated in the 3D view itself.
+      return null;
     case "/diary":
       return <DiaryScreen api={props.spacesApi} />;
     case "/wishes":
       return <WishesScreen api={props.spacesApi} />;
     case "/community":
-      return <CommunityScreen api={props.communityApi} />;
+      return (
+        <>
+          <CommunitySummary api={props.spacesApi} />
+          <CommunityScreen api={props.communityApi} />
+        </>
+      );
     case "/admin":
     case "/admin/moderation":
       return (
@@ -199,6 +209,8 @@ function resolvePage(
           path={path}
         />
       );
+    case "/admin/chain":
+      return <ChainScreen request={props.request} />;
     case "/post-office":
       return props.optionalFeatures.postOffice ? (
         <PostOfficeScreen
@@ -222,26 +234,33 @@ function resolvePage(
       );
     case "/visit-cottage":
       return props.optionalFeatures.cottageVisiting ? (
-        <CottageVisitScreen api={props.optionalApi} />
+        <CottageVisitScreen
+          api={props.optionalApi}
+          onVisit={() => props.onNavigate("/cottage")}
+        />
       ) : (
         <OptionalFeatureUnavailable title="Cottage visiting" />
       );
     case "/profile":
       return (
-        <ProfileScreen
-          me={props.me}
-          controller={props.controller}
-          onNavigate={props.onNavigate}
-        />
+        <>
+          <LevelCard api={props.spacesApi} />
+          <ProfileScreen
+            me={props.me}
+            controller={props.controller}
+            onNavigate={props.onNavigate}
+            avatar={props.avatar}
+            onAvatarChange={props.onAvatarChange}
+          />
+        </>
       );
     case "/market":
-      return (
-        <MarketScreen
-          controller={props.controller}
-          sponsoredGasEnabled={false}
-          purchasesEnabled={false}
-        />
-      );
+    case "/shops/candy-shop":
+    case "/shops/ornament-shop":
+    case "/shops/lights-shop":
+    case "/shops/market-stall":
+    case "/shops/tree-lot":
+      return <p>Visit this shop in the 3D village to browse its shelves.</p>;
     case "/tree":
       return <TreeScreen controller={props.controller} />;
     case "/leaderboard":
@@ -253,8 +272,8 @@ function resolvePage(
           chainIndexerEnabled={props.optionalFeatures.chainIndexer}
         />
       );
-    case "/wallet":
-      return <WalletScreen controller={props.controller} />;
+    case "/purchases":
+      return <PurchaseHistoryScreen request={props.request} />;
     default:
       return null;
   }
@@ -271,20 +290,55 @@ export function AuthenticatedApp(props: {
       secretSanta: false,
       kitchen: false,
       cottageVisiting: false,
-      purchases: false,
-      distribution: false,
       chainIndexer: false,
-      sponsoredGas: false,
     });
   const [featureFlagsError, setFeatureFlagsError] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [staffContextError, setStaffContextError] = useState(false);
-  const spacesApi = useMemo(
+  const [avatarPreview, setAvatarPreview] = useState<AvatarId | null>(null);
+  const savedAvatar = isAllowedAvatarId(props.me.player.avatarId)
+    ? props.me.player.avatarId
+    : DEFAULT_AVATAR_ID;
+  const spacesApi = useMemo(() => {
+    const api = createPlayerSpacesApi({
+      getToken: (forceRefresh) => props.controller.getAccessToken(forceRefresh),
+    });
+    return {
+      ...api,
+      submitWish: async (...args: Parameters<typeof api.submitWish>) => {
+        const wish = await api.submitWish(...args);
+        window.dispatchEvent(new Event(WISH_SUBMITTED_EVENT));
+        return wish;
+      },
+    };
+  }, [props.controller]);
+  // The saved look is shared by every 3D view, so it is read once on entry.
+  useEffect(() => {
+    spacesApi.getAvatar().then(
+      (look) => appearanceStore.set({ look }),
+      () => {},
+    );
+  }, [spacesApi]);
+  const request = useMemo(
     () =>
-      createPlayerSpacesApi({
+      createAuthenticatedApiRequest({
         getToken: (forceRefresh) =>
           props.controller.getAccessToken(forceRefresh),
       }),
+    [props.controller],
+  );
+  const worldApi = useMemo(() => {
+    const request = createAuthenticatedApiRequest({
+      getToken: (forceRefresh) => props.controller.getAccessToken(forceRefresh),
+    });
+    return {
+      getLeaderboard: () =>
+        request<LeaderboardSnapshot>("/v1/leaderboards?limit=25"),
+    };
+  }, [props.controller]);
+  const questApi = useMemo(
+    () => createQuestApi({ getToken: () => props.controller.getAccessToken() }),
     [props.controller],
   );
   const activitiesApi = useMemo(
@@ -310,6 +364,20 @@ export function AuthenticatedApp(props: {
       }),
     [props.controller],
   );
+
+  // Background music belongs to the signed-in village, across every screen.
+  useEffect(() => {
+    music.enter();
+    return () => music.leave();
+  }, []);
+
+  useEffect(() => {
+    if (path !== "/profile") setAvatarPreview(null);
+  }, [path]);
+
+  useEffect(() => {
+    setAvatarPreview(null);
+  }, [savedAvatar]);
 
   useEffect(() => {
     const updatePath = () => setPath(currentPath());
@@ -342,8 +410,11 @@ export function AuthenticatedApp(props: {
     let active = true;
     void communityApi
       .getAdminContext()
-      .then(() => {
-        if (active) setIsStaff(true);
+      .then((context) => {
+        if (active) {
+          setIsStaff(true);
+          setIsAdmin(Boolean(context?.roles?.includes("admin")));
+        }
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -353,6 +424,7 @@ export function AuthenticatedApp(props: {
             cause.code === "PLAYER_INELIGIBLE")
         ) {
           setIsStaff(false);
+          setIsAdmin(false);
           return;
         }
         setStaffContextError(true);
@@ -372,12 +444,12 @@ export function AuthenticatedApp(props: {
           },
         ]
       : []),
-    ...(optionalFeatures.purchases
+    ...(isAdmin
       ? [
           {
-            path: "/market",
-            label: "Market",
-            description: "Seasonal catalogue",
+            path: "/admin/chain",
+            label: "Chain",
+            description: "Deploy and publish receipts",
           },
         ]
       : []),
@@ -423,11 +495,14 @@ export function AuthenticatedApp(props: {
     me: props.me,
     controller: props.controller,
     spacesApi,
+    request,
     activitiesApi,
     communityApi,
     optionalApi,
     optionalFeatures,
     onNavigate: navigate,
+    avatar: avatarPreview ?? savedAvatar,
+    onAvatarChange: setAvatarPreview,
   });
 
   const isVillagePath =
@@ -444,27 +519,39 @@ export function AuthenticatedApp(props: {
       hiddenRoutes={APP_ROUTES.map((route) => route.path)}
       immersive
     >
-      {featureFlagsError && (
-        <p className="fb-inline-error" role="status">
-          Optional features could not be checked and remain hidden.
-        </p>
-      )}
-      {staffContextError && (
-        <p className="fb-inline-error" role="status">
-          Staff navigation could not be verified and remains hidden.
-        </p>
-      )}
+      {isVillagePath && <Announcements load={communityApi.getAnnouncements} />}
       <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
         <Village3DScreen
+          playerId={props.me.player.id}
           playerName={props.me.player.displayName}
+          avatarId={avatarPreview ?? savedAvatar}
+          worldApi={worldApi}
+          notices={
+            featureFlagsError || staffContextError ? (
+              <>
+                {featureFlagsError && (
+                  <p className="fb-inline-error" role="status">
+                    Optional features could not be checked and remain hidden.
+                  </p>
+                )}
+                {staffContextError && (
+                  <p className="fb-inline-error" role="status">
+                    Staff navigation could not be verified and remains hidden.
+                  </p>
+                )}
+              </>
+            ) : null
+          }
           onExit={() => navigate("/village")}
           onNavigate={navigate}
           featurePath={path}
           spacesApi={spacesApi}
           activitiesApi={activitiesApi}
+          questApi={questApi}
           cottageVisitingEnabled={optionalFeatures.cottageVisiting}
           optionalFeatures={optionalFeatures}
           isStaff={isStaff}
+          isAdmin={isAdmin}
           featurePanel={
             isVillagePath
               ? null
@@ -473,7 +560,6 @@ export function AuthenticatedApp(props: {
                 ))
           }
           onSignOut={() => void props.controller.signOut()}
-          onProfile={() => navigate("/profile")}
         />
       </Suspense>
     </AppShell>

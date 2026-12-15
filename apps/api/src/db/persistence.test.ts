@@ -1,25 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { ActivityService } from "../modules/activities/service.js";
+import { everyActivity } from "../modules/activities/testCatalogue.js";
 import { CottageService } from "../modules/cottage/service.js";
 import { DiaryService } from "../modules/diary/service.js";
 import { InventoryService } from "../modules/inventory/service.js";
 import { MarketService } from "../modules/market/service.js";
 import { ProgressionService } from "../modules/progression/service.js";
-import {
-  PostgresInventoryGrantSink,
-  PurchaseService,
-} from "../modules/purchases/service.js";
-import { WalletService } from "../modules/wallet/service.js";
+import { PostgresInventoryGrantSink } from "../modules/inventory/grants.js";
 import { ResourceLedgerService } from "../modules/activities/ledger.js";
 import { WishesService } from "../modules/wishes/service.js";
 import { createPostgresPlayerRepository } from "../players/repository.js";
 import { createRuntimePool } from "./pool.js";
-
-const TEST_ACCOUNT = privateKeyToAccount(generatePrivateKey());
-const RECIPIENT = "0x9999999999999999999999999999999999999999";
-const ROUTER = "0x8888888888888888888888888888888888888888";
 
 const databaseUrl = process.env.DATABASE_URL_POOLED;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -85,90 +77,6 @@ describeWithDatabase("PostgreSQL persistence", () => {
     expect(reopenedLedger.getLedgerEntries(playerId).items).toHaveLength(1);
   });
 
-  it("reopens fulfilled purchases and grants without duplicating inventory", async () => {
-    const databasePool = requirePool();
-    const playerId = `purchase-test-${randomUUID()}`;
-    const now = new Date();
-    const wallet = new WalletService({
-      appOrigin: "http://localhost:5173",
-      pool: databasePool,
-    });
-    await wallet.initialize();
-    const nonce = await wallet.issueNonce(playerId, {
-      address: TEST_ACCOUNT.address,
-    });
-    const signature = await TEST_ACCOUNT.signMessage({
-      message: nonce.message,
-    });
-    await wallet.verifySiwe(playerId, { message: nonce.message, signature });
-
-    const market = new MarketService(wallet, {
-      recipientAddress: RECIPIENT,
-      pool: databasePool,
-    });
-    await market.initialize();
-    const quote = await market.createQuote(
-      playerId,
-      { itemId: "pine_wreath" },
-      now,
-    );
-    const grants = new PostgresInventoryGrantSink(databasePool);
-    await grants.initialize();
-    const policy = { minConfirmations: 2, routerAddress: ROUTER };
-    const purchases = new PurchaseService(
-      market,
-      grants,
-      policy,
-      () => now,
-      databasePool,
-    );
-    await purchases.initialize();
-
-    const observation = {
-      hash: `0x${randomUUID().replaceAll("-", "").padEnd(64, "0")}`,
-      chainId: 80002,
-      receiptStatus: "success" as const,
-      confirmations: 3,
-      blockNumber: 123,
-      blockTimestamp: now.toISOString(),
-      from: TEST_ACCOUNT.address,
-      to: ROUTER,
-      valueWei: quote.amountWei,
-      paymentReference: quote.paymentReference,
-      eventPayer: TEST_ACCOUNT.address,
-      eventRecipient: RECIPIENT,
-      eventAmountWei: quote.amountWei,
-    };
-
-    const fulfilled = await purchases.processChainObservation(observation);
-    expect(fulfilled?.status).toBe("FULFILLED");
-    expect(grants.getOwnedItems(playerId)).toHaveLength(1);
-
-    const reopenedMarket = new MarketService(
-      new WalletService({ pool: databasePool }),
-      {
-        recipientAddress: RECIPIENT,
-        pool: databasePool,
-      },
-    );
-    await reopenedMarket.initialize();
-    const reopenedGrants = new PostgresInventoryGrantSink(databasePool);
-    await reopenedGrants.initialize();
-    const reopenedPurchases = new PurchaseService(
-      reopenedMarket,
-      reopenedGrants,
-      policy,
-      () => now,
-      databasePool,
-    );
-    await reopenedPurchases.initialize();
-    const replay = await reopenedPurchases.processChainObservation(observation);
-
-    expect(replay?.status).toBe("FULFILLED");
-    expect(reopenedPurchases.listPurchasesForPlayer(playerId)).toHaveLength(1);
-    expect(reopenedGrants.getOwnedItems(playerId)).toHaveLength(1);
-  });
-
   it("reopens activity, cottage, private diary, private wishes, and achievements", async () => {
     const databasePool = requirePool();
     const playerId = `game-state-test-${randomUUID()}`;
@@ -183,7 +91,7 @@ describeWithDatabase("PostgreSQL persistence", () => {
       leaderboardPointsAwarded: 0,
     });
 
-    const market = new MarketService(new WalletService());
+    const market = new MarketService();
     const inventory = new InventoryService(grants, market);
     const cottage = new CottageService(inventory, databasePool);
     await cottage.initialize();
@@ -221,7 +129,7 @@ describeWithDatabase("PostgreSQL persistence", () => {
 
     const ledger = new ResourceLedgerService(databasePool);
     await ledger.initialize();
-    const activities = new ActivityService(undefined, ledger, databasePool);
+    const activities = new ActivityService(everyActivity, ledger, databasePool);
     await activities.initialize();
     await activities.completeActivity(
       playerId,
@@ -254,7 +162,7 @@ describeWithDatabase("PostgreSQL persistence", () => {
       reopenedLedger.initialize(),
     ]);
     const reopenedActivities = new ActivityService(
-      undefined,
+      everyActivity,
       reopenedLedger,
       databasePool,
     );
@@ -327,7 +235,7 @@ describeWithDatabase("PostgreSQL persistence", () => {
       });
     }
 
-    const market = new MarketService(new WalletService());
+    const market = new MarketService();
     const inventory = new InventoryService(grants, market);
     const firstWriter = new CottageService(inventory, databasePool);
     const secondWriter = new CottageService(inventory, databasePool);

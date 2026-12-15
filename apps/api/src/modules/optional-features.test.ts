@@ -63,8 +63,8 @@ describe("optional community modules", () => {
     activities.ledger.credit({
       playerId: records[0]!.id,
       grants: [
-        { resource: "gift_tokens", quantity: 2 },
-        { resource: "ingredients", quantity: 3 },
+        { resource: "snowflakes", quantity: 2 },
+        { resource: "snowflakes", quantity: 3 },
       ],
       sourceType: "admin_adjustment",
       sourceId: "optional_feature_fixture",
@@ -132,13 +132,17 @@ describe("optional community modules", () => {
     });
   }
 
-  it("keeps Post Office notes private, blocks delivery, and deduplicates gifts", async () => {
+  it("keeps Post Office notes private, blocks delivery, and refuses gifts", async () => {
+    // A gift would be a way to earn without a quest.
+    expect(
+      (await sendNote("token_alice", "player_bob", "Take this", "gift_1", 1))
+        .status,
+    ).toBe(400);
     const first = await sendNote(
       "token_alice",
       "player_bob",
       "A warm hello",
       "gift_note_1",
-      1,
     );
     expect(first.status).toBe(201);
     const note = (await first.json()).data as { id: string };
@@ -147,7 +151,6 @@ describe("optional community modules", () => {
       "player_bob",
       "A warm hello",
       "gift_note_1",
-      1,
     );
     expect((await replay.json()).data.id).toBe(note.id);
     expect(
@@ -164,11 +167,6 @@ describe("optional community modules", () => {
         )
       ).data.items,
     ).toEqual([]);
-    expect(activities.ledger.getBalanceOf("player_alice", "gift_tokens")).toBe(
-      1,
-    );
-    expect(activities.ledger.getBalanceOf("player_bob", "gift_tokens")).toBe(1);
-
     const report = await request(
       `/v1/post-office/messages/${note.id}/report`,
       "token_bob",
@@ -279,7 +277,7 @@ describe("optional community modules", () => {
   it("debits only a fixed free kitchen contribution and exposes a public cottage projection", async () => {
     const initialIngredients = activities.ledger.getBalanceOf(
       "player_alice",
-      "ingredients",
+      "snowflakes",
     );
     const first = await request("/v1/kitchen/contributions", "token_alice", {
       method: "POST",
@@ -296,7 +294,7 @@ describe("optional community modules", () => {
         idempotencyKey: "kitchen_key_1",
       }),
     });
-    expect(activities.ledger.getBalanceOf("player_alice", "ingredients")).toBe(
+    expect(activities.ledger.getBalanceOf("player_alice", "snowflakes")).toBe(
       initialIngredients - 1,
     );
     expect(
@@ -356,10 +354,7 @@ describe("optional community modules", () => {
         secretSanta: false,
         kitchen: false,
         cottageVisiting: false,
-        purchases: false,
-        distribution: false,
         chainIndexer: false,
-        sponsoredGas: false,
       });
       expect(
         (

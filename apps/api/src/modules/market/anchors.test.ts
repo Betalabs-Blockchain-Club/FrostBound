@@ -15,7 +15,11 @@ import { AUTHORITATIVE_MARKET_CATALOGUE } from "./catalogue.js";
  */
 describe("market catalogue vs cottage anchors", () => {
   const cottageItems = AUTHORITATIVE_MARKET_CATALOGUE.filter(
-    (item) => item.scope !== "common_tree",
+    (item) =>
+      item.scope !== "common_tree" &&
+      // Sweets and market goods are keepsakes, not decorations.
+      item.category !== "candy" &&
+      item.category !== "market_goods",
   );
 
   it.each(cottageItems.map((item) => [item.id, item] as const))(

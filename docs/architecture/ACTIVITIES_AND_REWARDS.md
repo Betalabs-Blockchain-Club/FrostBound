@@ -13,33 +13,33 @@
 
 ## 2. Free Resources
 
-| Resource ID | Label | Earned From | Used For |
-|---|---|---|---|
-| `decorative_supplies` | Decorative Supplies | Quests and craft activities | Eligible cottage decoration slots |
-| `snowflakes` | Snowflakes | Exploration and village activities | Free decorations and winter unlocks |
-| `bells` | Bells | Daily quests and milestones | Non-paid unlocks and tree offerings |
-| `gift_tokens` | Gift Tokens | Participation and quests | Eligible virtual gifts |
-| `ingredients` | Ingredients | Free kitchen/foraging activities | Optional Kitchen recipes |
-| `lanterns` | Lanterns | Shared community activities | Common Tree and village lighting milestones |
+| Resource ID           | Label               | Earned From                        | Used For                                    |
+| --------------------- | ------------------- | ---------------------------------- | ------------------------------------------- |
+| `decorative_supplies` | Decorative Supplies | Quests and craft activities        | Eligible cottage decoration slots           |
+| `snowflakes`          | Snowflakes          | Exploration and village activities | Free decorations and winter unlocks         |
+| `bells`               | Bells               | Daily quests and milestones        | Non-paid unlocks and tree offerings         |
+| `gift_tokens`         | Gift Tokens         | Participation and quests           | Eligible virtual gifts                      |
+| `ingredients`         | Ingredients         | Free kitchen/foraging activities   | Optional Kitchen recipes                    |
+| `lanterns`            | Lanterns            | Shared community activities        | Common Tree and village lighting milestones |
 
 ## 3. Activity Catalogue
 
-| Activity ID | Title | Category | Location | Repeat | Daily Limit | Total Cap | Free Rewards | Points |
-|---|---|---|---|---|---:|---:|---|---:|
-| `daily_greeting` | Share a village greeting | `social` | `village_square` | `daily` | 1 | — | `2 snowflakes`, `1 bell` | 10 |
-| `snowfall_walk` | Explore the snowy boardwalk | `exploration` | `frozen_lake` | `daily` | 1 | — | `3 snowflakes` | 10 |
-| `lantern_lighting` | Light a pathway lantern | `community` | `common_tree` | `daily` | 1 | — | `2 lanterns`, `1 bell` | 15 |
-| `pinecone_forage` | Gather winter craft supplies | `craft` | `pine_woods` | `daily` | 2 | — | `2 decorative_supplies`, `1 ingredients` | 10 |
-| `cottage_first_visit` | Arrive at your winter cottage | `exploration` | `player_cottage` | `once` | 1 | 1 | `4 decorative_supplies`, `2 snowflakes` | 25 |
-| `village_welcome_tour` | Meet Frosty at the square | `exploration` | `village_square` | `once` | 1 | 1 | `2 gift_tokens`, `2 bells` | 25 |
+| Activity ID            | Title                         | Category      | Location         | Repeat  | Daily Limit | Total Cap | Free Rewards                             | Points |
+| ---------------------- | ----------------------------- | ------------- | ---------------- | ------- | ----------: | --------: | ---------------------------------------- | -----: |
+| `daily_greeting`       | Share a village greeting      | `social`      | `village_square` | `daily` |           1 |         — | `2 snowflakes`, `1 bell`                 |     10 |
+| `snowfall_walk`        | Explore the snowy boardwalk   | `exploration` | `frozen_lake`    | `daily` |           1 |         — | `3 snowflakes`                           |     10 |
+| `lantern_lighting`     | Light a pathway lantern       | `community`   | `common_tree`    | `daily` |           1 |         — | `2 lanterns`, `1 bell`                   |     15 |
+| `pinecone_forage`      | Gather winter craft supplies  | `craft`       | `pine_woods`     | `daily` |           2 |         — | `2 decorative_supplies`, `1 ingredients` |     10 |
+| `cottage_first_visit`  | Arrive at your winter cottage | `exploration` | `player_cottage` | `once`  |           1 |         1 | `4 decorative_supplies`, `2 snowflakes`  |     25 |
+| `village_welcome_tour` | Meet Frosty at the square     | `exploration` | `village_square` | `once`  |           1 |         1 | `2 gift_tokens`, `2 bells`               |     25 |
 
 ## 4. Quest Catalogue
 
-| Quest ID | Title | Frequency | Required Activities | Target Count | Max Claims / Window | Free Rewards | Points |
-|---|---|---|---|---:|---:|---|---:|
-| `quest_daily_warmth` | Daily Village Warmth | `daily` | `daily_greeting`, `lantern_lighting` | 2 | 1 | `2 bells`, `1 gift_tokens`, `1 lanterns` | 30 |
-| `quest_daily_crafter` | Daily Cottage Crafter | `daily` | `pinecone_forage`, `snowfall_walk` | 2 | 1 | `3 decorative_supplies`, `2 snowflakes` | 25 |
-| `quest_welcome_settler` | Welcome to FrostBound | `milestone` | `cottage_first_visit`, `village_welcome_tour` | 2 | 1 | `3 bells`, `2 gift_tokens`, `2 lanterns` | 50 |
+| Quest ID                | Title                 | Frequency   | Required Activities                           | Target Count | Max Claims / Window | Free Rewards                             | Points |
+| ----------------------- | --------------------- | ----------- | --------------------------------------------- | -----------: | ------------------: | ---------------------------------------- | -----: |
+| `quest_daily_warmth`    | Daily Village Warmth  | `daily`     | `daily_greeting`, `lantern_lighting`          |            2 |                   1 | `2 bells`, `1 gift_tokens`, `1 lanterns` |     30 |
+| `quest_daily_crafter`   | Daily Cottage Crafter | `daily`     | `pinecone_forage`, `snowfall_walk`            |            2 |                   1 | `3 decorative_supplies`, `2 snowflakes`  |     25 |
+| `quest_welcome_settler` | Welcome to FrostBound | `milestone` | `cottage_first_visit`, `village_welcome_tour` |            2 |                   1 | `3 bells`, `2 gift_tokens`, `2 lanterns` |     50 |
 
 ## 5. Caps, Deduplication, and Authority Rules
 

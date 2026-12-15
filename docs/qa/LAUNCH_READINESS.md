@@ -26,9 +26,7 @@ Do not change this decision to approved until every gate for each enabled featur
 - [ ] Disabled/optional modules are hidden or clearly unavailable, not represented as active.
 - [ ] Eligibility policy, allowlist import and duplicate-account policy reviewed.
 - [ ] Admin identities and least-privilege roles reviewed.
-- [ ] For allocation: event wallet independently checked by two organizers; allocation amount and aggregate cap approved; protected signer and gas reserve verified; pause, retry and reconciliation rehearsed.
-- [ ] For purchases: payment-reference decision documented; recipient and quote expiry verified; end-to-end purchase and duplicate fulfillment tested on Amoy.
-- [ ] For sponsored gas: Privy sponsor policy is restricted to chain `80002` and the approved payment router; funding cap, exact quote authorization, transaction and rollback/reconciliation are rehearsed on Amoy.
+- [ ] For receipts: contract deployed from the admin Chain page, ten-receipt batch published and confirmed on Amoy, and the pseudonym secret backed up.
 - [ ] Privacy, retention, public visibility and moderation/escalation procedures published.
 - [ ] Monitoring alerts, support contact, backup restore evidence, rollback rehearsal and incident runbook ready.
 - [ ] Responsive, keyboard, reduced-motion and map-list accessibility review complete.

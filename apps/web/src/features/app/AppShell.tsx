@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Me } from "@frostbound/contracts";
 import { avatarLook } from "../profile/avatars.js";
 import { APP_ROUTES, type AppRoute } from "./routes.js";
+import { useDismissibleMenus } from "./useDismissibleMenus.js";
 
 export function AppShell(props: {
   me: Me;
@@ -13,6 +14,7 @@ export function AppShell(props: {
   immersive?: boolean;
   children: ReactNode;
 }) {
+  useDismissibleMenus();
   const player = props.me.player;
   const avatar = avatarLook(player.avatarId);
   const selectedPath = props.path === "/" ? "/village" : props.path;
@@ -28,7 +30,9 @@ export function AppShell(props: {
   }
 
   return (
-    <div className="fb-app-shell">
+    <div
+      className={`fb-app-shell${props.immersive ? " fb-app-shell--immersive" : ""}`}
+    >
       <a className="fb-skip-link" href="#fb-main">
         Skip to content
       </a>
@@ -55,7 +59,7 @@ export function AppShell(props: {
               </a>
             ))}
           </nav>
-          <details className="fb-player-menu">
+          <details className="fb-player-menu" data-menu>
             <summary aria-label={`Player menu for ${player.displayName}`}>
               <span
                 className="fb-player-avatar"
@@ -92,7 +96,7 @@ export function AppShell(props: {
               {route.label}
             </a>
           ))}
-          <details className="fb-mobile-more">
+          <details className="fb-mobile-more" data-menu>
             <summary>More</summary>
             <div className="fb-mobile-more__panel">
               {routes.slice(5).map((route) => (

@@ -1,7 +1,6 @@
 import {
   COTTAGE_MANIFEST,
   decorationAssetFile,
-  type CottageAnchor,
   type CottageManifest,
   type CottageSceneId,
 } from "@frostbound/contracts";
@@ -37,33 +36,4 @@ export function cottageSceneUrl(
 /** URL of a catalogue item's sprite, or undefined if it has no art yet. */
 export function decorationUrl(assetId: string): string | undefined {
   return DECORATION_URLS[decorationAssetFile(assetId)];
-}
-
-export function cottageAspectRatio(
-  manifest: CottageManifest = COTTAGE_MANIFEST,
-): string {
-  return `${manifest.reference.width} / ${manifest.reference.height}`;
-}
-
-/** Absolute-positioning style for an anchor box inside its scene. */
-export function anchorStyle(anchor: CottageAnchor): {
-  left: string;
-  top: string;
-  width: string;
-  height: string;
-  zIndex: number;
-} {
-  const { x, y, width, height } = anchor.box;
-  return {
-    left: `${x}%`,
-    top: `${y}%`,
-    width: `${width}%`,
-    height: `${height}%`,
-    zIndex: anchor.zIndex,
-  };
-}
-
-/** How a sprite sits in its anchor box, from the anchor's pivot. */
-export function spriteObjectPosition(anchor: CottageAnchor): string {
-  return anchor.pivot === "bottom_center" ? "50% 100%" : "50% 50%";
 }

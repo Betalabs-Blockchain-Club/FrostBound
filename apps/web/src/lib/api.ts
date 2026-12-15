@@ -15,10 +15,17 @@ export class ApiRequestError extends Error {
   }
 }
 
+let transport: typeof fetch | null = null;
+
+/** Swaps the network transport for every API client. Used by Demo Mode. */
+export function setApiTransport(next: typeof fetch | null): void {
+  transport = next;
+}
+
 export async function requestApi<T>(
   path: string,
   options: RequestInit = {},
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = transport ?? fetch,
   baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? "",
 ): Promise<ApiSuccess<T>> {
   const url = new URL(path, baseUrl || window.location.origin);

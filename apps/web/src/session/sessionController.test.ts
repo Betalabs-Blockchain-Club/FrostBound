@@ -2,10 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Me } from "@frostbound/contracts";
 import type { AuthClient, AuthUser } from "../auth/authClient.js";
 import { createPlayerApi } from "./playerApi.js";
-import {
-  createSessionController,
-  type EmailStore,
-} from "./sessionController.js";
+import { createSessionController } from "./sessionController.js";
 
 const BASE = "http://api.test";
 
@@ -33,9 +30,7 @@ const fail = (status: number, code: string, message = code) =>
 
 class FakeAuth implements AuthClient {
   listener: ((user: AuthUser | null) => void) | null = null;
-  linkUrl = false;
-  completeSignIn = vi.fn(async () => {});
-  sendSignInLink = vi.fn(async () => {});
+  signInWithGoogle = vi.fn(async () => {});
   signOut = vi.fn(async () => this.emit(null));
   onUserChanged(listener: (user: AuthUser | null) => void) {
     this.listener = listener;
@@ -43,28 +38,12 @@ class FakeAuth implements AuthClient {
       this.listener = null;
     };
   }
-  isSignInLink() {
-    return this.linkUrl;
-  }
   emit(user: AuthUser | null) {
     this.listener?.(user);
   }
 }
 
-function memoryStore(initial: string | null = null): EmailStore {
-  let value = initial;
-  return {
-    get: () => value,
-    set: (email) => {
-      value = email;
-    },
-    clear: () => {
-      value = null;
-    },
-  };
-}
-
-function setup(responses: Response[], options: { store?: EmailStore } = {}) {
+function setup(responses: Response[]) {
   const auth = new FakeAuth();
   const fetcher = vi.fn<typeof fetch>();
   for (const response of responses) fetcher.mockResolvedValueOnce(response);
@@ -83,9 +62,6 @@ function setup(responses: Response[], options: { store?: EmailStore } = {}) {
         fetcher,
         baseUrl: BASE,
       }),
-    emailStore: options.store ?? memoryStore(),
-    initialUrl: "https://app.test/?oobCode=abc",
-    clearSignInUrl: vi.fn(),
   });
   return { auth, fetcher, controller, user, tokens };
 }
@@ -232,67 +208,60 @@ describe("session controller", () => {
     expect(controller.getState().status).toBe(expected);
   });
 
-  it("sends a sign-in link and remembers the email", async () => {
-    const store = memoryStore();
-    const { auth, controller } = setup([], { store });
-    controller.start();
-    auth.emit(null);
-    expect((await controller.sendSignInLink("not-an-email")).ok).toBe(false);
-    expect(await controller.sendSignInLink(" snow@college.edu ")).toEqual({
-      ok: true,
-    });
-    expect(auth.sendSignInLink).toHaveBeenCalledWith("snow@college.edu");
-    expect(store.get()).toBe("snow@college.edu");
-    expect(controller.getState()).toEqual({
-      status: "linkSent",
-      email: "snow@college.edu",
-    });
-  });
-
-  it("finishes a sign-in link once, using the remembered email", async () => {
-    const store = memoryStore("snow@college.edu");
-    const { auth, controller } = setup([], { store });
-    auth.linkUrl = true;
-    controller.start()();
-    controller.start(); // StrictMode remount
-    auth.emit(null);
-    await settle();
-    expect(auth.completeSignIn).toHaveBeenCalledTimes(1);
-    expect(auth.completeSignIn).toHaveBeenCalledWith(
-      "snow@college.edu",
-      "https://app.test/?oobCode=abc",
-    );
-    expect(store.get()).toBeNull();
-    // Waiting for the provider to report the user, not bouncing to sign-in.
-    expect(controller.getState().status).toBe("loading");
-  });
-
-  it("asks for the email when a link is opened on another device", async () => {
+  it("opens Google and waits for Firebase to report the user", async () => {
     const { auth, controller } = setup([]);
-    auth.linkUrl = true;
     controller.start();
     auth.emit(null);
-    expect(controller.getState().status).toBe("confirmEmail");
-    await controller.confirmEmail("snow@college.edu");
-    expect(auth.completeSignIn).toHaveBeenCalledWith(
-      "snow@college.edu",
-      expect.any(String),
+    expect(await controller.signInWithGoogle()).toEqual({ ok: true });
+    expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1);
+    expect(controller.getState()).toEqual({ status: "signedOut" });
+  });
+
+  it.each([
+    ["auth/popup-closed-by-user", "cancelled"],
+    ["auth/popup-blocked", "blocked"],
+    ["auth/unauthorized-domain", "isn't enabled"],
+    ["auth/internal-error", "failed"],
+  ])("explains %s", async (code, words) => {
+    const { auth, controller } = setup([]);
+    auth.signInWithGoogle.mockRejectedValueOnce({ code });
+    expect(await controller.signInWithGoogle()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(words),
+    });
+  });
+
+  it("switches from a refused account to an eligible one", async () => {
+    const { auth, controller, user, fetcher } = setup([
+      fail(403, "NOT_ELIGIBLE"),
+      ok(me(true, "Snowfall")),
+    ]);
+    const other: AuthUser = { getIdToken: async () => "other-token" };
+    controller.start();
+    auth.emit(user);
+    await settle();
+    expect(controller.getState().status).toBe("ineligible");
+    await controller.signOut();
+
+    await controller.signInWithGoogle();
+    auth.emit(other);
+    await settle();
+    expect(controller.getState().status).toBe("ready");
+    const [, init] = fetcher.mock.calls[1]!;
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      "Bearer other-token",
     );
   });
 
-  it("explains a used or expired sign-in link", async () => {
-    const { auth, controller } = setup([], {
-      store: memoryStore("snow@college.edu"),
-    });
-    auth.linkUrl = true;
-    auth.completeSignIn.mockRejectedValueOnce(
-      new Error("auth/invalid-action-code"),
-    );
+  it("stays signed out when choosing an account is cancelled", async () => {
+    const { auth, controller, fetcher } = setup([]);
     controller.start();
-    await settle();
-    expect(controller.getState()).toMatchObject({
-      status: "confirmEmail",
-      error: expect.stringContaining("expired"),
+    auth.emit(null);
+    auth.signInWithGoogle.mockRejectedValueOnce({
+      code: "auth/popup-closed-by-user",
     });
+    expect((await controller.signInWithGoogle()).ok).toBe(false);
+    expect(controller.getState()).toEqual({ status: "signedOut" });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

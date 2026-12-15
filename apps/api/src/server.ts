@@ -1,3 +1,6 @@
+import { EVENT_FEATURES } from "@frostbound/contracts";
+import { GameSettingsService } from "./modules/game/settings.js";
+import { handleGameRoutes } from "./modules/game/routes.js";
 import { createServer, type Server } from "node:http";
 import type { AuthSession } from "@frostbound/contracts";
 import type { OptionalFeatureFlags } from "@frostbound/contracts";
@@ -14,6 +17,12 @@ import {
 } from "./middleware/auth.js";
 import { handleActivityRoutes } from "./modules/activities/routes.js";
 import { ActivityService } from "./modules/activities/service.js";
+import { handleDailyQuestRoutes } from "./modules/quests/routes.js";
+import { DailyQuestService } from "./modules/quests/service.js";
+import {
+  MemoryQuestRepository,
+  PostgresQuestRepository,
+} from "./modules/quests/repository.js";
 import { ResourceLedgerService } from "./modules/activities/ledger.js";
 import { AdminAuditService } from "./modules/admin/audit.js";
 import { handleAdminRoutes } from "./modules/admin/routes.js";
@@ -23,6 +32,8 @@ import { normalizeOptionalFeatures } from "./config/features.js";
 import { handleFeatureRoutes } from "./modules/features/routes.js";
 import { handleKitchenRoutes } from "./modules/kitchen/routes.js";
 import { KitchenService } from "./modules/kitchen/service.js";
+import { handleAvatarRoutes } from "./modules/avatar/routes.js";
+import { AvatarService } from "./modules/avatar/service.js";
 import { handleCottageRoutes } from "./modules/cottage/routes.js";
 import { CottageService } from "./modules/cottage/service.js";
 import { handleDiaryRoutes } from "./modules/diary/routes.js";
@@ -31,9 +42,6 @@ import { handleInventoryRoutes } from "./modules/inventory/routes.js";
 import { InventoryService } from "./modules/inventory/service.js";
 import { MockAmoyRpcClient } from "./modules/chain-indexer/rpc.js";
 import { ChainIndexerService } from "./modules/chain-indexer/service.js";
-import { handleDistributionRoutes } from "./modules/distribution/routes.js";
-import { AllocationService } from "./modules/distribution/service.js";
-import { MockProtectedSigner } from "./modules/distribution/signer.js";
 import { handleMarketRoutes } from "./modules/market/routes.js";
 import { MarketService } from "./modules/market/service.js";
 import { handleObservatoryRoutes } from "./modules/observatory/routes.js";
@@ -42,21 +50,23 @@ import { handlePostOfficeRoutes } from "./modules/post-office/routes.js";
 import { PostOfficeService } from "./modules/post-office/service.js";
 import { handleProgressionRoutes } from "./modules/progression/routes.js";
 import { ProgressionService } from "./modules/progression/service.js";
-import { handlePurchaseRoutes } from "./modules/purchases/routes.js";
 import {
   InMemoryInventoryGrantSink,
   PostgresInventoryGrantSink,
-  PurchaseService,
   type InventoryGrantSink,
-} from "./modules/purchases/service.js";
+} from "./modules/inventory/grants.js";
 import { handleVillageRoutes } from "./modules/village/routes.js";
 import { VillageStateService } from "./modules/village/service.js";
 import { handleWishesRoutes } from "./modules/wishes/routes.js";
 import { WishesService } from "./modules/wishes/service.js";
+import {
+  receiptsFromEnv,
+  type ReceiptsSetup,
+} from "./modules/receipts/config.js";
+import { handleReceiptRoutes } from "./modules/receipts/routes.js";
+import { ReceiptService } from "./modules/receipts/service.js";
+import { wardrobeItemByInventoryId } from "@frostbound/contracts";
 import { handleVisitorRoutes } from "./modules/visitors/routes.js";
-import { handleWalletRoutes } from "./modules/wallet/routes.js";
-import { WalletService } from "./modules/wallet/service.js";
-import type { EmbeddedWalletAuthService } from "./modules/wallet/embeddedAuth.js";
 import { HttpError } from "./http.js";
 import type { PlayerRepository } from "./players/repository.js";
 import type { Pool } from "pg";
@@ -88,12 +98,11 @@ export interface ApiServerDeps {
 
   activities?: ActivityService | undefined;
   progression?: ProgressionService | undefined;
-  wallet?: WalletService | undefined;
-  embeddedWalletAuth?: EmbeddedWalletAuthService | undefined;
   paymentRouterAddress?: string | undefined;
-  distribution?: AllocationService | undefined;
+  /** On-chain purchase receipts; from `env` unless given. */
+  receipts?: ReceiptsSetup | undefined;
+  env?: NodeJS.ProcessEnv | undefined;
   market?: MarketService | undefined;
-  purchases?: PurchaseService | undefined;
   indexer?: ChainIndexerService | undefined;
   observatory?: ObservatoryService | undefined;
   inventory?: InventoryGrantSink | undefined;
@@ -235,7 +244,67 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
   const activities =
     deps.activities ??
     new ActivityService(undefined, ledger, deps.databasePool);
+  const dailyQuests = new DailyQuestService(
+    activities,
+    deps.databasePool
+      ? new PostgresQuestRepository(deps.databasePool)
+      : new MemoryQuestRepository(),
+    () => game.questBank(),
+    (locality) => game.dailyCount(locality),
+  );
   const villageState = deps.villageState ?? new VillageStateService(deps.now);
+  const game = new GameSettingsService(deps.databasePool, deps.now);
+  const market = deps.market ?? new MarketService();
+  const inventoryGrants =
+    deps.inventory ??
+    (deps.databasePool
+      ? new PostgresInventoryGrantSink(deps.databasePool)
+      : new InMemoryInventoryGrantSink());
+  const inventory =
+    deps.inventoryService ?? new InventoryService(inventoryGrants, market);
+  const receiptSetup =
+    deps.receipts ?? receiptsFromEnv(deps.env ?? {}, deps.databasePool);
+  const receipts = new ReceiptService({
+    pool: deps.databasePool,
+    enabled: Boolean(receiptSetup.recorder),
+    chain: receiptSetup.chain,
+    publishing: receiptSetup.publishing,
+    publisher: receiptSetup.publisher,
+    publisherAddress: receiptSetup.publisherAddress,
+    adminAddress: receiptSetup.adminAddress,
+    publisherState: receiptSetup.publisherState,
+    minConfirmations: receiptSetup.minConfirmations,
+    nameOf: (itemId) =>
+      wardrobeItemByInventoryId(itemId)?.name ??
+      inventory.listCatalogue().find((item) => item.id === itemId)?.name ??
+      itemId,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  // A failed pass is retried by the next one; rows keep their own errors.
+  const receiptPoll =
+    receiptSetup.tracker && !deps.receipts
+      ? setInterval(
+          () =>
+            void receiptSetup
+              .tracker!.run()
+              .catch(() => console.warn("Receipt tracking pass failed")),
+          10_000,
+        ).unref()
+      : undefined;
+  // Automatic publishing: one pass at a time, a failure waits for the next.
+  const publisherPoll =
+    receiptSetup.publisher && !deps.receipts
+      ? setInterval(() => void receiptSetup.publisher!.run(), 15_000).unref()
+      : undefined;
+  const cottage =
+    deps.cottage ??
+    new CottageService(
+      inventory,
+      deps.databasePool,
+      activities.ledger,
+      inventoryGrants,
+      receiptSetup.recorder,
+    );
   const progression =
     deps.progression ??
     new ProgressionService(
@@ -245,29 +314,24 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
         villageState.syncTreeState(state, now);
       },
       deps.databasePool,
+      // Every eligible player once, with what they have spent.
+      async () => {
+        const spent = await cottage.lifetimeSpending();
+        const players = await deps.players?.listEligible?.();
+        return players
+          ? players.map((p) => ({
+              playerId: p.id,
+              lifetimeSpent: spent.get(p.id) ?? 0,
+              ...(p.displayName ? { displayName: p.displayName } : {}),
+              avatarId: p.avatarId,
+            }))
+          : [...spent].map(([playerId, lifetimeSpent]) => ({
+              playerId,
+              lifetimeSpent,
+            }));
+      },
     );
-  const wallet = deps.wallet ?? new WalletService({ pool: deps.databasePool });
-  const distribution =
-    deps.distribution ??
-    new AllocationService(wallet, new MockProtectedSigner());
-  const market =
-    deps.market ?? new MarketService(wallet, { pool: deps.databasePool });
-  const inventoryGrants =
-    deps.inventory ??
-    deps.purchases?.inventory ??
-    (deps.databasePool
-      ? new PostgresInventoryGrantSink(deps.databasePool)
-      : new InMemoryInventoryGrantSink());
-  const inventory =
-    deps.inventoryService ?? new InventoryService(inventoryGrants, market);
-  const cottage =
-    deps.cottage ??
-    new CottageService(
-      inventory,
-      deps.databasePool,
-      activities.ledger,
-      inventoryGrants,
-    );
+  const avatar = new AvatarService(inventoryGrants, deps.databasePool);
   const diary = deps.diary ?? new DiaryService(deps.databasePool);
   const wishes = deps.wishes ?? new WishesService(deps.databasePool);
   const adminAudit =
@@ -291,26 +355,28 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       adminAudit,
     );
   const kitchen = deps.kitchen ?? new KitchenService(activities.ledger);
-  const purchases =
-    deps.purchases ??
-    new PurchaseService(
-      market,
-      inventoryGrants,
-      undefined,
-      undefined,
-      deps.databasePool,
-    );
   const indexer =
     deps.indexer ?? new ChainIndexerService(new MockAmoyRpcClient());
-  if (!deps.indexer && process.env.NODE_ENV !== "production") {
-    indexer.seedFixtures();
-  }
   const configuredFeatures = normalizeOptionalFeatures(deps.optionalFeatures);
-  const optionalFeatures = {
+  const configured = {
     ...configuredFeatures,
+    // The built-in indexer reads a stand-in chain, so it is never advertised
+    // as live; only a real one may be.
     chainIndexer:
-      configuredFeatures.chainIndexer && indexer.getHealth().enabled,
+      configuredFeatures.chainIndexer &&
+      Boolean(deps.indexer) &&
+      indexer.getHealth().enabled,
   };
+  // Events follow an administrator's schedule when one is set.
+  const optionalFeatures = { ...configured };
+  for (const feature of EVENT_FEATURES)
+    Object.defineProperty(optionalFeatures, feature, {
+      enumerable: true,
+      get: () => game.eventLive(feature, Boolean(configured[feature])),
+    });
+  progression.stageOverride = () => game.get().stage?.stage ?? null;
+  market.adjust = (item) => game.item(item);
+  activities.catalogue.overrides = () => game.get();
   const observatory = deps.observatory ?? new ObservatoryService(indexer);
 
   const server = createServer((request, response) => {
@@ -355,6 +421,17 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
           return;
         }
 
+        if (
+          await handleGameRoutes(ctx, {
+            settings: game,
+            auth,
+            progression,
+            market,
+            eventDefaults: configured as unknown as Record<string, boolean>,
+          })
+        ) {
+          return;
+        }
         if (await handleVillageRoutes(ctx, villageState)) {
           return;
         }
@@ -369,7 +446,14 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
           return;
         }
 
-        if (await handleCottageRoutes(ctx, { cottage, auth, now: deps.now })) {
+        if (await handleAvatarRoutes(ctx, { avatar, auth })) return;
+        if (
+          await handleCottageRoutes(ctx, {
+            cottage,
+            auth,
+            now: deps.now,
+          })
+        ) {
           return;
         }
 
@@ -425,11 +509,32 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
         }
 
         if (
+          await handleReceiptRoutes(ctx, {
+            receipts,
+            publishing: receiptSetup.publishing,
+            auth,
+            audit: adminAudit,
+            now: deps.now,
+          })
+        ) {
+          return;
+        }
+
+        if (
           await handleAdminRoutes(ctx, {
             auth,
             audit: adminAudit,
-            distribution,
-            purchases,
+            cottage,
+          })
+        ) {
+          return;
+        }
+
+        if (
+          await handleDailyQuestRoutes(ctx, {
+            quests: dailyQuests,
+            auth,
+            now: deps.now,
           })
         ) {
           return;
@@ -456,48 +561,10 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
         }
 
         if (
-          await handleWalletRoutes(ctx, {
-            wallet,
-            auth,
-            embeddedAuth: deps.embeddedWalletAuth,
-            market,
-            paymentRouterAddress:
-              deps.paymentRouterAddress ??
-              process.env.FROSTBOUND_PAYMENT_ROUTER_ADDRESS,
-            purchasesEnabled: optionalFeatures.purchases,
-            sponsoredGasEnabled: optionalFeatures.sponsoredGas,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
-
-        if (
-          await handleDistributionRoutes(ctx, {
-            distribution,
-            auth,
-            distributionEnabled: optionalFeatures.distribution,
-          })
-        ) {
-          return;
-        }
-
-        if (
           await handleMarketRoutes(ctx, {
             market,
             auth,
-            purchasesEnabled: optionalFeatures.purchases,
             now: deps.now,
-          })
-        ) {
-          return;
-        }
-
-        if (
-          await handlePurchaseRoutes(ctx, {
-            purchases,
-            auth,
-            purchasesEnabled: optionalFeatures.purchases,
           })
         ) {
           return;
@@ -554,18 +621,20 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
     })();
   });
 
+  if (receiptPoll) server.on("close", () => clearInterval(receiptPoll));
+  if (publisherPoll) server.on("close", () => clearInterval(publisherPoll));
   return Object.assign(server, {
     ready: Promise.all([
       activities.ledger.initialize(),
       activities.initialize(),
-      progression.initialize(),
-      wallet.initialize(),
+      // A saved stage override has to be known before the tree is built.
+      game.initialize().then(() => progression.initialize()),
       market.initialize(),
       cottage.initialize(),
       diary.initialize(),
       wishes.initialize(),
       inventoryGrants.initialize?.() ?? Promise.resolve(),
-      purchases.initialize(),
+      receipts.initialize(),
     ]).then(() => undefined),
   });
 }

@@ -1,11 +1,15 @@
+import { DESTINATIONS } from "./destinations.js";
 import { readFileSync } from "node:fs";
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { APP_ROUTES } from "../app/routes.js";
 import { FOCUSED_ENVIRONMENT_COMPOSITIONS } from "./environmentCompositions.js";
-import { FOCUSED_ENVIRONMENT_ASSETS } from "./focusedEnvironments.js";
 import {
-  VILLAGE_GAMEPLAY_DESTINATIONS,
+  FOCUSED_ENVIRONMENT_ASSETS,
+  isFocusedLocation,
+} from "./focusedEnvironments.js";
+import { VILLAGE_ADDITIONS } from "./villageAdditions.js";
+import { environmentForFeaturePath } from "./environments.js";
+import {
   VILLAGE_LOCATIONS,
   activateNearbyVillageLocation,
   findNearbyVillageLocation,
@@ -51,7 +55,6 @@ function fixtureComposition(): Group {
   const material = new MeshBasicMaterial();
   const duplicateCount = new Map<string, number>();
   for (const location of VILLAGE_LOCATIONS) {
-    if (location.kind !== "physical") continue;
     for (const reference of location.sceneObjects) {
       const count = duplicateCount.get(reference.name) ?? 0;
       duplicateCount.set(reference.name, count + 1);
@@ -81,8 +84,8 @@ describe("3D village location manifest", () => {
     });
 
     for (const location of VILLAGE_LOCATIONS) {
-      if (location.kind !== "physical") continue;
       for (const reference of location.sceneObjects) {
+        if (reference.name in VILLAGE_ADDITIONS) continue;
         const placement = placements.find((node) => {
           const position = node.translation ?? [0, 0, 0];
           return (
@@ -104,6 +107,7 @@ describe("3D village location manifest", () => {
 
   it("maps every clickable world target to real Polyfork GLB files", () => {
     for (const location of VILLAGE_LOCATIONS) {
+      if (!isFocusedLocation(location.id)) continue;
       const filename = FOCUSED_ENVIRONMENT_ASSETS[location.id].file;
       const bytes = readFileSync(
         new URL(
@@ -126,6 +130,7 @@ describe("3D village location manifest", () => {
 
   it("builds every focused environment only from available Polyfork GLBs", () => {
     for (const location of VILLAGE_LOCATIONS) {
+      if (!isFocusedLocation(location.id)) continue;
       const filenames = [
         FOCUSED_ENVIRONMENT_ASSETS[location.id].file,
         ...FOCUSED_ENVIRONMENT_COMPOSITIONS[location.id].placements.map(
@@ -145,17 +150,34 @@ describe("3D village location manifest", () => {
     }
   });
 
-  it("does not claim the source scene contains a player cottage", () => {
-    const cottage = VILLAGE_LOCATIONS.find(
-      (location) => location.id === "your-cottage",
-    );
-    expect(cottage?.kind).toBe("contextual");
-    expect(cottage?.sceneObjects).toEqual([]);
-    expect(
-      readSceneDocument().nodes.some((node) =>
-        /cottage/i.test(node.name ?? ""),
-      ),
-    ).toBe(false);
+  it("gives every feature its own marker that opens its environment", () => {
+    const paths = new Set(VILLAGE_LOCATIONS.map(({ path }) => path));
+    for (const path of [
+      "/shops/candy-shop",
+      "/shops/ornament-shop",
+      "/shops/lights-shop",
+      "/shops/market-stall",
+      "/shops/tree-lot",
+      "/inventory",
+      "/diary",
+      "/wishes",
+      "/activities",
+      "/reindeer-stable",
+      "/leaderboard",
+      "/tree",
+      "/observatory",
+      "/community",
+      "/profile",
+      "/purchases",
+      "/post-office",
+      "/secret-santa",
+      "/kitchen",
+      "/visit-cottage",
+      "/cottage",
+    ] as const) {
+      expect(paths, path).toContain(path);
+      expect(environmentForFeaturePath(path), path).not.toBeNull();
+    }
   });
 
   it("resolves hotspots from scene bounds and detects nearby approach targets", () => {
@@ -198,26 +220,21 @@ describe("3D village location manifest", () => {
     ).toBeNull();
   });
 
-  it("connects every physical hotspot and gameplay shortcut to an existing screen", () => {
+  it("connects every physical hotspot and guide entry to an existing screen", () => {
     const navigate = vi.fn();
-    const physicalLocations = VILLAGE_LOCATIONS.filter(
-      (location) => location.kind === "physical",
-    );
-    expect(physicalLocations).toHaveLength(10);
+    const physicalLocations = VILLAGE_LOCATIONS;
+    expect(physicalLocations).toHaveLength(21);
     for (const location of physicalLocations)
       navigateToVillageLocation(location.id, navigate);
     expect(navigate.mock.calls).toEqual(
       physicalLocations.map((location) => [location.path]),
     );
 
-    const routePaths = new Set(APP_ROUTES.map((route) => route.path));
-    for (const destination of VILLAGE_GAMEPLAY_DESTINATIONS) {
-      expect(routePaths, destination.label).toContain(destination.path);
-      navigate(destination.path);
-    }
-    expect(navigate.mock.calls.slice(10)).toEqual(
-      VILLAGE_GAMEPLAY_DESTINATIONS.map(({ path }) => [path]),
-    );
+    for (const destination of DESTINATIONS.filter((d) => d.type === "place"))
+      expect(
+        environmentForFeaturePath(destination.path),
+        destination.name,
+      ).not.toBeNull();
   });
 
   it("only resolves physical locations that are present at their authored positions", () => {

@@ -1,3 +1,4 @@
+import { GameOps, type GameApi } from "./GameOps.js";
 import { useEffect, useState } from "react";
 import type {
   AdminAuditEvent,
@@ -54,6 +55,7 @@ export function AdminPanel(props: {
         >
           Moderation
         </a>
+        {props.roles.includes("admin") && <a href="/admin/chain">Chain</a>}
       </nav>
       {props.actionError && (
         <p className="fb-inline-error" role="alert">
@@ -308,21 +310,28 @@ export function AdminScreen(props: {
     );
   }
   return (
-    <AdminPanel
-      path={props.path}
-      roles={roles}
-      reports={reports}
-      messageReports={messageReports}
-      audit={audit}
-      secretSantaEnabled={props.optionalFeatures.secretSanta}
-      actionError={error}
-      onModerate={(reportId, action, reason) =>
-        void moderate(reportId, action, reason)
-      }
-      onModerateMessage={(reportId, action, reason) =>
-        void moderateMessage(reportId, action, reason)
-      }
-      onDrawSecretSanta={() => void drawSecretSanta()}
-    />
+    <>
+      {roles.includes("admin") && props.api.getGame && (
+        <section className="fb-admin-ops" aria-label="Game operations">
+          <GameOps api={props.api as CommunityApi & GameApi} />
+        </section>
+      )}
+      <AdminPanel
+        path={props.path}
+        roles={roles}
+        reports={reports}
+        messageReports={messageReports}
+        audit={audit}
+        secretSantaEnabled={props.optionalFeatures.secretSanta}
+        actionError={error}
+        onModerate={(reportId, action, reason) =>
+          void moderate(reportId, action, reason)
+        }
+        onModerateMessage={(reportId, action, reason) =>
+          void moderateMessage(reportId, action, reason)
+        }
+        onDrawSecretSanta={() => void drawSecretSanta()}
+      />
+    </>
   );
 }

@@ -5,18 +5,21 @@
   "version": "0.1.0",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "contracts"
   ],
   "scripts": {
     "dev:web": "npm run build --workspace @frostbound/contracts && npm run dev --workspace @frostbound/web",
+    "dev:demo": "VITE_DEMO_MODE=true npm run dev:web",
     "dev:api": "npm run build --workspace @frostbound/contracts && npm run dev --workspace @frostbound/api",
-    "lint": "eslint apps packages",
-    "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"*.{json,js}\" \".github/**/*.yml\"",
-    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"*.{json,js}\" \".github/**/*.yml\"",
-    "typecheck": "npm run build --workspace @frostbound/contracts && npm run typecheck --workspace @frostbound/api && npm run typecheck --workspace @frostbound/web",
-    "test": "npm run build --workspace @frostbound/contracts && npm run test --workspace @frostbound/contracts && npm run test --workspace @frostbound/api && npm run test --workspace @frostbound/web",
+    "lint": "eslint apps packages contracts",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"contracts/{test,*}.{ts,json}\" \"contracts/test/**/*.ts\" \"contracts/scripts/**/*.ts\" \"*.{json,js}\" \".github/**/*.yml\"",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\" \"contracts/{test,*}.{ts,json}\" \"contracts/test/**/*.ts\" \"contracts/scripts/**/*.ts\" \"*.{json,js}\" \".github/**/*.yml\"",
+    "typecheck": "npm run build --workspace @frostbound/contracts && npm run typecheck --workspace @frostbound/api && npm run typecheck --workspace @frostbound/web && npm run typecheck --workspace @frostbound/registry",
+    "test": "npm run build --workspace @frostbound/contracts && npm run test --workspace @frostbound/contracts && npm run test --workspace @frostbound/api && npm run test --workspace @frostbound/web && npm run test --workspace @frostbound/registry",
     "test:e2e": "npm run build --workspace @frostbound/contracts && playwright test",
-    "build": "npm run build --workspace @frostbound/contracts && npm run build --workspace @frostbound/api && npm run build --workspace @frostbound/web"
+    "build": "npm run build --workspace @frostbound/contracts && npm run build --workspace @frostbound/api && npm run build --workspace @frostbound/web",
+    "export:receipt": "npm run export:receipt --workspace @frostbound/registry"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

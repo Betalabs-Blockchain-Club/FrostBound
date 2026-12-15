@@ -1,3 +1,5 @@
+import { SantaEnvelope } from "../keepsakes/SantaEnvelope.js";
+import vine from "../keepsakes/art/vine.webp";
 import { useEffect, useState } from "react";
 import type {
   CottageVisit,
@@ -12,6 +14,7 @@ import {
   LoadingState,
 } from "../../components/ui/States.js";
 import type { OptionalFeatureApi } from "./api.js";
+import { cottageStore } from "../cottage/store.js";
 
 function messageOf(error: unknown): string {
   return error instanceof Error
@@ -66,7 +69,7 @@ export function PostOfficeScreen(props: {
       await props.api.sendMessage({
         recipientPlayerId: recipientPlayerId.trim(),
         content,
-        giftTokens: data.has("giftToken") ? 1 : 0,
+        giftTokens: 0,
         idempotencyKey: crypto.randomUUID(),
       });
       form.reset();
@@ -139,8 +142,8 @@ export function PostOfficeScreen(props: {
         <p className="fb-eyebrow">Optional · enabled by event organizers</p>
         <h1 className="fb-page-title">Village Post Office</h1>
         <p className="fb-page-description">
-          Notes and one-token gifts are private to the sender and recipient.
-          Blocks are enforced by the server.
+          Notes are private to the sender and recipient. Blocks are enforced by
+          the server.
         </p>
       </header>
       {notice && (
@@ -161,10 +164,6 @@ export function PostOfficeScreen(props: {
         <label>
           Note
           <textarea name="content" required maxLength={500} rows={4} />
-        </label>
-        <label className="fb-optional-checkbox">
-          <input name="giftToken" type="checkbox" />
-          Add one free gift token (uses your `gift_tokens` balance)
         </label>
         <Button type="submit">Send private note</Button>
       </form>
@@ -189,9 +188,6 @@ export function PostOfficeScreen(props: {
                       {incoming ? "From" : "To"} player {otherPlayer}
                     </p>
                     <p>{message.content}</p>
-                    {message.giftTokens === 1 && (
-                      <p>Included one free gift token.</p>
-                    )}
                     <time dateTime={message.createdAt}>
                       {message.createdAt}
                     </time>
@@ -301,44 +297,43 @@ export function SecretSantaScreen({ api }: { api: OptionalFeatureApi }) {
   if (error && !assignment)
     return <ErrorState message={error} onRetry={() => void load()} />;
   return (
-    <section className="fb-page fb-optional-page">
-      <header>
-        <p className="fb-eyebrow">Optional · enabled by event organizers</p>
-        <h1 className="fb-page-title">Secret Santa</h1>
-        <p className="fb-page-description">
-          Participation is opt-in. Assignments are visible only to you and are
-          never matched against your block list.
-        </p>
-      </header>
+    <section className="fb-keep fb-santa" aria-labelledby="santa-title">
+      <h1 id="santa-title" className="fb-keep__ribbon">
+        For Your Eyes Only
+      </h1>
+      <p className="fb-page-description">
+        Participation is opt-in. Assignments are visible only to you and are
+        never matched against your block list.
+      </p>
       {error && (
         <p role="alert" className="fb-inline-error">
           {error}
         </p>
       )}
-      <p role="status">
-        {assignment?.optedIn
-          ? "You are opted in."
-          : "You are not participating."}
-      </p>
-      {assignment?.recipientPlayerId ? (
-        <p>Your private recipient is player {assignment.recipientPlayerId}.</p>
-      ) : (
-        <p>Your assignment will appear here after organizers run the draw.</p>
-      )}
-      <div className="fb-optional-actions">
-        <Button
-          onClick={() => void setOptIn(true)}
-          disabled={assignment?.optedIn}
-        >
-          Opt in
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => void setOptIn(false)}
-          disabled={!assignment?.optedIn}
-        >
-          Opt out
-        </Button>
+      <div className="fb-santa__stage">
+        <p role="status">
+          {assignment?.optedIn
+            ? "You are opted in."
+            : "You are not participating."}
+        </p>
+        <img className="fb-keep__vine" src={vine} alt="" />
+        <SantaEnvelope recipient={assignment?.recipientPlayerId ?? null} />
+        <div className="fb-santa__actions">
+          <button
+            type="button"
+            onClick={() => void setOptIn(true)}
+            disabled={assignment?.optedIn}
+          >
+            Opt in
+          </button>
+          <button
+            type="button"
+            onClick={() => void setOptIn(false)}
+            disabled={!assignment?.optedIn}
+          >
+            Opt out
+          </button>
+        </div>
       </div>
     </section>
   );
@@ -388,8 +383,7 @@ export function KitchenScreen({ api }: { api: OptionalFeatureApi }) {
         <p className="fb-eyebrow">Optional · enabled by event organizers</p>
         <h1 className="fb-page-title">Community Kitchen</h1>
         <p className="fb-page-description">
-          Contributions spend free ingredients only and award no leaderboard
-          points.
+          Each contribution costs 1 snowflake and does not raise your level.
         </p>
       </header>
       {error && (
@@ -403,18 +397,16 @@ export function KitchenScreen({ api }: { api: OptionalFeatureApi }) {
           <p>
             Community progress: {recipe.contributed} / {recipe.goal}
           </p>
-          <p>
-            Your free ingredient balance: {snapshot?.ingredientBalance ?? 0}
-          </p>
+          <p>Your snowflakes: {snapshot?.snowflakeBalance ?? 0}</p>
           <p>Your contributions: {recipe.personalContributions}</p>
           <Button
             onClick={() => void contribute()}
             disabled={
-              (snapshot?.ingredientBalance ?? 0) < recipe.contributionCost ||
+              (snapshot?.snowflakeBalance ?? 0) < recipe.contributionCost ||
               recipe.contributed >= recipe.goal
             }
           >
-            Contribute 1 free ingredient
+            Give 1 snowflake
           </Button>
         </article>
       )}
@@ -422,7 +414,13 @@ export function KitchenScreen({ api }: { api: OptionalFeatureApi }) {
   );
 }
 
-export function CottageVisitScreen({ api }: { api: OptionalFeatureApi }) {
+export function CottageVisitScreen({
+  api,
+  onVisit,
+}: {
+  api: OptionalFeatureApi;
+  onVisit: () => void;
+}) {
   const [playerId, setPlayerId] = useState("");
   const [visit, setVisit] = useState<CottageVisit | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -469,13 +467,21 @@ export function CottageVisitScreen({ api }: { api: OptionalFeatureApi }) {
         <article className="fb-community-card">
           <h2>{visit.player.displayNameOrAlias}&apos;s cottage</h2>
           <p>Only public profile information is shown.</p>
-          <ul>
-            {Object.entries(visit.cottage.anchors).map(([anchorId, itemId]) => (
-              <li key={anchorId}>
-                {anchorId}: {itemId ?? "empty"}
-              </li>
-            ))}
-          </ul>
+          <Button
+            onClick={() => {
+              cottageStore.set({
+                owner: {
+                  playerId: visit.player.id,
+                  name: visit.player.displayNameOrAlias,
+                },
+                config: visit.cottage,
+                inside: false,
+              });
+              onVisit();
+            }}
+          >
+            Walk up to the cottage
+          </Button>
         </article>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { ApiRouteError } from "../http/router.js";
 import { randomUUID } from "node:crypto";
 import {
   DEFAULT_AVATAR_ID,
@@ -47,6 +48,8 @@ export interface PlayerRepository {
     patch: PlayerPatch,
     now: ISODateTime,
   ): Promise<PlayerRecord>;
+  /** Active, eligible players: those who count towards the community. */
+  listEligible?(): Promise<PlayerRecord[]>;
 }
 
 /**
@@ -54,6 +57,13 @@ export interface PlayerRepository {
  * in one synchronous step. Data is lost on restart; runtime uses the
  * PostgreSQL implementation keyed by the unique Firebase auth UID.
  */
+/** The email already belongs to a player under a different sign-in id. */
+export class PlayerEmailConflictError extends ApiRouteError {
+  constructor() {
+    super(403, "ACCOUNT_UNAVAILABLE", "This account can't be used right now");
+  }
+}
+
 export function createInMemoryPlayerRepository(
   generateId: () => PlayerId = () => `player_${randomUUID()}`,
 ): PlayerRepository {
@@ -65,6 +75,13 @@ export function createInMemoryPlayerRepository(
       const existingId = idByAuthUid.get(authUid);
       const existing = existingId && byId.get(existingId);
       if (existing) return { ...existing };
+      const email = collegeEmail.trim().toLowerCase();
+      if (
+        [...byId.values()].some(
+          (p) => p.collegeEmail.trim().toLowerCase() === email,
+        )
+      )
+        throw new PlayerEmailConflictError();
 
       const record: PlayerRecord = {
         id: generateId(),
@@ -81,6 +98,15 @@ export function createInMemoryPlayerRepository(
       byId.set(record.id, record);
       idByAuthUid.set(authUid, record.id);
       return { ...record };
+    },
+
+    async listEligible() {
+      return [...byId.values()]
+        .filter(
+          (p) =>
+            p.accountStatus === "active" && p.eligibilityStatus === "eligible",
+        )
+        .map((p) => ({ ...p }));
     },
 
     async findById(id) {
@@ -125,6 +151,13 @@ export function createPostgresPlayerRepository(pool: Pool): PlayerRepository {
 
   return {
     async getOrCreate({ authUid, collegeEmail }, now) {
+      const taken = await pool.query(
+        `SELECT 1 FROM players
+         WHERE lower(trim(college_email)) = lower(trim($2)) AND auth_uid <> $1
+           AND NOT EXISTS (SELECT 1 FROM players WHERE auth_uid = $1)`,
+        [authUid, collegeEmail],
+      );
+      if (taken.rowCount) throw new PlayerEmailConflictError();
       const result = await pool.query<Parameters<typeof toRecord>[0]>(
         `INSERT INTO players (
            id, auth_uid, college_email, avatar_id, eligibility_status,
@@ -142,6 +175,14 @@ export function createPostgresPlayerRepository(pool: Pool): PlayerRepository {
         ],
       );
       return toRecord(result.rows[0]!);
+    },
+
+    async listEligible() {
+      const result = await pool.query<Parameters<typeof toRecord>[0]>(
+        `SELECT * FROM players
+         WHERE account_status = 'active' AND eligibility_status = 'eligible'`,
+      );
+      return result.rows.map(toRecord);
     },
 
     async findById(id) {

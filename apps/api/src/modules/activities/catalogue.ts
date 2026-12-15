@@ -1,3 +1,4 @@
+import { isLive, type GameSettings } from "@frostbound/contracts";
 import {
   ACTIVITY_CATALOGUE_SNAPSHOT,
   validateActivityCatalogue,
@@ -102,19 +103,70 @@ export class ActivityCatalogueRegistry {
   }
 
   getActivity(activityId: string): ActivityCatalogueEntry | undefined {
-    return this.activitiesById.get(activityId);
+    const found = this.activitiesById.get(activityId);
+    return found && { ...found, enabled: this.activityEnabled(found) };
+  }
+
+  /** Administrator storyline and activity changes. */
+  overrides: () => Pick<GameSettings, "story" | "activities"> = () => ({
+    story: {},
+    activities: {},
+  });
+
+  /** Every mission as it now reads, new ones included. */
+  quests(now = new Date()): QuestDefinition[] {
+    const { story } = this.overrides();
+    const added = Object.entries(story)
+      .filter(([id]) => !this.questsById.has(id))
+      .map(([id, edit]): QuestDefinition => ({
+        id,
+        title: edit.title ?? id,
+        description: edit.description ?? "",
+        frequency: "milestone",
+        requiredActivityIds: edit.requiredActivityIds ?? [],
+        targetCount: edit.requiredActivityIds?.length ?? 1,
+        maxClaimsPerWindow: 1,
+        enabled: true,
+        // New missions never pay: rewards are not made up here.
+        reward: { resources: [], sourceType: "milestone_quest" },
+      }));
+    return [...this.questsById.values(), ...added].map((quest) => {
+      const edit = story[quest.id];
+      if (!edit) return quest;
+      const ids = edit.requiredActivityIds;
+      return {
+        ...quest,
+        title: edit.title ?? quest.title,
+        description: edit.description ?? quest.description,
+        ...(ids ? { requiredActivityIds: ids, targetCount: ids.length } : {}),
+        enabled: isLive(
+          {
+            enabled: edit.enabled ?? quest.enabled,
+            from: edit.availableFrom ?? null,
+            until: edit.availableUntil ?? null,
+          },
+          now,
+        ),
+      };
+    });
   }
 
   getQuest(questId: string): QuestDefinition | undefined {
-    return this.questsById.get(questId);
+    return this.quests().find((quest) => quest.id === questId);
   }
 
   listEnabledActivities(): readonly ActivityCatalogueEntry[] {
-    return this.snapshot.activities.filter((activity) => activity.enabled);
+    return this.snapshot.activities.filter((a) => this.activityEnabled(a));
+  }
+
+  private activityEnabled(activity: ActivityCatalogueEntry): boolean {
+    return (
+      this.overrides().activities[activity.id]?.enabled ?? activity.enabled
+    );
   }
 
   listEnabledQuests(): readonly QuestDefinition[] {
-    return this.snapshot.quests.filter((quest) => quest.enabled);
+    return this.quests().filter((quest) => quest.enabled);
   }
 }
 

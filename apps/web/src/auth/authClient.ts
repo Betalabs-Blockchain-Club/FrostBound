@@ -11,9 +11,7 @@ export interface AuthUser {
 export interface AuthClient {
   /** Calls `listener` with the restored user (or null) and on every change. */
   onUserChanged(listener: (user: AuthUser | null) => void): () => void;
-  /** Emails a passwordless sign-in link, which also verifies the address. */
-  sendSignInLink(email: string): Promise<void>;
-  isSignInLink(url: string): boolean;
-  completeSignIn(email: string, url: string): Promise<void>;
+  /** Opens the Google account chooser. */
+  signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
 }

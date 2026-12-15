@@ -9,14 +9,14 @@ describe("progression & leaderboard contracts (FB-20)", () => {
   it("validates tree contribution payloads and rejects client-supplied points or non-eligible resources", () => {
     expect(
       validateTreeContributionPayload({
-        resource: "lanterns",
+        resource: "snowflakes",
         quantity: 2,
         idempotencyKey: "tree_key_01",
       }),
     ).toEqual({
       valid: true,
       data: {
-        resource: "lanterns",
+        resource: "snowflakes",
         quantity: 2,
         idempotencyKey: "tree_key_01",
       },
@@ -32,7 +32,7 @@ describe("progression & leaderboard contracts (FB-20)", () => {
 
     expect(
       validateTreeContributionPayload({
-        resource: "lanterns",
+        resource: "snowflakes",
         quantity: 1,
         idempotencyKey: "tree_key_03",
         pointsAwarded: 999,
@@ -46,7 +46,9 @@ describe("progression & leaderboard contracts (FB-20)", () => {
       playerId: "player_1",
       displayNameOrAlias: "Snowfall",
       avatarId: "avatar_01",
-      contributionPoints: 120,
+      level: 2,
+      title: "Explorer",
+      lifetimeSpent: 120,
       achievementCount: 2,
       email: "student@college.edu",
       walletAddress: "0x1234",
@@ -59,7 +61,9 @@ describe("progression & leaderboard contracts (FB-20)", () => {
       "playerId",
       "displayNameOrAlias",
       "avatarId",
-      "contributionPoints",
+      "level",
+      "title",
+      "lifetimeSpent",
       "achievementCount",
     ]);
   });

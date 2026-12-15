@@ -59,6 +59,27 @@ export async function handleCottageRoutes(
     return true;
   }
 
+  if (method === "POST" && url.pathname === "/v1/me/cottage/purchase-preview") {
+    const player = await requireEligiblePlayer(request, deps.auth);
+    const { itemIds } = ((await readJsonBody(request)) ?? {}) as {
+      itemIds?: unknown;
+    };
+    if (
+      !Array.isArray(itemIds) ||
+      itemIds.length < 1 ||
+      itemIds.length > 20 ||
+      new Set(itemIds).size !== itemIds.length ||
+      !itemIds.every((id) => typeof id === "string")
+    )
+      throw new ApiRouteError(400, "VALIDATION_ERROR", "Provide itemIds");
+    const quote = deps.cottage.quote(player.playerId, itemIds as string[]);
+    sendSuccess(response, requestId, {
+      ...quote,
+      onChainReceipt: Boolean(deps.cottage.recordsReceipts),
+    });
+    return true;
+  }
+
   if (
     method === "POST" &&
     url.pathname === "/v1/me/cottage/decoration-purchases"
@@ -74,7 +95,11 @@ export async function handleCottageRoutes(
     }
     const purchase = body as Record<string, unknown>;
     if (
-      Object.keys(purchase).sort().join(",") !== "idempotencyKey,itemId" ||
+      !["idempotencyKey,itemId", "idempotencyKey,itemId,shownPrice"].includes(
+        Object.keys(purchase).sort().join(","),
+      ) ||
+      (purchase.shownPrice !== undefined &&
+        !Number.isSafeInteger(purchase.shownPrice)) ||
       typeof purchase.itemId !== "string" ||
       typeof purchase.idempotencyKey !== "string" ||
       !/^[a-zA-Z0-9_-]{8,128}$/.test(purchase.idempotencyKey)
@@ -93,6 +118,7 @@ export async function handleCottageRoutes(
         purchase.itemId,
         purchase.idempotencyKey,
         deps.now?.() ?? new Date(),
+        purchase.shownPrice as number | undefined,
       ),
     );
     return true;

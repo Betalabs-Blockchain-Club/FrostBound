@@ -6,7 +6,7 @@ import { requestApi } from "../../lib/api.js";
 
 export interface CatalogueResponse {
   items: readonly MarketCatalogueItem[];
-  playMoneyRateWei: string;
+  snowflakeRateWei: string;
   chainId: number;
   pricingNote: string;
 }

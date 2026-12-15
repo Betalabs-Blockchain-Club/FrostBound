@@ -85,12 +85,18 @@ export async function authenticateRequest(
 
   // The specific reason (domain vs allowlist) stays server-side so responses
   // cannot be used to probe the allowlist.
-  if (!auth.eligibility.check(identity.email).eligible)
+  const decision = auth.eligibility.check(identity.email);
+  if (!decision.eligible) {
+    // For the operator only, with the address masked.
+    console.warn(
+      `Sign-in refused (${decision.reason}): ${identity.email.replace(/^(.{2})[^@]*/, "$1…")}`,
+    );
     return fail({
       status: 403,
       code: "NOT_ELIGIBLE",
       message: "This account is not eligible to join FROSTBOUND",
     });
+  }
 
   return { ok: true, session: { identity } };
 }

@@ -10,6 +10,8 @@ import { createFirebaseSessionResolver } from "./firebaseSessionResolver.js";
 import type { AuthService } from "./session.js";
 import { createTestIssuer, TEST_PROJECT_ID } from "./test-helpers.js";
 import { createFirebaseTokenVerifier } from "./tokens.js";
+import { ActivityService } from "../modules/activities/service.js";
+import { everyActivity } from "../modules/activities/testCatalogue.js";
 
 describe("real sign-in on gameplay routes", () => {
   let server: Server;
@@ -24,7 +26,7 @@ describe("real sign-in on gameplay routes", () => {
     const playerAuth: AuthService = {
       verifier: createFirebaseTokenVerifier({
         projectId: TEST_PROJECT_ID,
-        keys: issuer.keys,
+        verifyIdToken: issuer.verifyIdToken,
       }),
       eligibility: createEligibilityPolicy({
         allowedDomains: ["college.edu"],
@@ -32,6 +34,7 @@ describe("real sign-in on gameplay routes", () => {
       }),
     };
     server = createApiServer({
+      activities: new ActivityService(everyActivity),
       auth: createFirebaseSessionResolver({ auth: playerAuth, players }),
       playerAuth,
       players,

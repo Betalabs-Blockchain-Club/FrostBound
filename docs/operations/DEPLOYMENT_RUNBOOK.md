@@ -35,13 +35,13 @@ player repository. The command intentionally leaves that record in place;
 provide the same `neon-smoke-<uuid>` and `neon-smoke-<same-uuid>` arguments on a
 later run to verify it again after restarting the API.
 
-Embedded wallets use Firebase college-email OTP plus an API-issued short-lived
-Privy JWT; Privy is not an alternate login. Configure the API issuer/audience
-and public JWKS URL to match the Privy dashboard, and keep the JWT signing key
-in the managed secret store. The client and Privy must support only Amoy
-(`80002`). Keep `PRIVY_GAS_SPONSORSHIP_ENABLED=false` until the provider sponsor
-policy has been reviewed for the deployed payment router and tested on Amoy.
-See [ADR-003](../decisions/ADR-003-embedded-wallets.md).
+Players sign in with Firebase Google Sign-In only and spend Snowflakes; there
+are no player wallets. Two blockchain accounts exist on Polygon Amoy
+(`80002`): the administrator's MetaMask (account 1, used in the browser to
+deploy and administer the receipt contract) and the automated publisher
+(account 2, submitter role only, its key kept in a file the API reads by
+reference). The server never holds account 1's key. See `docs/amoy-deployment-checklist.md` and
+`docs/purchase-receipts.md`.
 
 ## Configuration and secret handling
 

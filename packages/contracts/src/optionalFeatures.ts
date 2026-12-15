@@ -6,10 +6,7 @@ export interface OptionalFeatureFlags {
   secretSanta: boolean;
   kitchen: boolean;
   cottageVisiting: boolean;
-  purchases: boolean;
-  distribution: boolean;
   chainIndexer: boolean;
-  sponsoredGas: boolean;
 }
 
 export const DISABLED_OPTIONAL_FEATURES: OptionalFeatureFlags = {
@@ -17,10 +14,7 @@ export const DISABLED_OPTIONAL_FEATURES: OptionalFeatureFlags = {
   secretSanta: false,
   kitchen: false,
   cottageVisiting: false,
-  purchases: false,
-  distribution: false,
   chainIndexer: false,
-  sponsoredGas: false,
 };
 
 export interface PostOfficeMessage {
@@ -55,7 +49,7 @@ export interface PostOfficeMessageReport {
 export interface KitchenRecipeStatus {
   recipeId: "winter_supper";
   title: string;
-  resource: "ingredients";
+  resource: "snowflakes";
   contributionCost: 1;
   contributed: number;
   goal: number;
@@ -64,7 +58,7 @@ export interface KitchenRecipeStatus {
 
 export interface KitchenSnapshot {
   recipes: KitchenRecipeStatus[];
-  ingredientBalance: number;
+  snowflakeBalance: number;
   updatedAt: ISODateTime | null;
 }
 

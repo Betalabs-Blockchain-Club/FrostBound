@@ -4,6 +4,8 @@ import type { AuthClient, AuthUser } from "../src/auth/authClient.js";
 import { App } from "../src/App.js";
 import { createSessionController } from "../src/session/sessionController.js";
 import { createPlayerApi } from "../src/session/playerApi.js";
+import "../src/styles/tokens.css";
+import "../src/style.css";
 
 const params = new URLSearchParams(window.location.search);
 const requestedPath = params.get("path") ?? "/explore";
@@ -22,9 +24,7 @@ const auth: AuthClient = {
     );
     return () => window.clearTimeout(timer);
   },
-  sendSignInLink: async () => undefined,
-  isSignInLink: () => false,
-  completeSignIn: async () => undefined,
+  signInWithGoogle: async () => undefined,
   signOut: async () => undefined,
 };
 

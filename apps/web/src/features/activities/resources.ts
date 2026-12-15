@@ -5,15 +5,7 @@ import {
   type ResourceType,
 } from "@frostbound/contracts";
 
-/** Placeholder icons for the free in-game resources until art exists. */
-const ICONS: Record<ResourceType, string> = {
-  decorative_supplies: "🎀",
-  snowflakes: "❄️",
-  bells: "🔔",
-  gift_tokens: "🎁",
-  ingredients: "🫐",
-  lanterns: "🏮",
-};
+const ICONS: Record<ResourceType, string> = { snowflakes: "❄️" };
 
 export function resourceInfo(resource: string) {
   const definition = AUTHORITATIVE_RESOURCES.find((r) => r.id === resource);

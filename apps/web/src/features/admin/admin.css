@@ -51,3 +51,38 @@
     align-items: start;
   }
 }
+
+.fb-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.fb-admin-row input[type="number"] {
+  width: 5.5em;
+}
+.fb-admin-reason {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px;
+  background: #14222e;
+  color: #f4ead2;
+}
+.fb-admin-reason input {
+  width: min(100%, 28rem);
+}
+.fb-preview-banner {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border: 2px solid #d9b05a;
+  border-radius: 999px;
+  background: #14222e;
+  color: #f4ead2;
+  cursor: pointer;
+}

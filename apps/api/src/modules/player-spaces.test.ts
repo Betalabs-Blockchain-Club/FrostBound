@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ActivityService } from "./activities/service.js";
 import { InMemorySessionResolver } from "../middleware/auth.js";
-import { InMemoryInventoryGrantSink } from "./purchases/service.js";
+import { InMemoryInventoryGrantSink } from "./inventory/grants.js";
 import { VillageStateService } from "./village/service.js";
 import { createApiServer } from "../server.js";
 
@@ -39,7 +39,7 @@ describe("player spaces and community APIs", () => {
   const activities = new ActivityService();
   activities.ledger.credit({
     playerId: "player_alice",
-    grants: [{ resource: "snowflakes", quantity: 5 }],
+    grants: [{ resource: "snowflakes", quantity: 65 }],
     sourceType: "admin_adjustment",
     sourceId: "cottage_purchase_fixture",
     reason: "Cottage purchase test fixture",
@@ -48,7 +48,7 @@ describe("player spaces and community APIs", () => {
   });
   activities.ledger.credit({
     playerId: "player_alice",
-    grants: [{ resource: "lanterns", quantity: 3 }],
+    grants: [{ resource: "snowflakes", quantity: 8 }],
     sourceType: "admin_adjustment",
     sourceId: "test_fixture",
     reason: "Seed tree contribution test",
@@ -116,8 +116,8 @@ describe("player spaces and community APIs", () => {
       {
         method: "POST",
         body: JSON.stringify({
-          resource: "lanterns",
-          quantity: 3,
+          resource: "snowflakes",
+          quantity: 8,
           idempotencyKey: "village_state_test",
         }),
       },
@@ -253,14 +253,14 @@ describe("player spaces and community APIs", () => {
     expect((await purchase()).status).toBe(200);
     expect((await purchase()).status).toBe(200);
     expect(activities.ledger.getBalanceOf("player_alice", "snowflakes")).toBe(
-      4,
+      45,
     );
     expect(
       activities.ledger
         .getLedgerEntries("player_alice")
         .items.filter(
           (entry) =>
-            entry.sourceType === "cottage_purchase" && entry.delta === -1,
+            entry.sourceType === "cottage_purchase" && entry.delta === -20,
         ),
     ).toHaveLength(1);
     expect(
@@ -269,6 +269,88 @@ describe("player spaces and community APIs", () => {
         .filter((item) => item.itemId === "snowflake_ornament")
         .reduce((quantity, item) => quantity + item.quantity, 0),
     ).toBe(1);
+  });
+
+  it("sells one of each, and sells keepsakes", async () => {
+    const buy = (itemId: string, key: string) =>
+      request("/v1/me/cottage/decoration-purchases", "token_alice", {
+        method: "POST",
+        body: JSON.stringify({ itemId, idempotencyKey: key }),
+      });
+    const before = activities.ledger.getBalanceOf("player_alice", "snowflakes");
+    // Two requests at once for the same keepsake: one succeeds.
+    const both = await Promise.all([
+      buy("swirl_lollipop", "lollipop_key_one"),
+      buy("swirl_lollipop", "lollipop_key_two"),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(activities.ledger.getBalanceOf("player_alice", "snowflakes")).toBe(
+      before - 20,
+    );
+    expect((await buy("swirl_lollipop", "lollipop_key_new")).status).toBe(409);
+    expect(
+      inventory
+        .getOwnedItems("player_alice")
+        .filter((item) => item.itemId === "swirl_lollipop"),
+    ).toHaveLength(1);
+  });
+
+  it("saves one look per player and refuses clothes not owned", async () => {
+    const save = (body: unknown, token = "token_alice") =>
+      request("/v1/me/avatar", token, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+    const look = {
+      body: "child",
+      wear: { hat: "pirate-hat" },
+      colours: { hat: "#112233" },
+    };
+    expect((await save(look)).status).toBe(400);
+    expect((await save({ ...look, wear: { hat: "scarf" } })).status).toBe(400);
+    activities.ledger.credit({
+      playerId: "player_alice",
+      grants: [{ resource: "snowflakes", quantity: 200 }],
+      sourceType: "admin_adjustment",
+      sourceId: "wardrobe_fixture",
+      reason: "Wardrobe test fixture",
+      idempotencyKey: "wardrobe_fixture",
+      timestamp: "2026-12-01T00:00:00.000Z",
+    });
+    const bought = await request(
+      "/v1/me/cottage/decoration-purchases",
+      "token_alice",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          itemId: "wear_pirate_hat",
+          idempotencyKey: "wear_pirate_hat_test",
+        }),
+      },
+    );
+    expect(bought.status).toBe(200);
+    expect((await request("/v1/inventory")).status).toBe(200);
+    expect((await save(look)).status).toBe(200);
+    const read = (await (await request("/v1/me/avatar")).json()) as {
+      data: unknown;
+    };
+    expect(read.data).toEqual(look);
+
+    const keep = (outfits: unknown) =>
+      request("/v1/me/avatar/outfits", "token_alice", {
+        method: "PUT",
+        body: JSON.stringify({ outfits }),
+      });
+    const mine = { name: "Sea day", wear: look.wear, colours: look.colours };
+    expect((await keep([mine])).status).toBe(200);
+    expect((await keep([{ ...mine, wear: { hat: "antlers" } }])).status).toBe(
+      400,
+    );
+    expect((await keep([mine, mine])).status).toBe(400);
+    const kept = (await (await request("/v1/me/avatar/outfits")).json()) as {
+      data: unknown;
+    };
+    expect(kept.data).toEqual([mine]);
   });
 
   it("keeps diary entries private and supports owner-only draft editing and deletion", async () => {

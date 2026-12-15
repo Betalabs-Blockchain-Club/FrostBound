@@ -1,6 +1,6 @@
 # ADR-002: Payment-Reference Architecture for Polygon Amoy Purchases
 
-- Status: Accepted (pending Amoy deployment & organizer gate before `PURCHASES_ENABLED=true`)
+- Status: **Superseded 2026-12-15.** POL payments were dropped; purchases cost Snowflakes only and leave public receipts (see `docs/purchase-receipts.md`). Kept for history.
 - Date: 2026-11-24
 - Decision owner: moulishvarmajv
 

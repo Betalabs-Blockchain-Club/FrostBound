@@ -40,7 +40,16 @@ Selecting a physical hotspot switches the existing Canvas to that kit model and
 temporarily hides the original village scene while keeping it mounted. The
 focused model is centered and uniformly framed; its camera eases into position
 and retains OrbitControls rotation and zoom. Back to Village restores the
-original scene and its camera pose without recreating the Canvas. Existing
-feature content is placed below the 3D viewport instead of over it. Direct
-feature URLs focus an existing mapped model where one exists; unmapped feature
-routes do not claim an unavailable physical object.
+original scene and its camera pose without recreating the Canvas. Direct
+feature URLs focus an existing mapped model where one exists.
+
+## Phase 8 update
+
+Phase 8 supersedes the "content below the viewport" layout. The viewport fills
+the screen and nothing renders below it. Rooms without a village object
+(inventory, diary, wishing well, leaderboard, observatory, community, profile,
+account and wallet) have their own environment type (`RoomEnvironmentId`),
+built from the approved third-party assets in `public/assets/external/`.
+`environmentForFeaturePath` in `apps/web/src/features/village3d/environments.ts`
+is the single route-to-environment mapping. Every feature opens through an
+in-world hotspot that shows a themed surface inside the viewport.

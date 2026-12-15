@@ -1,3 +1,14 @@
+import type { ItemId } from "@frostbound/contracts";
+import type { PurchasePreview } from "@frostbound/contracts";
+import type { PurchaseApproval } from "../checkout/confirmPurchase.js";
+import type { PlayerAchievement } from "@frostbound/contracts";
+import type { PlayerLevel, TreeState } from "@frostbound/contracts";
+import {
+  DEFAULT_APPEARANCE,
+  validateAppearance,
+  validateOutfits,
+} from "@frostbound/contracts";
+import type { AvatarAppearance, SavedOutfit } from "@frostbound/contracts";
 import type {
   CottageDecorationPurchaseResult,
   CottageConfiguration,
@@ -13,10 +24,17 @@ import type {
 import { ApiRequestError, requestApi } from "../../lib/api.js";
 
 export interface PlayerSpacesApi {
+  getAvatar(): Promise<AvatarAppearance>;
+  saveAvatar(look: AvatarAppearance): Promise<AvatarAppearance>;
+  getOutfits(): Promise<SavedOutfit[]>;
+  saveOutfits(outfits: SavedOutfit[]): Promise<SavedOutfit[]>;
   getVillageState(): Promise<VillageState>;
   getCatalogue(): Promise<ItemCatalogueEntry[]>;
   getInventory(): Promise<PlayerInventorySnapshot>;
   getCottage(): Promise<CottageConfiguration>;
+  getLevel(): Promise<PlayerLevel>;
+  getCommunityLevel(): Promise<TreeState>;
+  getAchievements?(): Promise<{ achievements: PlayerAchievement[] }>;
   setCottageAnchor(
     anchorId: string,
     itemId: string | null,
@@ -27,7 +45,10 @@ export interface PlayerSpacesApi {
   purchaseCottageDecoration(
     itemId: string,
     idempotencyKey: string,
+    /** Only the confirmation popup produces this, so none can be skipped. */
+    approval: PurchaseApproval,
   ): Promise<CottageDecorationPurchaseResult>;
+  previewPurchase(itemIds: ItemId[]): Promise<PurchasePreview>;
   getDiaryEntries(): Promise<DiaryEntry[]>;
   createDiaryEntry(input: DiaryEntryInput): Promise<DiaryEntry>;
   updateDiaryEntry(id: string, input: DiaryEntryInput): Promise<DiaryEntry>;
@@ -87,6 +108,10 @@ export function createPlayerSpacesApi(options: {
       );
       return response.items;
     },
+    getLevel: () => call<PlayerLevel>("/v1/me/level"),
+    getCommunityLevel: () => call<TreeState>("/v1/community/level"),
+    getAchievements: () =>
+      call<{ achievements: PlayerAchievement[] }>("/v1/achievements/me"),
     getInventory: () =>
       call<PlayerInventorySnapshot & { playerId: string }>("/v1/inventory"),
     getCottage: () => call<CottageConfiguration>("/v1/me/cottage"),
@@ -98,17 +123,47 @@ export function createPlayerSpacesApi(options: {
           body: JSON.stringify({ itemId }),
         },
       ),
+    // Every 3D view draws from this, so an unreadable answer must not reach it.
+    getAvatar: async () => {
+      const check = validateAppearance(await call<unknown>("/v1/me/avatar"));
+      return check.valid ? check.data : DEFAULT_APPEARANCE;
+    },
+    saveAvatar: (look) =>
+      call<AvatarAppearance>("/v1/me/avatar", {
+        method: "PUT",
+        body: JSON.stringify(look),
+      }),
+    getOutfits: async () => {
+      const check = validateOutfits(
+        await call<unknown>("/v1/me/avatar/outfits"),
+      );
+      return check.valid ? check.data : [];
+    },
+    saveOutfits: (outfits) =>
+      call<SavedOutfit[]>("/v1/me/avatar/outfits", {
+        method: "PUT",
+        body: JSON.stringify({ outfits }),
+      }),
     setCottageVisitVisibility: (visibility) =>
       call<CottageConfiguration>("/v1/me/cottage/visit-visibility", {
         method: "PUT",
         body: JSON.stringify({ visibility }),
       }),
-    purchaseCottageDecoration: (itemId, idempotencyKey) =>
+    previewPurchase: (itemIds) =>
+      call<PurchasePreview>("/v1/me/cottage/purchase-preview", {
+        method: "POST",
+        body: JSON.stringify({ itemIds }),
+      }),
+    purchaseCottageDecoration: (itemId, idempotencyKey, approval) =>
       call<CottageDecorationPurchaseResult>(
         "/v1/me/cottage/decoration-purchases",
         {
           method: "POST",
-          body: JSON.stringify({ itemId, idempotencyKey }),
+          body: JSON.stringify({
+            itemId,
+            idempotencyKey,
+            shownPrice: approval.priceOf(itemId),
+          }),
         },
       ),
     getDiaryEntries: async () => {
