@@ -33,6 +33,7 @@ export interface RawAmoyReceipt {
 }
 
 export interface AmoyRpcClient {
+  getChainId?(): Promise<number>;
   getLatestBlockNumber(): Promise<number>;
   getBlockWithTransactions(blockNumber: number): Promise<RawAmoyBlock | null>;
   getTransactionReceipt(hash: string): Promise<RawAmoyReceipt | null>;
@@ -79,6 +80,10 @@ export class ViemAmoyRpcClient implements AmoyRpcClient {
       chain: polygonAmoy,
       transport: http(rpcUrl, { timeout: timeoutMs, retryCount: 1 }),
     });
+  }
+
+  async getChainId(): Promise<number> {
+    return this.client.getChainId();
   }
 
   async getLatestBlockNumber(): Promise<number> {
@@ -132,6 +137,8 @@ export class ViemAmoyRpcClient implements AmoyRpcClient {
 export class FailoverAmoyRpcClient implements AmoyRpcClient {
   primaryHealthy = true;
   fallbackHealthy = true;
+  primaryFailures = 0;
+  fallbackFailures = 0;
   lastUsed: "primary" | "fallback" = "primary";
 
   constructor(
@@ -149,6 +156,7 @@ export class FailoverAmoyRpcClient implements AmoyRpcClient {
       return result;
     } catch (primaryError) {
       this.primaryHealthy = false;
+      this.primaryFailures += 1;
       if (!this.fallback) {
         throw primaryError;
       }
@@ -159,9 +167,19 @@ export class FailoverAmoyRpcClient implements AmoyRpcClient {
         return result;
       } catch (fallbackError) {
         this.fallbackHealthy = false;
+        this.fallbackFailures += 1;
         throw fallbackError;
       }
     }
+  }
+
+  getChainId(): Promise<number> {
+    return this.execute((c) => {
+      if (!c.getChainId) {
+        throw new Error("RPC client does not expose getChainId");
+      }
+      return c.getChainId();
+    });
   }
 
   getLatestBlockNumber(): Promise<number> {
@@ -182,7 +200,13 @@ export class MockAmoyRpcClient implements AmoyRpcClient {
   readonly blocks = new Map<number, RawAmoyBlock>();
   readonly receipts = new Map<string, RawAmoyReceipt>();
   latestBlock = 0;
+  chainId = 80002;
   failAllCalls = false;
+
+  async getChainId(): Promise<number> {
+    if (this.failAllCalls) throw new Error("Simulated RPC outage");
+    return this.chainId;
+  }
 
   addBlock(block: RawAmoyBlock, receipts: RawAmoyReceipt[] = []): void {
     this.blocks.set(block.number, block);

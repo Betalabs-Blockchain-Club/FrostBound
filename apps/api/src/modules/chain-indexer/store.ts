@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { writeFileAtomic } from "../../config/secretRef.js";
 import {
   POLYGON_AMOY_CHAIN_ID_NUM,
   type IndexerCheckpoint,
@@ -110,7 +110,6 @@ export class JsonFileIndexerStore extends BaseIndexerStore {
   }
 
   protected override persist(): void {
-    mkdirSync(dirname(this.filePath), { recursive: true });
-    writeFileSync(this.filePath, JSON.stringify(this.state, null, 2), "utf-8");
+    writeFileAtomic(this.filePath, JSON.stringify(this.state, null, 2));
   }
 }

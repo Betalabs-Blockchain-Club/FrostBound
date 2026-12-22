@@ -273,12 +273,72 @@ export class ChainIndexerService {
       checkpoint: this.store.getCheckpoint(),
       primaryRpcHealthy: isFailover ? this.rpc.primaryHealthy : true,
       fallbackRpcHealthy: isFailover ? this.rpc.fallbackHealthy : true,
+      ...(isFailover
+        ? {
+            primaryFailures: this.rpc.primaryFailures,
+            fallbackFailures: this.rpc.fallbackFailures,
+          }
+        : {}),
       activeRpc: isFailover
         ? this.rpc.lastUsed
         : this.enabled
           ? "primary"
           : "fixture",
       indexedTransactionCount: this.store.listTransactions().length,
+    };
+  }
+
+  /** Verifies that the configured RPC endpoint serves Polygon Amoy (80002). */
+  async verifyChainId(): Promise<void> {
+    if (!this.rpc.getChainId) {
+      throw new Error(
+        "Configured Amoy RPC client does not expose chain ID verification",
+      );
+    }
+    const chainId = await this.rpc.getChainId();
+    if (chainId !== POLYGON_AMOY_CHAIN_ID_NUM) {
+      throw new Error(
+        `Unexpected RPC chainId ${chainId}; expected Polygon Amoy (${POLYGON_AMOY_CHAIN_ID_NUM})`,
+      );
+    }
+  }
+
+  /**
+   * Starts a non-overlapping polling loop for deployed runtime indexing.
+   * Call `stop()` during graceful shutdown.
+   */
+  startPollLoop(
+    intervalMs = 15_000,
+    maxBlocks = 25,
+    onError?: (error: unknown) => void,
+  ): { stop(): void } {
+    if (!this.enabled) {
+      return { stop: () => undefined };
+    }
+    let stopped = false;
+    let inFlight = false;
+
+    const tick = () => {
+      if (stopped || inFlight) return;
+      inFlight = true;
+      void this.pollNextBatch(maxBlocks)
+        .catch((error) => {
+          onError?.(error);
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+
+    tick();
+    const timer = setInterval(tick, intervalMs);
+    timer.unref?.();
+
+    return {
+      stop: () => {
+        stopped = true;
+        clearInterval(timer);
+      },
     };
   }
 }

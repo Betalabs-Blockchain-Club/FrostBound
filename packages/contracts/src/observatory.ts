@@ -68,6 +68,8 @@ export interface IndexerHealthStatus {
   checkpoint: IndexerCheckpoint;
   primaryRpcHealthy: boolean;
   fallbackRpcHealthy: boolean;
+  primaryFailures?: number;
+  fallbackFailures?: number;
   activeRpc: "primary" | "fallback" | "fixture";
   indexedTransactionCount: number;
 }

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, parseAbi } from "viem";
+import { loadChainIndexerFromEnv } from "./config.js";
 import { FailoverAmoyRpcClient, MockAmoyRpcClient } from "./rpc.js";
 import { ChainIndexerService } from "./service.js";
 import { JsonFileIndexerStore } from "./store.js";
@@ -93,7 +94,9 @@ describe("ChainIndexerService — Amoy indexer, checkpoints, failover & reorg (F
 
     const health = indexer.getHealth();
     expect(health.primaryRpcHealthy).toBe(false);
+    expect(health.primaryFailures).toBeGreaterThanOrEqual(1);
     expect(health.fallbackRpcHealthy).toBe(true);
+    expect(health.fallbackFailures).toBe(0);
     expect(health.activeRpc).toBe("fallback");
 
     const indexed = indexer.store.getTransaction(txHash);
@@ -217,5 +220,53 @@ describe("ChainIndexerService — Amoy indexer, checkpoints, failover & reorg (F
     const next = await indexer.pollNextBatch();
     expect(next.reorgDetected).toBe(true);
     expect(indexer.store.getTransaction(txHash)?.status).toBe("reorged");
+  });
+
+  it("loads production indexer config from env and enforces Polygon Amoy chainId", async () => {
+    expect(loadChainIndexerFromEnv({ CHAIN_INDEXER_ENABLED: "false" })).toBe(
+      null,
+    );
+
+    expect(() =>
+      loadChainIndexerFromEnv({ CHAIN_INDEXER_ENABLED: "true" }),
+    ).toThrow(/POLYGON_AMOY_RPC_PRIMARY_SECRET_REF/);
+
+    expect(() =>
+      loadChainIndexerFromEnv({
+        CHAIN_INDEXER_ENABLED: "true",
+        POLYGON_AMOY_CHAIN_ID: "1",
+        POLYGON_AMOY_RPC_PRIMARY_SECRET_REF: "https://primary.example",
+      }),
+    ).toThrow(/80002/);
+
+    const dir = mkdtempSync(join(tmpdir(), "fb-idx-env-"));
+    try {
+      const mock = new MockAmoyRpcClient();
+      const loaded = loadChainIndexerFromEnv(
+        {
+          CHAIN_INDEXER_ENABLED: "true",
+          POLYGON_AMOY_CHAIN_ID: "80002",
+          POLYGON_AMOY_RPC_PRIMARY_SECRET_REF: "https://primary.example",
+          POLYGON_AMOY_RPC_FALLBACK_SECRET_REF: "https://fallback.example",
+          CHAIN_INDEXER_STATE_PATH: join(dir, "checkpoint.json"),
+          CHAIN_INDEXER_START_BLOCK: "100",
+          CHAIN_INDEXER_MIN_CONFIRMATIONS: "3",
+          EVENT_WALLET_ADDRESS: EVENT_WALLET,
+        },
+        undefined,
+        () => mock,
+      );
+
+      expect(loaded).not.toBeNull();
+      await loaded!.indexer.verifyChainId();
+
+      mock.chainId = 137;
+      await expect(loaded!.indexer.verifyChainId()).rejects.toThrow(/80002/);
+
+      const loop = loaded!.indexer.startPollLoop(60_000, 10);
+      loop.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

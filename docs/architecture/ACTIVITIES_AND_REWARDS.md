@@ -51,3 +51,15 @@
 ## 6. UI Fixtures
 
 UI contributors (`FB-19` and others) should import `activityCatalogueFixtures` from `@frostbound/contracts`. Fixtures provide realistic activities, quests, resource balances, and reset window metadata so UI screens can render `available`, `completed`, `capped`, and `unavailable` states without duplicating reward logic in the browser.
+
+## 7. Organizer Approval Sign-Off (`FB-17`)
+
+The catalogue implementation and invariants are complete and tested. Record explicit organizer sign-off below before locking event scoring/economy rules:
+
+| Decision Item                                   | Current Value in Code                                    | Status                      | Approver / Date |
+| ----------------------------------------------- | -------------------------------------------------------- | --------------------------- | --------------- |
+| Daily reset timezone (`DAILY_RESET_TIMEZONE`)   | `Asia/Kolkata` (`UTC+05:30`)                             | Pending organizer approval  | —               |
+| Activity list, daily limits, and one-time caps  | 6 activities (see Section 3)                             | Pending organizer approval  | —               |
+| Quest list, requirements, and claim limits      | 3 quests (see Section 4)                                 | Pending organizer approval  | —               |
+| Free resource rewards & leaderboard point values| Server-authoritative (10–50 pts; see Sections 3–4)       | Pending organizer approval  | —               |
+| Paid purchases award `0` leaderboard points     | Enforced in contract validation, ledger, and scoring     | Enforced invariant (locked) | —               |

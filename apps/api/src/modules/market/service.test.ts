@@ -1,3 +1,4 @@
+import { playMoneyToWei } from "@frostbound/contracts";
 import { describe, expect, it } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";
 import { WalletService } from "../wallet/service.js";
@@ -27,9 +28,13 @@ describe("MarketService — catalogue, pricing, and purchase quotes (FB-23)", ()
 
     expect(catalogue.playMoneyRateWei).toBe("5000000000000000");
     expect(catalogue.items.length).toBeGreaterThanOrEqual(6);
+    const seenIds = new Set<string>();
     for (const item of catalogue.items) {
+      expect(seenIds.has(item.id)).toBe(false);
+      seenIds.add(item.id);
       expect(item.leaderboardPoints).toBe(0);
       expect(/^\d+$/.test(item.priceWei)).toBe(true);
+      expect(item.priceWei).toBe(playMoneyToWei(item.playMoneyPrice));
     }
   });
 
