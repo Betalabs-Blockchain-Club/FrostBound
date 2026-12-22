@@ -1,0 +1,81 @@
+# Scheduled receipt TRACKING for the Render Free deployment.
+#
+# What it does: one bounded pass that reads the chain and moves receipts that
+# are already published through confirming -> confirmed (or detects reverts and
+# drops). What it NEVER does: publish, sign, or send a transaction. It has no
+# signing key, no publisher settings and no pseudonym secret, and the runner's
+# `--tracker` mode never constructs a publisher. Queued receipts are published
+# only by the API's in-process publisher while Render is awake.
+#
+# Exit meaning (see docs/production/RENDER_FREE_RECEIPT_ARCHITECTURE.md):
+#   0  tracked, or nothing to track, or another process holds the tracker lock
+#   1  genuine failure (database, lock database, RPC for every transaction, timeout)
+#   2  configuration missing or invalid
+# Any non-zero exit fails the job visibly. Nothing here is "continue-on-error".
+#
+# Off until you set the repository variable RECEIPT_TRACKER_ENABLED to "true"
+# (Settings > Secrets and variables > Actions > Variables). Set it to anything
+# else, or delete it, to stop the runs without editing this file.
+name: Receipt tracker
+
+on:
+  schedule:
+    # Every 15 minutes, offset from the top of the hour (GitHub documents delays
+    # at the start of each hour). Runs on the default branch only, in UTC.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+# No pull_request or pull_request_target trigger: the production database secret
+# must never be reachable from code in a pull request.
+permissions: {}
+
+concurrency:
+  group: receipt-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    name: Track receipts (no publishing)
+    if: ${{ vars.RECEIPT_TRACKER_ENABLED == 'true' && github.repository == 'Betalabs-Blockchain-Club/FrostBound' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    # Environment secrets (not repository secrets), so a protection rule can be
+    # added later if wanted.
+    environment: receipt-tracker
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the shared contracts package (the API imports its dist)
+        run: npm run build --workspace @frostbound/contracts
+      - name: Check required secrets are present (names only, never values)
+        env:
+          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL_POOLED }}
+          RECEIPT_LOCK_DATABASE_URL: ${{ secrets.RECEIPT_LOCK_DATABASE_URL }}
+          POLYGON_AMOY_RPC_URL: ${{ secrets.POLYGON_AMOY_RPC_URL }}
+        run: |
+          missing=0
+          for name in DATABASE_URL_POOLED RECEIPT_LOCK_DATABASE_URL POLYGON_AMOY_RPC_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Required secret $name is not set in the receipt-tracker environment"
+              missing=1
+            fi
+          done
+          exit $missing
+      - name: Track receipts once, then exit
+        env:
+          PURCHASE_RECEIPTS_ENABLED: "true"
+          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL_POOLED }}
+          # Direct (non-pooler) Neon URL: session advisory locks need it.
+          RECEIPT_LOCK_DATABASE_URL: ${{ secrets.RECEIPT_LOCK_DATABASE_URL }}
+          # Read-only Amoy RPC endpoint. The runner treats this value as the URL.
+          POLYGON_AMOY_RPC_PRIMARY_SECRET_REF: ${{ secrets.POLYGON_AMOY_RPC_URL }}
+        run: npm run receipts:run --workspace @frostbound/api -- --tracker --max-seconds 240 --follow-seconds 0

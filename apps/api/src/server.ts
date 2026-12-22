@@ -65,6 +65,7 @@ import {
 } from "./modules/receipts/config.js";
 import { handleReceiptRoutes } from "./modules/receipts/routes.js";
 import { ReceiptService } from "./modules/receipts/service.js";
+import { exclusivePass } from "./modules/receipts/coordination.js";
 import { wardrobeItemByInventoryId } from "@frostbound/contracts";
 import { handleVisitorRoutes } from "./modules/visitors/routes.js";
 import { HttpError } from "./http.js";
@@ -280,21 +281,42 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       itemId,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  // With RECEIPT_LOCK_DATABASE_URL set, a pass runs only while it holds a
+  // cross-process lock, so an external one-pass runner and this loop never run
+  // the same pass at once; a busy lock skips this pass and the next one tries
+  // again. A database that cannot be reached for the lock skips the pass too
+  // (fails closed). Without the variable nothing changes.
+  const exclusiveReceiptPass = (
+    name: "publisher" | "tracker",
+    pass: () => Promise<unknown>,
+  ) => exclusivePass(receiptSetup.locks, name, pass);
   // A failed pass is retried by the next one; rows keep their own errors.
+  // One tracking pass at a time: a slow RPC must not let passes pile up.
+  let tracking = false;
   const receiptPoll =
     receiptSetup.tracker && !deps.receipts
-      ? setInterval(
-          () =>
-            void receiptSetup
-              .tracker!.run()
-              .catch(() => console.warn("Receipt tracking pass failed")),
-          10_000,
-        ).unref()
+      ? setInterval(() => {
+          if (tracking) return;
+          tracking = true;
+          void exclusiveReceiptPass("tracker", () =>
+            receiptSetup.tracker!.run(),
+          )
+            .catch(() => console.warn("Receipt tracking pass failed"))
+            .finally(() => {
+              tracking = false;
+            });
+        }, 10_000).unref()
       : undefined;
   // Automatic publishing: one pass at a time, a failure waits for the next.
   const publisherPoll =
     receiptSetup.publisher && !deps.receipts
-      ? setInterval(() => void receiptSetup.publisher!.run(), 15_000).unref()
+      ? setInterval(
+          () =>
+            void exclusiveReceiptPass("publisher", () =>
+              receiptSetup.publisher!.run(),
+            ).catch(() => console.warn("Receipt publisher pass failed")),
+          15_000,
+        ).unref()
       : undefined;
   const cottage =
     deps.cottage ??
@@ -623,6 +645,8 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
 
   if (receiptPoll) server.on("close", () => clearInterval(receiptPoll));
   if (publisherPoll) server.on("close", () => clearInterval(publisherPoll));
+  if (receiptSetup.locks)
+    server.on("close", () => void receiptSetup.locks?.close());
   return Object.assign(server, {
     ready: Promise.all([
       activities.ledger.initialize(),
