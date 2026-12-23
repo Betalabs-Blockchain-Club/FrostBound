@@ -22,3 +22,45 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run build
+  api-database:
+    # Without a database the PostgreSQL-backed tests skip silently, so the job
+    # above never ran receipts, ledger, purchase or persistence tests for real.
+    name: API suite against real PostgreSQL and Redis
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      # Disposable CI database only; nothing here can reach a real one.
+      PG_ADMIN: postgres://postgres:ci-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Start a throw-away PostgreSQL with durability off
+        # The suite creates and drops about ten databases a run, and each one
+        # forces a synchronous checkpoint. fsync is pointless for test data and
+        # made those checkpoints stall for seconds on slow disks. Never use
+        # these settings for a database that holds real data.
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci-only -p 5432:5432 postgres:17-alpine \
+            -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 2; done
+          docker exec pg psql -U postgres -c "CREATE DATABASE fb_tests"
+      - run: npm ci
+      - run: npm run build --workspace @frostbound/contracts
+      - name: Migrate the shared database
+        run: npx tsx apps/api/src/db/migrate.ts
+        env:
+          DATABASE_URL: ${{ env.PG_ADMIN }}
+      # TEST_DATABASE_URL has its own database: the Secret Santa test drops and
+      # recreates `players` there, which would break the persistence tests.
+      - run: npm test --workspace @frostbound/api
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/fb_tests
+          RECEIPTS_TEST_ADMIN_URL: ${{ env.PG_ADMIN }}
+          DATABASE_URL_POOLED: ${{ env.PG_ADMIN }}
+          TEST_REDIS_URL: redis://127.0.0.1:6379

@@ -1,0 +1,26 @@
+# Example of how the API is meant to run. Copy, fill in real values through
+# your secret store, and keep it out of version control. Nothing here is a
+# working credential.
+services:
+  api:
+    image: frostbound-api
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    ports: ["127.0.0.1:3001:3001"]   # only the reverse proxy reaches it
+    env_file: [./api.env]            # supplied by your secret store, not Git
+    depends_on: [redis]
+    restart: unless-stopped
+    # The API drains on SIGTERM for up to 15 s (apps/api/src/main.ts).
+    stop_grace_period: 20s
+    mem_limit: 512m
+    pids_limit: 200
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set it}", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["6379"]                 # never published to the host
+    mem_limit: 128m
