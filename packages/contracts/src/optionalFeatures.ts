@@ -26,12 +26,6 @@ export interface PostOfficeMessage {
   createdAt: ISODateTime;
 }
 
-export interface SecretSantaAssignment {
-  optedIn: boolean;
-  recipientPlayerId: PlayerId | null;
-  drawAt: ISODateTime | null;
-}
-
 export interface PostOfficeMessageReport {
   id: string;
   messageId: string;

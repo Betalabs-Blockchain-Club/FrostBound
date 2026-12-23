@@ -18,3 +18,6 @@ secrets/
 contracts/artifacts/
 contracts/cache/
 contracts/types/
+
+# Polyfork kit source modules: licensed for use, not for redistribution (see docs/licences)
+apps/web/polyfork-source/

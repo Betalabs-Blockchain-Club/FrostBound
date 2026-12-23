@@ -14,6 +14,30 @@ export interface PlayerSessionResolver {
 }
 
 /**
+ * Whether the stand-in sign-in that trusts an `X-Dev-Player-Id` header may be
+ * used. It lets any caller act as any player, so it is on only for tests and
+ * for a developer who asks for it by name; a server whose NODE_ENV is unset or
+ * mistyped does not get it.
+ */
+export function devHeaderAuthAllowed(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.NODE_ENV === "production") return false;
+  return (
+    env.NODE_ENV === "test" ||
+    env.NODE_ENV === "development" ||
+    env.ALLOW_DEV_AUTH === "true"
+  );
+}
+
+/** Refuses every request: the resolver used when real sign-in is missing. */
+export const DENY_ALL_RESOLVER: PlayerSessionResolver = {
+  async resolve() {
+    return null;
+  },
+};
+
+/**
  * In-memory session token registry for local development and automated tests.
  * Production auth (FB-07/FB-08) plugs into PlayerSessionResolver.
  */
@@ -36,7 +60,7 @@ export class InMemorySessionResolver implements PlayerSessionResolver {
     }
 
     // Optional explicit dev/test player header when ALLOW_DEV_HEADER_AUTH=true
-    if (process.env.NODE_ENV !== "production") {
+    if (devHeaderAuthAllowed()) {
       const devPlayerId = request.headers["x-dev-player-id"]?.toString().trim();
       if (devPlayerId && /^[A-Za-z0-9_-]{3,64}$/.test(devPlayerId)) {
         const eligibleHeader =

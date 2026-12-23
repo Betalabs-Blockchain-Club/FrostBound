@@ -56,6 +56,58 @@ describe("eligibility policy", () => {
     expect(policy.check(email).eligible).toBe(false);
   });
 
+  describe("exact-address domain exception", () => {
+    const withException = createEligibilityPolicy({
+      allowedDomains: ["college.edu"],
+      allowlist: ["snow@college.edu", "tester@gmail.com", "other@gmail.com"],
+      domainExceptions: ["Tester@Gmail.com"],
+    });
+
+    it("admits the named address when it is also on the allowlist", () => {
+      expect(withException.check(" TESTER@gmail.com ")).toEqual({
+        eligible: true,
+      });
+    });
+
+    it("keeps other addresses on the same domain out, even if allowlisted", () => {
+      expect(withException.check("other@gmail.com")).toEqual({
+        eligible: false,
+        reason: "domain_not_allowed",
+      });
+    });
+
+    it("still needs the allowlist for the named address", () => {
+      const unlisted = createEligibilityPolicy({
+        allowedDomains: ["college.edu"],
+        allowlist: ["snow@college.edu"],
+        domainExceptions: ["tester@gmail.com"],
+      });
+      expect(unlisted.check("tester@gmail.com")).toEqual({
+        eligible: false,
+        reason: "not_on_allowlist",
+      });
+    });
+
+    it.each([
+      "tester@gmail.com.evil.example",
+      "xtester@gmail.com",
+      "tester+1@gmail.com",
+      "tester@googlemail.com",
+    ])("does not widen to look-alike %s", (email) => {
+      expect(withException.check(email).eligible).toBe(false);
+    });
+
+    it("leaves college-domain checks unchanged", () => {
+      expect(withException.check("snow@college.edu")).toEqual({
+        eligible: true,
+      });
+      expect(withException.check("frost@college.edu")).toEqual({
+        eligible: false,
+        reason: "not_on_allowlist",
+      });
+    });
+  });
+
   it("fails closed when the allowlist is empty", () => {
     const empty = createEligibilityPolicy({
       allowedDomains: ["college.edu"],

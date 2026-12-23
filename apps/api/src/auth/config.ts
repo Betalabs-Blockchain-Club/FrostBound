@@ -27,6 +27,21 @@ export function loadAuthServiceFromEnv(
     .map((domain) => domain.trim())
     .filter(Boolean);
   const allowlistPath = env.AUTH_ALLOWLIST_PATH?.trim();
+  // Optional: exact addresses (for example one test Gmail account) that may skip
+  // the domain test. They still have to be on the allowlist file.
+  const domainExceptions = (env.AUTH_DOMAIN_EXCEPTION_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    domainExceptions.length > 10 ||
+    domainExceptions.some(
+      (email) => !/^[^\s@*?]+@[^\s@*?]+\.[^\s@*?]+$/.test(email),
+    )
+  )
+    throw new AuthConfigError(
+      "AUTH_DOMAIN_EXCEPTION_EMAILS must be at most 10 exact email addresses",
+    );
 
   // The Admin SDK trusts unsigned tokens when this is set.
   if (
@@ -66,6 +81,7 @@ export function loadAuthServiceFromEnv(
     createEligibilityPolicy({
       allowedDomains: domains,
       allowlist: parseAllowlist(text),
+      domainExceptions,
     });
   let allowlistText: string;
   try {
@@ -77,7 +93,11 @@ export function loadAuthServiceFromEnv(
   let current = policy(allowlistText);
 
   return {
-    verifier: createFirebaseTokenVerifier({ projectId, adminEmails }),
+    verifier: createFirebaseTokenVerifier({
+      projectId,
+      adminEmails,
+      production: env.NODE_ENV === "production",
+    }),
     eligibility: {
       // Read on every check, so adding or removing a participant needs no
       // restart. A file that cannot be read admits nobody.

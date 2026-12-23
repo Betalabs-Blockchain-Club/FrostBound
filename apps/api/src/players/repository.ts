@@ -151,6 +151,15 @@ export function createPostgresPlayerRepository(pool: Pool): PlayerRepository {
 
   return {
     async getOrCreate({ authUid, collegeEmail }, now) {
+      // Almost every call is for a player who already exists, and every API
+      // request makes one. Read them by the unique auth_uid first: an indexed
+      // lookup, with no write. Only a first sign-in reaches the checks below,
+      // which are unchanged.
+      const known = await pool.query<Parameters<typeof toRecord>[0]>(
+        "SELECT * FROM players WHERE auth_uid = $1",
+        [authUid],
+      );
+      if (known.rows[0]) return toRecord(known.rows[0]);
       const taken = await pool.query(
         `SELECT 1 FROM players
          WHERE lower(trim(college_email)) = lower(trim($2)) AND auth_uid <> $1

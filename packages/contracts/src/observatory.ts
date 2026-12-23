@@ -172,3 +172,43 @@ export const observatoryFixtures: readonly NormalizedChainTransaction[] = [
     updatedAt: "2026-11-24T10:21:00.000Z",
   },
 ];
+
+/**
+ * The Observatory's public feed: FrostBound's own purchase-receipt
+ * transactions on Polygon Amoy, read from the receipt publisher's records.
+ * It carries no player, email, wallet or item information.
+ */
+export type CommunityTransactionStatus = "pending" | "confirmed" | "failed";
+
+/** The only event types FrostBound records on chain today. */
+export type CommunityEventType = "purchase_receipts";
+
+export interface CommunityTransaction {
+  hash: string;
+  chainId: typeof POLYGON_AMOY_CHAIN_ID_NUM;
+  networkName: "Polygon Amoy Testnet";
+  eventType: CommunityEventType;
+  /** What was recorded, in public terms. */
+  description: string;
+  status: CommunityTransactionStatus;
+  /** When FrostBound sent the transaction. */
+  submittedAt: ISODateTime;
+  /** Set once the chain has confirmed it. */
+  confirmedAt: ISODateTime | null;
+  /** Set once the transaction is in a block. */
+  blockNumber: number | null;
+  purchaseReceipts: number;
+  refundReceipts: number;
+  /** Snowflakes in the purchases this transaction records. */
+  snowflakesRecorded: number;
+  explorerUrl: string;
+}
+
+export interface CommunityFeed {
+  items: CommunityTransaction[];
+  nextCursor: string | null;
+  /** False when the receipt records cannot be read (no database). */
+  available: boolean;
+  /** True while purchase receipts are being recorded. */
+  recording: boolean;
+}

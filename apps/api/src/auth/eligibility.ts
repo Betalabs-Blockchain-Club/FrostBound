@@ -5,6 +5,11 @@
  *   1. their verified email is on one of the configured college domains, and
  *   2. their normalized email is on the explicit participant allowlist.
  *
+ * One narrow exception exists: an address named EXACTLY in `domainExceptions`
+ * skips only test 1 (the domain). It must still be on the allowlist, so an
+ * exception never admits anyone the allowlist does not list, and no domain,
+ * pattern or other address on that domain is ever widened.
+ *
  * The allowlist lives only in server memory. Nothing in this module returns
  * allowlist contents, sizes or near-matches to callers, so API responses can
  * only ever reveal the caller's own eligibility.
@@ -45,11 +50,16 @@ export function parseAllowlist(text: string): string[] {
 export function createEligibilityPolicy(options: {
   allowedDomains: readonly string[];
   allowlist: readonly string[];
+  /** Exact addresses that may skip the domain test (still need the allowlist). */
+  domainExceptions?: readonly string[];
 }): EligibilityPolicy {
   const domains = new Set(
     options.allowedDomains.map((domain) => normalizeEmail(domain)),
   );
   const allowlist = new Set(options.allowlist.map(normalizeEmail));
+  const exceptions = new Set(
+    (options.domainExceptions ?? []).map(normalizeEmail),
+  );
 
   return {
     check(email) {
@@ -57,7 +67,8 @@ export function createEligibilityPolicy(options: {
       const domain = domainOf(normalized);
       // Exact domain match only: "evilcollege.edu" and
       // "college.edu.example.com" must not pass for "college.edu".
-      if (!domain || !domains.has(domain))
+      if (!domain) return { eligible: false, reason: "domain_not_allowed" };
+      if (!domains.has(domain) && !exceptions.has(normalized))
         return { eligible: false, reason: "domain_not_allowed" };
       if (!allowlist.has(normalized))
         return { eligible: false, reason: "not_on_allowlist" };

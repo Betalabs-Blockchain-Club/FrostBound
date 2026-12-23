@@ -3,6 +3,14 @@ import {
   type OptionalFeatureFlags,
 } from "@frostbound/contracts";
 
+/** Every implemented place is open from Level 1; no setting closes one. */
+const OPEN_PLACES = {
+  postOffice: true,
+  secretSanta: true,
+  kitchen: true,
+  cottageVisiting: true,
+} as const;
+
 function isEnabled(value: string | undefined): boolean {
   return value?.trim().toLowerCase() === "true";
 }
@@ -11,10 +19,7 @@ export function loadOptionalFeaturesFromEnv(
   env: NodeJS.ProcessEnv,
 ): OptionalFeatureFlags {
   return {
-    postOffice: isEnabled(env.POST_OFFICE_ENABLED),
-    secretSanta: isEnabled(env.SECRET_SANTA_ENABLED),
-    kitchen: isEnabled(env.KITCHEN_ENABLED),
-    cottageVisiting: isEnabled(env.COTTAGE_VISITING_ENABLED),
+    ...OPEN_PLACES,
     chainIndexer: isEnabled(env.CHAIN_INDEXER_ENABLED),
   };
 }
@@ -24,6 +29,7 @@ export function normalizeOptionalFeatures(
 ): OptionalFeatureFlags {
   return {
     ...DISABLED_OPTIONAL_FEATURES,
+    ...OPEN_PLACES,
     ...overrides,
   };
 }

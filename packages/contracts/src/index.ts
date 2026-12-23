@@ -10,6 +10,7 @@ export * from "./village.js";
 export * from "./cottage.js";
 export * from "./community.js";
 export * from "./optionalFeatures.js";
+export * from "./secretSanta.js";
 
 export type ISODateTime = string;
 export type PlayerId = string;

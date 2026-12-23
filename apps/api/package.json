@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
     "db:migrate": "node --import tsx src/db/migrate.ts",
+    "db:staging:verify": "node --import tsx scripts/staging.ts verify",
+    "db:staging:migrate": "node --import tsx scripts/staging.ts migrate",
+    "db:staging:seed": "node --import tsx scripts/staging.ts seed",
+    "db:staging:reset": "node --import tsx scripts/staging.ts reset",
     "receipts:run": "node --import tsx src/jobs/receipts.ts",
     "db:smoke": "node --import tsx src/db/persistenceSmoke.ts",
     "db:grant-test-snowflakes": "node --env-file=../../.env --import tsx scripts/grant-test-snowflakes.ts",
@@ -22,6 +26,7 @@
     "firebase-admin": "^14.6.0",
     "jose": "^6.1.0",
     "pg": "^8.23.1",
+    "redis": "^5.12.5",
     "viem": "^2.58.6"
   },
   "devDependencies": {

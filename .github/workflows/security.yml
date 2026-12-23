@@ -1,0 +1,98 @@
+name: Security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1" # weekly: new advisories appear without a code change
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Fails on any high or critical advisory in what ships. Known, reviewed
+      # exceptions are listed in docs/security/advisories.md and must be
+      # unreachable; the list is checked by scripts/audit-gate.mjs.
+      - run: node scripts/audit-gate.mjs
+      - run: npm audit signatures
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks over the full history
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 \
+            detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          semgrep scan --error --metrics=off
+          --config p/typescript --config p/nodejs --config p/security-audit --config p/jwt
+          --exclude node_modules --exclude dist --exclude "*.test.ts" --exclude "*.test.tsx"
+          --exclude polyfork-source apps/api/src apps/web/src packages
+  config:
+    name: Production configuration fails closed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @frostbound/contracts
+      - run: npx vitest run src/config src/security
+        working-directory: apps/api
+  database-and-redis:
+    name: Audit log, Secret Santa and shared limits against real services
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @frostbound/contracts
+      # One file at a time: the Secret Santa test recreates its tables.
+      - run: npx vitest run --no-file-parallelism src/modules/admin src/modules/secret-santa src/security
+        working-directory: apps/api
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres
+          TEST_REDIS_URL: redis://127.0.0.1:6379
+  image:
+    name: API image builds and refuses an unsafe configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.api -t frostbound-api .
+      - run: |
+          set +e
+          docker run --rm --read-only --cap-drop ALL frostbound-api > out.txt 2>&1
+          test $? -ne 0 && grep -q "Unsafe production configuration" out.txt

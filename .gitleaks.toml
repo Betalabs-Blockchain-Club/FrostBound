@@ -1,0 +1,13 @@
+title = "FrostBound"
+[extend]
+useDefault = true
+
+# Fixtures that are not secrets: the publicly known Hardhat test account #0 key
+# and made-up tokens in tests. Paths only: no rule is switched off globally.
+[[allowlists]]
+description = "test fixtures"
+paths = [
+  '''apps/api/src/modules/receipts/ageKey\.test\.ts''',
+  '''apps/web/src/features/chain/chain\.test\.ts''',
+  '''apps/api/src/modules/receipts/config\.test\.ts''',
+]
