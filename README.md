@@ -51,9 +51,10 @@ workspace development; the example environment file uses that base.
 The authenticated application includes community moderation, the shared tree,
 leaderboard/achievements, Purchase History and the transaction Observatory. The
 Post Office, Secret Santa, Kitchen and cottage-visiting destinations are
-feature-flagged and hidden by default. The live-indexer
-flag also defaults off; local Observatory data is deterministic fixture data,
-not live chain activity.
+feature-flagged and hidden by default. The Observatory is a public view of
+FrostBound's own purchase-receipt transactions on Polygon Amoy, read from the
+receipt publisher's records (never fixture data); it is empty or reports
+"not connected" when there is nothing real to show.
 
 Blockchain use is limited to public purchase receipts on Polygon Amoy
 (`80002`). Two accounts exist: the administrator's MetaMask (deploys and administers
