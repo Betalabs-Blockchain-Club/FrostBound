@@ -13,7 +13,6 @@ import type { OptionalFeatureFlags } from "@frostbound/contracts";
 import type { PostOfficeService } from "./service.js";
 
 const MODERATOR_ROLES = ["admin", "moderator"] as const;
-const ADMIN_ROLES = ["admin"] as const;
 
 export async function handlePostOfficeRoutes(
   ctx: RouteContext,
@@ -109,64 +108,6 @@ export async function handlePostOfficeRoutes(
     }
   }
 
-  if (url.pathname.startsWith("/v1/secret-santa/")) {
-    if (!deps.features.secretSanta) return false;
-    const player = await requireEligiblePlayer(request, deps.auth);
-    if (method === "GET" && url.pathname === "/v1/secret-santa/me") {
-      sendSuccess(response, requestId, {
-        assignment: deps.service.getSecretSantaAssignment(player.playerId),
-      });
-      return true;
-    }
-    if (method === "PUT" && url.pathname === "/v1/secret-santa/participation") {
-      const body = await readJsonBody(request);
-      if (
-        !body ||
-        typeof body !== "object" ||
-        Array.isArray(body) ||
-        Object.keys(body).some((key) => key !== "optedIn") ||
-        typeof (body as Record<string, unknown>).optedIn !== "boolean"
-      ) {
-        throw new ApiRouteError(
-          400,
-          "VALIDATION_ERROR",
-          "optedIn boolean is required",
-        );
-      }
-      const assignment = await deps.service.setSecretSantaOptIn(
-        player.playerId,
-        (body as { optedIn: boolean }).optedIn,
-      );
-      sendSuccess(response, requestId, { assignment });
-      return true;
-    }
-  }
-
-  if (method === "POST" && url.pathname === "/v1/admin/secret-santa/draw") {
-    if (!deps.features.secretSanta) return false;
-    const player = await requireEligiblePlayer(request, deps.auth);
-    requireStaffRole(player, ADMIN_ROLES);
-    const body = await readJsonBody(request);
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body) ||
-      Object.keys(body).some((key) => key !== "reason") ||
-      typeof (body as Record<string, unknown>).reason !== "string" ||
-      (body as { reason: string }).reason.trim().length < 3 ||
-      (body as { reason: string }).reason.trim().length > 500
-    ) {
-      throw new ApiRouteError(400, "VALIDATION_ERROR", "reason is required");
-    }
-    const result = await deps.service.drawSecretSanta(
-      player.playerId,
-      (body as { reason: string }).reason.trim(),
-      now,
-    );
-    sendSuccess(response, requestId, result);
-    return true;
-  }
-
   if (url.pathname === "/v1/admin/post-office/reports") {
     if (!deps.features.postOffice) return false;
     const player = await requireEligiblePlayer(request, deps.auth);
@@ -184,7 +125,7 @@ export async function handlePostOfficeRoutes(
     if (!deps.features.postOffice) return false;
     const player = await requireEligiblePlayer(request, deps.auth);
     requireStaffRole(player, MODERATOR_ROLES);
-    const result = deps.service.moderateMessage(
+    const result = await deps.service.moderateMessage(
       player.playerId,
       decodeURIComponent(messageModerationMatch[1]!),
       await readJsonBody(request),

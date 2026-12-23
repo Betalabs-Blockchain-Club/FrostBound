@@ -339,12 +339,22 @@ export class ReceiptPublisher {
         this.inFlight = null;
         return true;
       }
-      if (!wait || Date.now() >= deadline) return false;
+      if (!wait) return false;
+      if (Date.now() >= deadline) {
+        // One last look, read-only: a transaction mined while the last
+        // iteration was running must not wait for the next cycle. It never
+        // sends anything, so it adds at most one chain read and one record.
+        if (await this.settle(open, true)) {
+          this.inFlight = null;
+          return true;
+        }
+        return false;
+      }
       await sleep(this.options.pollMs);
     }
   }
 
-  private async settle(open: OutboxRow): Promise<boolean> {
+  private async settle(open: OutboxRow, lookOnly = false): Promise<boolean> {
     const hash = open.transactionHash;
     const mined = await this.chain.getTransaction(hash).catch(() => null);
     if (mined) {
@@ -380,7 +390,7 @@ export class ReceiptPublisher {
       );
       return true;
     }
-    if (used <= open.nonce) {
+    if (used <= open.nonce && !lookOnly) {
       // Same signed bytes, same hash: re-sending can only land it once.
       try {
         await this.signer.broadcast(open.rawTransaction);

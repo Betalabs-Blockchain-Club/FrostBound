@@ -4,7 +4,6 @@ import type {
   PlayerId,
   PostOfficeMessage,
   PostOfficeMessageReport,
-  SecretSantaAssignment,
 } from "@frostbound/contracts";
 import { ApiRouteError } from "../../http/router.js";
 import { AdminAuditService } from "../admin/audit.js";
@@ -50,10 +49,7 @@ export class PostOfficeService {
   >();
   private readonly blocksByPlayer = new Map<PlayerId, Set<PlayerId>>();
   private readonly messageReports: PostOfficeMessageReport[] = [];
-  private readonly optedInSantaPlayers = new Set<PlayerId>();
-  private readonly santaAssignments = new Map<PlayerId, PlayerId>();
   private readonly messageTimestampsBySender = new Map<PlayerId, number[]>();
-  private santaDrawAt: string | null = null;
 
   constructor(
     private readonly ledger: ResourceLedgerService,
@@ -189,8 +185,6 @@ export class PostOfficeService {
     const blocks = this.blocksByPlayer.get(playerId) ?? new Set<PlayerId>();
     blocks.add(targetPlayerId);
     this.blocksByPlayer.set(playerId, blocks);
-    this.santaAssignments.clear();
-    this.santaDrawAt = null;
     return [...blocks];
   }
 
@@ -198,121 +192,11 @@ export class PostOfficeService {
     const blocks = this.blocksByPlayer.get(playerId);
     blocks?.delete(targetPlayerId);
     if (blocks?.size === 0) this.blocksByPlayer.delete(playerId);
-    this.santaAssignments.clear();
-    this.santaDrawAt = null;
     return this.listBlocks(playerId);
   }
 
   listBlocks(playerId: PlayerId): PlayerId[] {
     return [...(this.blocksByPlayer.get(playerId) ?? new Set<PlayerId>())];
-  }
-
-  async setSecretSantaOptIn(
-    playerId: PlayerId,
-    optedIn: boolean,
-  ): Promise<SecretSantaAssignment> {
-    if (optedIn && !(await this.isActivePlayer(playerId))) {
-      throw new ApiRouteError(404, "PLAYER_NOT_FOUND", "Player not found");
-    }
-    if (optedIn) this.optedInSantaPlayers.add(playerId);
-    else this.optedInSantaPlayers.delete(playerId);
-    this.santaAssignments.clear();
-    this.santaDrawAt = null;
-    return this.getSecretSantaAssignment(playerId);
-  }
-
-  getSecretSantaAssignment(playerId: PlayerId): SecretSantaAssignment {
-    const optedIn = this.optedInSantaPlayers.has(playerId);
-    return {
-      optedIn,
-      recipientPlayerId: optedIn
-        ? (this.santaAssignments.get(playerId) ?? null)
-        : null,
-      drawAt: optedIn ? this.santaDrawAt : null,
-    };
-  }
-
-  async drawSecretSanta(
-    actorId: PlayerId,
-    reason: string,
-    now: Date = new Date(),
-  ): Promise<{ participantCount: number; audit: AdminAuditEvent }> {
-    const participants = (
-      await Promise.all(
-        [...this.optedInSantaPlayers].map(async (playerId) => ({
-          playerId,
-          active: await this.isActivePlayer(playerId),
-        })),
-      )
-    )
-      .filter((entry) => entry.active)
-      .map((entry) => entry.playerId);
-    if (participants.length < 2) {
-      throw new ApiRouteError(
-        409,
-        "NOT_ENOUGH_PARTICIPANTS",
-        "At least two participants must opt in before a draw",
-      );
-    }
-    if (participants.length > 200) {
-      throw new ApiRouteError(
-        409,
-        "TOO_MANY_PARTICIPANTS",
-        "The current draw limit is 200 participants",
-      );
-    }
-    this.santaAssignments.clear();
-    this.santaDrawAt = null;
-    const shuffled = this.shuffle(participants);
-    const candidateMap = new Map(
-      shuffled.map((giver) => [
-        giver,
-        this.shuffle(
-          shuffled.filter(
-            (recipient) =>
-              recipient !== giver &&
-              !this.isBlocked(giver, recipient) &&
-              !this.isBlocked(recipient, giver),
-          ),
-        ),
-      ]),
-    );
-    const giverByRecipient = new Map<PlayerId, PlayerId>();
-    const assign = (giver: PlayerId, visited: Set<PlayerId>): boolean => {
-      for (const recipient of candidateMap.get(giver) ?? []) {
-        if (visited.has(recipient)) continue;
-        visited.add(recipient);
-        const currentGiver = giverByRecipient.get(recipient);
-        if (!currentGiver || assign(currentGiver, visited)) {
-          giverByRecipient.set(recipient, giver);
-          return true;
-        }
-      }
-      return false;
-    };
-    for (const giver of shuffled) {
-      if (!assign(giver, new Set<PlayerId>())) {
-        throw new ApiRouteError(
-          409,
-          "NO_VALID_MATCHING",
-          "No assignment satisfies all participant blocks; update participation or blocks",
-        );
-      }
-    }
-
-    this.santaAssignments.clear();
-    for (const [recipient, giver] of giverByRecipient) {
-      this.santaAssignments.set(giver, recipient);
-    }
-    this.santaDrawAt = now.toISOString();
-    const audit = this.audit.recordAction(
-      actorId,
-      "secret_santa_draw",
-      `participants:${participants.length}`,
-      reason,
-      this.santaDrawAt,
-    );
-    return { participantCount: participants.length, audit };
   }
 
   reportMessage(
@@ -406,12 +290,12 @@ export class PostOfficeService {
       .map((report) => ({ ...report }));
   }
 
-  moderateMessage(
+  async moderateMessage(
     actorId: PlayerId,
     reportId: string,
     body: unknown,
     now: Date = new Date(),
-  ): { report: PostOfficeMessageReport; audit: AdminAuditEvent } {
+  ): Promise<{ report: PostOfficeMessageReport; audit: AdminAuditEvent }> {
     const input = recordBody(body);
     if (Object.keys(input).some((key) => !["action", "reason"].includes(key))) {
       throw new ApiRouteError(
@@ -443,20 +327,25 @@ export class PostOfficeService {
     );
     if (!report)
       throw new ApiRouteError(404, "REPORT_NOT_FOUND", "Open report not found");
-    if (input.action === "remove") {
-      const message = this.messages.find(
-        (candidate) => candidate.id === report.messageId,
-      );
-      if (message) message.removed = true;
-    }
-    report.status = input.action === "dismiss" ? "dismissed" : "resolved";
-    report.resolvedAt = now.toISOString();
-    const audit = this.audit.recordAction(
-      actorId,
-      `post_office_${input.action}`,
-      `message:${report.messageId}`,
-      input.reason.trim(),
-      now.toISOString(),
+    // The audit row is stored first; if that fails nothing below runs.
+    const { audit } = await this.audit.audited(
+      {
+        actorId,
+        action: `post_office_${input.action}`,
+        target: `message:${report.messageId}`,
+        reason: input.reason.trim(),
+        timestamp: now.toISOString(),
+      },
+      () => {
+        if (input.action === "remove") {
+          const message = this.messages.find(
+            (candidate) => candidate.id === report.messageId,
+          );
+          if (message) message.removed = true;
+        }
+        report.status = input.action === "dismiss" ? "dismissed" : "resolved";
+        report.resolvedAt = now.toISOString();
+      },
     );
     return { report: { ...report }, audit };
   }

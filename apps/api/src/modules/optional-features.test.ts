@@ -228,50 +228,53 @@ describe("optional community modules", () => {
     ).toBe(404);
   });
 
-  it("matches opted-in Secret Santa participants without self or blocked pairs", async () => {
-    await request("/v1/secret-santa/participation", "token_alice", {
-      method: "PUT",
-      body: JSON.stringify({ optedIn: true }),
+  it("pairs Secret Santa participants two by two, never self or blocked", async () => {
+    const post = (path: string, token: string, body: unknown = {}) =>
+      request(path, token, { method: "POST", body: JSON.stringify(body) });
+    expect(
+      (
+        await post("/v1/admin/secret-santa/registration", "token_admin", {
+          open: true,
+          reason: "Open the exchange",
+        })
+      ).status,
+    ).toBe(200);
+    for (const token of ["alice", "bob", "cara", "drew"])
+      expect(
+        (await post("/v1/secret-santa/join", `token_${token}`)).status,
+      ).toBe(200);
+    await post("/v1/admin/secret-santa/registration", "token_admin", {
+      open: false,
+      reason: "Close the exchange",
     });
-    await request("/v1/secret-santa/participation", "token_bob", {
-      method: "PUT",
-      body: JSON.stringify({ optedIn: true }),
+    const paired = await post("/v1/admin/secret-santa/pair", "token_admin", {
+      reason: "Organizer approved the pairing",
     });
-    await request("/v1/secret-santa/participation", "token_cara", {
-      method: "PUT",
-      body: JSON.stringify({ optedIn: true }),
-    });
-    await request("/v1/secret-santa/participation", "token_drew", {
-      method: "PUT",
-      body: JSON.stringify({ optedIn: true }),
-    });
-    const draw = await request("/v1/admin/secret-santa/draw", "token_admin", {
-      method: "POST",
-      body: JSON.stringify({ reason: "Organizer approved the draw" }),
-    });
-    expect(draw.status).toBe(200);
-    expect((await draw.json()).data.participantCount).toBe(4);
+    expect(paired.status).toBe(200);
+    expect((await paired.json()).data.created).toBe(2);
 
-    const assignments = [];
-    for (const [token, playerId] of [
-      ["token_alice", "player_alice"],
-      ["token_bob", "player_bob"],
-      ["token_cara", "player_cara"],
-      ["token_drew", "player_drew"],
-    ]) {
-      const response = await request("/v1/secret-santa/me", token);
-      const assignment = (await response.json()).data.assignment as {
-        recipientPlayerId: string;
-      };
-      expect(assignment.recipientPlayerId).not.toBe(playerId);
-      if (token === "token_alice")
-        expect(assignment.recipientPlayerId).not.toBe("player_bob");
-      assignments.push(assignment.recipientPlayerId);
+    const partners = new Map<string, string>();
+    for (const token of ["alice", "bob", "cara", "drew"]) {
+      const santa = (
+        await (await request("/v1/secret-santa/me", `token_${token}`)).json()
+      ).data.santa as { status: string; partner: { displayName: string } };
+      expect(santa.status).toBe("paired");
+      partners.set(token, santa.partner.displayName);
     }
-    expect(new Set(assignments).size).toBe(4);
-    expect((await request("/v1/secret-santa/me", "token_admin")).status).toBe(
-      200,
-    );
+    const names: Record<string, string> = {
+      alice: "Player 0",
+      bob: "Player 1",
+      cara: "Player 2",
+      drew: "Player 3",
+    };
+    for (const [token, partner] of partners) {
+      expect(partner).not.toBe(names[token]);
+      // Mutual: the partner's partner is the player.
+      const back = [...partners].find(([, name]) => name === names[token]);
+      expect(names[back![0]]).toBe(partner);
+    }
+    // alice blocked bob earlier in this file, so they are not put together.
+    expect(partners.get("alice")).not.toBe(names.bob);
   });
 
   it("debits only a fixed free kitchen contribution and exposes a public cottage projection", async () => {
@@ -336,42 +339,37 @@ describe("optional community modules", () => {
     expect(data).not.toHaveProperty("diary");
   });
 
-  it("keeps optional routes hidden and unavailable unless explicitly enabled", async () => {
-    const disabled = createApiServer({
+  it("opens every implemented place from the start, with no setting to close one", async () => {
+    const open = createApiServer({
       auth,
       optionalFeatures: { chainIndexer: true },
     });
-    await new Promise<void>((resolve) => disabled.listen(0, resolve));
-    const address = disabled.address();
+    await new Promise<void>((resolve) => open.listen(0, resolve));
+    const address = open.address();
     if (!address || typeof address === "string")
-      throw new Error("Failed to bind disabled-feature server");
+      throw new Error("Failed to bind server");
     try {
-      const disabledUrl = `http://127.0.0.1:${address.port}`;
-      const flags = (await (await fetch(`${disabledUrl}/v1/features`)).json())
-        .data.optional;
+      const url = `http://127.0.0.1:${address.port}`;
+      const flags = (await (await fetch(`${url}/v1/features`)).json()).data
+        .optional;
       expect(flags).toEqual({
-        postOffice: false,
-        secretSanta: false,
-        kitchen: false,
-        cottageVisiting: false,
+        postOffice: true,
+        secretSanta: true,
+        kitchen: true,
+        cottageVisiting: true,
+        // The built-in indexer reads a stand-in chain, so it is never live.
         chainIndexer: false,
       });
-      expect(
-        (
-          await fetch(`${disabledUrl}/v1/post-office/messages`, {
-            headers: { authorization: "Bearer token_alice" },
-          })
-        ).status,
-      ).toBe(404);
-      expect(
-        (
-          await fetch(`${disabledUrl}/v1/kitchen`, {
-            headers: { authorization: "Bearer token_alice" },
-          })
-        ).status,
-      ).toBe(404);
+      for (const path of ["/v1/post-office/messages", "/v1/kitchen"])
+        expect(
+          (
+            await fetch(`${url}${path}`, {
+              headers: { authorization: "Bearer token_alice" },
+            })
+          ).status,
+        ).toBe(200);
     } finally {
-      await new Promise<void>((resolve) => disabled.close(() => resolve()));
+      await new Promise<void>((resolve) => open.close(() => resolve()));
     }
   });
 });

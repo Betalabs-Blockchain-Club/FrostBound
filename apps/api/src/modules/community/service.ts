@@ -242,17 +242,21 @@ export class CommunityService {
       );
 
     const action = input.action as ModerationAction;
-    if (action === "hide")
-      await this.wishes.setPublicWishHidden(report.targetId, true);
-    report.status = action === "dismiss" ? "dismissed" : "resolved";
-    report.resolvedAt = now.toISOString();
-
-    const audit = this.audit.recordAction(
-      actorId,
-      `moderation_${action}`,
-      `${report.targetType}:${report.targetId}`,
-      input.reason.trim(),
-      now.toISOString(),
+    // The audit row is stored first; if that fails nothing below runs.
+    const { audit } = await this.audit.audited(
+      {
+        actorId,
+        action: `moderation_${action}`,
+        target: `${report.targetType}:${report.targetId}`,
+        reason: input.reason.trim(),
+        timestamp: now.toISOString(),
+      },
+      async () => {
+        if (action === "hide")
+          await this.wishes.setPublicWishHidden(report.targetId, true);
+        report.status = action === "dismiss" ? "dismissed" : "resolved";
+        report.resolvedAt = now.toISOString();
+      },
     );
     return {
       item: {

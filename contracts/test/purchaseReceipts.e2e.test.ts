@@ -215,6 +215,9 @@ describe("purchase receipts end to end", { skip: !url }, () => {
     const api = createApiServer({
       databasePool: pool,
       auth,
+      // The test drives the administrator routes in bursts; the production
+      // default (10 a minute) is covered by the guard's own tests.
+      security: { chainAdminPerMinute: 100_000 },
       receipts: {
         recorder: createReceiptRecorder(
           "test-only-pseudonym-secret-0123456789",
@@ -662,6 +665,13 @@ describe("purchase receipts end to end", { skip: !url }, () => {
     assert.equal((await w.events()).length, 0);
     await w.track();
     let [row] = await w.rows();
+    // One miss is only noted: a stale node cannot undo a confirmation.
+    assert.equal(row.status, "confirming");
+    assert.notEqual(row.block_number, null);
+    // A second miss, one confirm-gap later, does undo it.
+    w.wait(6 * 60_000);
+    await w.track();
+    [row] = await w.rows();
     assert.equal(row.status, "confirming");
     assert.equal(row.block_number, null);
     assert.equal((await w.history())[0]!.receipt!.status, "pending");
@@ -669,6 +679,12 @@ describe("purchase receipts end to end", { skip: !url }, () => {
 
     // It does not come back: after the grace period it is pending again.
     w.wait(31 * 60_000);
+    // Un-confirming replaced the first note, so giving up needs a fresh pair of
+    // observations a confirm-gap apart.
+    await w.track();
+    [row] = await w.rows();
+    assert.equal(row.status, "confirming");
+    w.wait(6 * 60_000);
     await w.track();
     [row] = await w.rows();
     assert.equal(row.status, "queued");
@@ -693,6 +709,11 @@ describe("purchase receipts end to end", { skip: !url }, () => {
     assert.equal((await w.history())[0]!.receipt!.status, "confirmed");
 
     await testClient.revert({ id: before });
+    await w.track();
+    // One miss is only noted: a stale node cannot undo a confirmation.
+    assert.equal((await w.history())[0]!.receipt!.status, "confirmed");
+    // A second miss, one confirm-gap later, does undo it.
+    w.wait(6 * 60_000);
     await w.track();
     const entry = (await w.history())[0]!;
     assert.equal(entry.receipt!.status, "pending");
@@ -907,6 +928,7 @@ describe("purchase receipts end to end", { skip: !url }, () => {
       minConfirmations: 5,
       adminAddress: admin.toLowerCase(),
       publisherAddress: publisherWallet.account.address.toLowerCase(),
+      now: () => new Date(w.wait(0)),
     });
     /** A fresh publisher object, as after a restart: only the database remains. */
     const make = (
@@ -919,6 +941,9 @@ describe("purchase receipts end to end", { skip: !url }, () => {
         publishing,
         signer,
         publisherOptions(over),
+        // The tracker's clock: its writes are refused if the publisher stamps
+        // rows from a later one (the stale-write guard).
+        () => new Date(w.wait(0)),
       );
     const publisher = make();
     return { w, contract, publishing, publisher, publisherWallet, make };
@@ -1323,7 +1348,12 @@ describe("purchase receipts end to end", { skip: !url }, () => {
       `INSERT INTO player_balances (player_id, resource, quantity)
        VALUES ('player_alice', 'snowflakes', 100000)`,
     );
-    const api = createApiServer({ databasePool: pool, auth, receipts: setup });
+    const api = createApiServer({
+      databasePool: pool,
+      auth,
+      security: { chainAdminPerMinute: 100_000 },
+      receipts: setup,
+    });
     await api.ready;
     await new Promise<void>((done) => api.listen(0, done));
     const base = `http://localhost:${(api.address() as AddressInfo).port}`;

@@ -1,0 +1,224 @@
+/** Player and community levels over the real routes. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PlayerLevel, TreeState } from "@frostbound/contracts";
+import { InMemorySessionResolver } from "../middleware/auth.js";
+import { createInMemoryPlayerRepository } from "../players/repository.js";
+import { createApiServer } from "../server.js";
+import { ActivityService } from "./activities/service.js";
+import { COTTAGE_PRODUCTS } from "./market/cottageItems.js";
+import { ProgressionService } from "./progression/service.js";
+
+const auth = new InMemorySessionResolver();
+for (const [name, roles] of [
+  ["alice", []],
+  ["bob", []],
+  ["admin", ["admin"]],
+  ["mod", ["moderator"]],
+] as const)
+  auth.registerSession(`token_${name}`, {
+    playerId: `player_${name}`,
+    eligibilityStatus: "eligible",
+    accountStatus: "active",
+    roles: [...roles],
+  });
+
+const ids = ["player_alice", "player_bob"];
+const players = createInMemoryPlayerRepository(() => ids.shift()!);
+const activities = new ActivityService();
+const server = createApiServer({
+  auth,
+  activities,
+  players,
+  optionalFeatures: { cottageVisiting: true },
+});
+let base = "";
+
+beforeAll(async () => {
+  const now = "2026-12-01T00:00:00.000Z";
+  for (const name of ["alice", "bob"]) {
+    await players.getOrCreate(
+      { authUid: name, collegeEmail: `${name}@college.test` },
+      now,
+    );
+    await activities.ledger.credit({
+      playerId: `player_${name}`,
+      grants: [{ resource: "snowflakes", quantity: 2000 }],
+      sourceType: "admin_adjustment",
+      sourceId: "fixture",
+      reason: "Test fixture",
+      idempotencyKey: `fixture_${name}`,
+      timestamp: now,
+    });
+  }
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+});
+afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+async function call<T>(who: string, path: string, body?: unknown) {
+  const response = await fetch(`${base}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      authorization: `Bearer token_${who}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const json = (await response.json()) as { data: T };
+  return { status: response.status, data: json.data };
+}
+const level = async (who: string) =>
+  (await call<PlayerLevel>(who, "/v1/me/level")).data;
+const village = async () =>
+  (await call<TreeState>("alice", "/v1/community/level")).data;
+const balance = (who: string) =>
+  activities.ledger.getBalanceOf(`player_${who}`, "snowflakes");
+const buy = (who: string, itemId: string, key = `${who}_${itemId}`) =>
+  call<{ purchase: { sourcePurchaseId?: string } }>(
+    who,
+    "/v1/me/cottage/decoration-purchases",
+    {
+      itemId,
+      idempotencyKey: key,
+    },
+  );
+
+describe("levels from purchases", () => {
+  it("counts each settled purchase once, and only those", async () => {
+    expect(await level("alice")).toMatchObject({ level: 1, lifetimeSpent: 0 });
+    const item = COTTAGE_PRODUCTS[0]![0];
+    const before = balance("alice");
+    expect((await buy("alice", item)).status).toBe(200);
+    const price = before - balance("alice");
+    // The same request again, then the same item under a new key.
+    await buy("alice", item);
+    await buy("alice", item, "alice_second_try");
+    expect((await level("alice")).lifetimeSpent).toBe(price);
+    expect((await buy("alice", "no_such_item")).status).not.toBe(200);
+    expect((await level("alice")).lifetimeSpent).toBe(price);
+  });
+
+  it("does not count a purchase that could not be paid for", async () => {
+    await activities.ledger.debit({
+      playerId: "player_bob",
+      grants: [{ resource: "snowflakes", quantity: balance("bob") }],
+      sourceType: "admin_adjustment",
+      sourceId: "fixture",
+      reason: "Test fixture",
+      idempotencyKey: "empty_bob",
+      timestamp: "2026-12-01T00:00:00.000Z",
+    });
+    expect((await buy("bob", COTTAGE_PRODUCTS[0]![0])).status).toBe(409);
+    expect((await level("bob")).lifetimeSpent).toBe(0);
+  });
+
+  it("adds up spending, raises the village, and ranks by level", async () => {
+    let spent = (await level("alice")).lifetimeSpent;
+    for (const [id] of COTTAGE_PRODUCTS.slice(1)) {
+      const before = balance("alice");
+      expect((await buy("alice", id)).status, id).toBe(200);
+      spent += before - balance("alice");
+    }
+    const now = await level("alice");
+    expect(now.lifetimeSpent).toBe(spent);
+    expect(now.level).toBeGreaterThanOrEqual(3);
+    expect(spent % 10).toBe(0);
+    expect(await village()).toMatchObject({
+      eligiblePlayers: 2,
+      communityLevel: now.level + 1,
+    });
+    const board = await call<{
+      entries: { playerId: string; level: number; lifetimeSpent: number }[];
+    }>("bob", "/v1/leaderboards");
+    expect(board.data.entries.map((e) => e.playerId)).toEqual([
+      "player_alice",
+      "player_bob",
+    ]);
+    expect(board.data.entries[0]).toMatchObject({ lifetimeSpent: spent });
+  });
+
+  it("drops players who stop being eligible, and takes them back", async () => {
+    const before = await village();
+    await players.update(
+      "player_alice",
+      { accountStatus: "suspended" },
+      "2026-12-02T00:00:00.000Z",
+    );
+    expect(await village()).toMatchObject({
+      eligiblePlayers: 1,
+      communityLevel: 1,
+    });
+    await players.update(
+      "player_alice",
+      { accountStatus: "active" },
+      "2026-12-03T00:00:00.000Z",
+    );
+    expect((await village()).communityLevel).toBe(before.communityLevel);
+  });
+
+  it("refunds once, by an admin, with a reason, and takes the item back", async () => {
+    const [id] = COTTAGE_PRODUCTS[0]!;
+    const spent = (await level("alice")).lifetimeSpent;
+    const held = balance("alice");
+    const body = {
+      playerId: "player_alice",
+      sourcePurchaseId: "",
+      reason: "Bought by mistake",
+    };
+    body.sourcePurchaseId = (
+      await call<{
+        purchases: { itemId: string; sourcePurchaseId: string }[];
+      }>("admin", "/v1/admin/purchases?playerId=player_alice")
+    ).data.purchases.find((p) => p.itemId === id)!.sourcePurchaseId;
+    expect((await call("alice", "/v1/admin/refunds", body)).status).toBe(403);
+    expect((await call("mod", "/v1/admin/refunds", body)).status).toBe(403);
+    expect(
+      (await call("admin", "/v1/admin/refunds", { ...body, reason: "" }))
+        .status,
+    ).toBe(400);
+    const refund = await call<{ refunded: number }>(
+      "admin",
+      "/v1/admin/refunds",
+      body,
+    );
+    expect(refund.status).toBe(200);
+    expect((await call("admin", "/v1/admin/refunds", body)).status).toBe(409);
+    const { refunded } = refund.data;
+    expect(balance("alice")).toBe(held + refunded);
+    expect((await level("alice")).lifetimeSpent).toBe(spent - refunded);
+    const owned = await call<{ ownedItems: { itemId: string }[] }>(
+      "alice",
+      "/v1/inventory",
+    );
+    expect(owned.data.ownedItems.some((i) => i.itemId === id)).toBe(false);
+  });
+});
+
+describe("village stage", () => {
+  it("moves through all four stages as players spend", async () => {
+    const spent = new Map<string, number>();
+    const progression = new ProgressionService(
+      new ActivityService(),
+      undefined,
+      undefined,
+      undefined,
+      async () =>
+        Array.from({ length: 10 }, (_, i) => ({
+          playerId: `p${i}`,
+          lifetimeSpent: spent.get(`p${i}`) ?? 0,
+        })),
+    );
+    const raise = (count: number, amount: number) => {
+      for (let i = 0; i < count; i++) spent.set(`p${i}`, amount);
+    };
+    const stage = async () => (await progression.getTreeState()).currentStage;
+    expect(await stage()).toBe(1);
+    raise(5, 100);
+    expect(await stage()).toBe(2);
+    raise(7, 300);
+    expect(await stage()).toBe(3);
+    raise(6, 1300);
+    expect(await stage()).toBe(4);
+    expect((await progression.getTreeState()).nextMilestone).toBeNull();
+  });
+});

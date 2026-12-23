@@ -15,6 +15,7 @@ import type { MinedTransaction, ReceiptChain } from "./chain.js";
 import type { PreparedTransaction, ReceiptSigner } from "./publisher.js";
 import { createReceiptRecorder } from "./recorder.js";
 import { ReceiptStore, type ReceiptRow } from "./store.js";
+import { dropDatabaseWhenIdle } from "../../test-support/dropDatabase.js";
 
 export const CONTRACT = `0x${"c1".repeat(20)}`;
 export const SENDER = `0x${"a2".repeat(20)}`;
@@ -66,7 +67,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     store: () => new ReceiptStore(open()),
     async drop() {
       await Promise.all(pools.map((pool) => pool.end().catch(() => undefined)));
-      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await dropDatabaseWhenIdle(admin, name);
       await admin.end();
     },
   };

@@ -1,7 +1,11 @@
-import { EVENT_FEATURES } from "@frostbound/contracts";
 import { GameSettingsService } from "./modules/game/settings.js";
 import { handleGameRoutes } from "./modules/game/routes.js";
 import { createServer, type Server } from "node:http";
+import {
+  applySecurityHeaders,
+  createGuard,
+  type GuardOptions,
+} from "./security/guard.js";
 import type { AuthSession } from "@frostbound/contracts";
 import type { OptionalFeatureFlags } from "@frostbound/contracts";
 import { authenticateRequest, type AuthService } from "./auth/session.js";
@@ -47,6 +51,10 @@ import { MarketService } from "./modules/market/service.js";
 import { handleObservatoryRoutes } from "./modules/observatory/routes.js";
 import { ObservatoryService } from "./modules/observatory/service.js";
 import { handlePostOfficeRoutes } from "./modules/post-office/routes.js";
+import { PostgresSantaRepository } from "./modules/secret-santa/postgres.js";
+import { InMemorySantaRepository } from "./modules/secret-santa/repository.js";
+import { handleSecretSantaRoutes } from "./modules/secret-santa/routes.js";
+import { SecretSantaService } from "./modules/secret-santa/service.js";
 import { PostOfficeService } from "./modules/post-office/service.js";
 import { handleProgressionRoutes } from "./modules/progression/routes.js";
 import { ProgressionService } from "./modules/progression/service.js";
@@ -63,9 +71,10 @@ import {
   receiptsFromEnv,
   type ReceiptsSetup,
 } from "./modules/receipts/config.js";
+import { exclusivePass } from "./modules/receipts/coordination.js";
 import { handleReceiptRoutes } from "./modules/receipts/routes.js";
 import { ReceiptService } from "./modules/receipts/service.js";
-import { exclusivePass } from "./modules/receipts/coordination.js";
+import { ReceiptStore } from "./modules/receipts/store.js";
 import { wardrobeItemByInventoryId } from "@frostbound/contracts";
 import { handleVisitorRoutes } from "./modules/visitors/routes.js";
 import { HttpError } from "./http.js";
@@ -114,10 +123,13 @@ export interface ApiServerDeps {
   community?: CommunityService | undefined;
   adminAudit?: AdminAuditService | undefined;
   postOffice?: PostOfficeService | undefined;
+  secretSanta?: SecretSantaService | undefined;
   kitchen?: KitchenService | undefined;
   optionalFeatures?: Partial<OptionalFeatureFlags> | undefined;
   villageState?: VillageStateService | undefined;
   now?: (() => Date) | undefined;
+  /** Rate, concurrency and proxy limits; the defaults suit production. */
+  security?: GuardOptions | undefined;
 }
 
 export type FrostBoundApiServer = Server & { ready: Promise<void> };
@@ -131,7 +143,8 @@ function applyCors(
 
   if (!allowedOrigin || origin !== allowedOrigin) return;
 
-  response.setHeader("access-control-allow-origin", origin);
+  // The configured value, not the request's: they are equal here.
+  response.setHeader("access-control-allow-origin", allowedOrigin);
   response.setHeader("vary", "Origin");
   response.setHeader(
     "access-control-allow-headers",
@@ -240,7 +253,15 @@ async function handlePlayerRoutes(
 }
 
 export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
-  const auth = deps.auth ?? new InMemorySessionResolver();
+  const hsts = (deps.env ?? process.env).NODE_ENV === "production";
+  const guard = createGuard({
+    hsts,
+    trustedProxies: Number((deps.env ?? process.env).TRUST_PROXY_HOPS || 0),
+    ...deps.security,
+  });
+  // Every gameplay route authenticates through this, so each signed-in
+  // player is rate limited in one place.
+  const auth = guard.protect(deps.auth ?? new InMemorySessionResolver());
   const ledger = new ResourceLedgerService(deps.databasePool);
   const activities =
     deps.activities ??
@@ -360,7 +381,7 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
     deps.adminAudit ??
     deps.community?.audit ??
     deps.postOffice?.audit ??
-    new AdminAuditService();
+    new AdminAuditService(deps.databasePool);
   const community = deps.community ?? new CommunityService(wishes, adminAudit);
   const postOffice =
     deps.postOffice ??
@@ -376,6 +397,26 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       },
       adminAudit,
     );
+  const secretSanta =
+    deps.secretSanta ??
+    new SecretSantaService({
+      repository: deps.databasePool
+        ? new PostgresSantaRepository(deps.databasePool)
+        : new InMemorySantaRepository(),
+      profileOf: async (playerId) => {
+        const record = await deps.players?.findById(playerId);
+        return record &&
+          record.accountStatus === "active" &&
+          record.onboardingCompletedAt
+          ? { displayName: record.displayName, avatarId: record.avatarId }
+          : undefined;
+      },
+      // People who blocked each other are not put together.
+      canPair: (a, b) =>
+        !postOffice.listBlocks(a).includes(b) &&
+        !postOffice.listBlocks(b).includes(a),
+      audit: adminAudit,
+    });
   const kitchen = deps.kitchen ?? new KitchenService(activities.ledger);
   const indexer =
     deps.indexer ?? new ChainIndexerService(new MockAmoyRpcClient());
@@ -389,260 +430,327 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       Boolean(deps.indexer) &&
       indexer.getHealth().enabled,
   };
-  // Events follow an administrator's schedule when one is set.
   const optionalFeatures = { ...configured };
-  for (const feature of EVENT_FEATURES)
-    Object.defineProperty(optionalFeatures, feature, {
-      enumerable: true,
-      get: () => game.eventLive(feature, Boolean(configured[feature])),
-    });
   progression.stageOverride = () => game.get().stage?.stage ?? null;
   market.adjust = (item) => game.item(item);
   activities.catalogue.overrides = () => game.get();
-  const observatory = deps.observatory ?? new ObservatoryService(indexer);
+  // The Observatory reads the receipt publisher's own records, never the
+  // stand-in indexer above.
+  const observatory =
+    deps.observatory ??
+    new ObservatoryService(
+      deps.databasePool ? new ReceiptStore(deps.databasePool) : undefined,
+      () => receipts.recording,
+    );
 
-  const server = createServer((request, response) => {
-    void (async () => {
-      const requestId = requestIdFor(request);
-      response.setHeader("x-request-id", requestId);
-      applyCors(request, response, deps.allowedOrigin);
+  const server = createServer(
+    {
+      // Slow or oversized requests are cut off rather than held open.
+      maxHeaderSize: 16 * 1024,
+      headersTimeout: 15_000,
+      requestTimeout: 30_000,
+      keepAliveTimeout: 5_000,
+    },
+    (request, response) => {
+      void (async () => {
+        const requestId = requestIdFor(request);
+        response.setHeader("x-request-id", requestId);
+        applySecurityHeaders(response, hsts);
+        applyCors(request, response, deps.allowedOrigin);
+        let admitted: { release: () => void } | undefined;
 
-      try {
-        if (request.method === "OPTIONS") {
-          response.writeHead(204);
-          response.end();
-          return;
-        }
+        try {
+          if (request.method === "OPTIONS") {
+            response.writeHead(204);
+            response.end();
+            return;
+          }
+          admitted = await guard.admit(request, response);
+          response.once("close", admitted.release);
 
-        if (request.url?.startsWith("/v1/")) {
-          response.setHeader("cache-control", "no-store");
-        }
+          if (request.url?.startsWith("/v1/")) {
+            response.setHeader("cache-control", "no-store");
+          }
 
-        const url = new URL(
-          request.url ?? "/",
-          `http://${request.headers.host ?? "localhost"}`,
-        );
+          const url = new URL(
+            request.url ?? "/",
+            `http://${request.headers.host ?? "localhost"}`,
+          );
 
-        if (request.method === "GET" && url.pathname === "/health") {
-          sendSuccess(response, requestId, { status: "ok" });
-          return;
-        }
+          if (request.method === "GET" && url.pathname === "/health") {
+            sendSuccess(response, requestId, { status: "ok" });
+            return;
+          }
+          // Readiness: also proves the database answers. A restart or load
+          // balancer can use this; /health stays a cheap liveness check.
+          if (request.method === "GET" && url.pathname === "/health/ready") {
+            try {
+              await Promise.race([
+                deps.databasePool?.query("SELECT 1"),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("timeout")), 2000).unref(),
+                ),
+              ]);
+            } catch {
+              throw new ApiRouteError(
+                503,
+                "NOT_READY",
+                "The database is not answering",
+              );
+            }
+            sendSuccess(response, requestId, { status: "ready" });
+            return;
+          }
 
-        // Player authentication, onboarding and profile routes.
-        const playerResult = await handlePlayerRoutes(request, deps);
+          // Player authentication, onboarding and profile routes.
+          const playerResult = await handlePlayerRoutes(request, deps);
 
-        if (playerResult !== null) {
-          sendSuccess(response, requestId, playerResult);
-          return;
-        }
+          if (playerResult !== null) {
+            sendSuccess(response, requestId, playerResult);
+            return;
+          }
 
-        // Gameplay routes.
-        const ctx = { request, response, requestId, url };
+          // Gameplay routes.
+          const ctx = { request, response, requestId, url };
 
-        if (handleFeatureRoutes(ctx, optionalFeatures)) {
-          return;
-        }
+          if (handleFeatureRoutes(ctx, optionalFeatures)) {
+            return;
+          }
 
-        if (
-          await handleGameRoutes(ctx, {
-            settings: game,
-            auth,
-            progression,
-            market,
-            eventDefaults: configured as unknown as Record<string, boolean>,
-          })
-        ) {
-          return;
-        }
-        if (await handleVillageRoutes(ctx, villageState)) {
-          return;
-        }
+          if (
+            await handleGameRoutes(ctx, {
+              settings: game,
+              auth,
+              progression,
+              market,
+            })
+          ) {
+            return;
+          }
+          if (await handleVillageRoutes(ctx, villageState)) {
+            return;
+          }
 
-        if (
-          await handleInventoryRoutes(ctx, {
-            inventory,
-            activities,
-            auth,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleInventoryRoutes(ctx, {
+              inventory,
+              activities,
+              auth,
+            })
+          ) {
+            return;
+          }
 
-        if (await handleAvatarRoutes(ctx, { avatar, auth })) return;
-        if (
-          await handleCottageRoutes(ctx, {
-            cottage,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (await handleAvatarRoutes(ctx, { avatar, auth })) return;
+          if (
+            await handleCottageRoutes(ctx, {
+              cottage,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (await handleDiaryRoutes(ctx, { diary, auth, now: deps.now })) {
-          return;
-        }
+          if (await handleDiaryRoutes(ctx, { diary, auth, now: deps.now })) {
+            return;
+          }
 
-        if (await handleWishesRoutes(ctx, { wishes, auth, now: deps.now })) {
-          return;
-        }
+          if (await handleWishesRoutes(ctx, { wishes, auth, now: deps.now })) {
+            return;
+          }
 
-        if (
-          await handleCommunityRoutes(ctx, {
-            community,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleCommunityRoutes(ctx, {
+              community,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handlePostOfficeRoutes(ctx, {
-            service: postOffice,
-            auth,
-            features: optionalFeatures,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handlePostOfficeRoutes(ctx, {
+              service: postOffice,
+              auth,
+              features: optionalFeatures,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleKitchenRoutes(ctx, {
-            kitchen,
-            auth,
-            features: optionalFeatures,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleSecretSantaRoutes(ctx, {
+              service: secretSanta,
+              auth,
+              features: optionalFeatures,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleVisitorRoutes(ctx, {
-            auth,
-            players: deps.players,
-            cottage,
-            features: optionalFeatures,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleKitchenRoutes(ctx, {
+              kitchen,
+              auth,
+              features: optionalFeatures,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleReceiptRoutes(ctx, {
-            receipts,
-            publishing: receiptSetup.publishing,
-            auth,
-            audit: adminAudit,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleVisitorRoutes(ctx, {
+              auth,
+              players: deps.players,
+              cottage,
+              features: optionalFeatures,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleAdminRoutes(ctx, {
-            auth,
-            audit: adminAudit,
-            cottage,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleReceiptRoutes(ctx, {
+              receipts,
+              publishing: receiptSetup.publishing,
+              auth,
+              audit: adminAudit,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleDailyQuestRoutes(ctx, {
-            quests: dailyQuests,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleAdminRoutes(ctx, {
+              auth,
+              audit: adminAudit,
+              cottage,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleActivityRoutes(ctx, {
-            activities,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleDailyQuestRoutes(ctx, {
+              quests: dailyQuests,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleProgressionRoutes(ctx, {
-            progression,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleActivityRoutes(ctx, {
+              activities,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleMarketRoutes(ctx, {
-            market,
-            auth,
-            now: deps.now,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleProgressionRoutes(ctx, {
+              progression,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        if (
-          await handleObservatoryRoutes(ctx, {
-            observatory,
-            indexer,
-            auth,
-          })
-        ) {
-          return;
-        }
+          if (
+            await handleMarketRoutes(ctx, {
+              market,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
-        throw new ApiRouteError(404, "NOT_FOUND", "Route not found");
-      } catch (error) {
-        if (response.headersSent) {
-          response.end();
-          return;
-        }
+          if (await handleObservatoryRoutes(ctx, { observatory })) {
+            return;
+          }
 
-        if (error instanceof ApiRouteError) {
-          sendError(response, requestId, error);
-          return;
-        }
+          throw new ApiRouteError(404, "NOT_FOUND", "Route not found");
+        } catch (error) {
+          admitted?.release();
+          // Repeated failed sign-ins from one address slow that address down.
+          await guard.recordFailure(request, error);
+          if (response.headersSent) {
+            response.end();
+            return;
+          }
+          const wait = (error as { details?: { retryAfterSeconds?: unknown } })
+            .details?.retryAfterSeconds;
+          if (typeof wait === "number" && !response.hasHeader("retry-after"))
+            response.setHeader("retry-after", String(wait));
 
-        // Player routes (FB-08) raise HttpError; same envelope, same codes.
-        if (error instanceof HttpError) {
+          if (error instanceof ApiRouteError) {
+            sendError(response, requestId, error);
+            return;
+          }
+
+          // Player routes (FB-08) raise HttpError; same envelope, same codes.
+          if (error instanceof HttpError) {
+            sendError(
+              response,
+              requestId,
+              new ApiRouteError(
+                error.status,
+                error.code,
+                error.message,
+                error.details,
+              ),
+            );
+            return;
+          }
+
+          // A malformed %-escape in a path (decodeURIComponent) is the caller's
+          // mistake, not the server's.
+          if (error instanceof URIError) {
+            sendError(
+              response,
+              requestId,
+              new ApiRouteError(
+                400,
+                "BAD_REQUEST",
+                "Malformed request address",
+              ),
+            );
+            return;
+          }
+
+          // Only the kind of failure and the request id are logged: messages from
+          // the database or the chain client can carry connection details.
+          console.error(
+            `Unhandled ${error instanceof Error ? error.name : "error"} (${requestId})`,
+          );
+          // Adapt unexpected errors to the gameplay router's error format.
           sendError(
             response,
             requestId,
             new ApiRouteError(
-              error.status,
-              error.code,
-              error.message,
-              error.details,
+              500,
+              "INTERNAL_ERROR",
+              "An unexpected server error occurred",
             ),
           );
-          return;
         }
+      })();
+    },
+  );
 
-        // Adapt unexpected errors to the gameplay router's error format.
-        sendError(
-          response,
-          requestId,
-          new ApiRouteError(
-            500,
-            "INTERNAL_ERROR",
-            "An unexpected server error occurred",
-          ),
-        );
-      }
-    })();
-  });
-
+  // Anything the audit log has not stored yet is given a last chance.
+  server.on("close", () => void adminAudit.flush(5000));
   if (receiptPoll) server.on("close", () => clearInterval(receiptPoll));
   if (publisherPoll) server.on("close", () => clearInterval(publisherPoll));
   if (receiptSetup.locks)
@@ -659,6 +767,10 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       wishes.initialize(),
       inventoryGrants.initialize?.() ?? Promise.resolve(),
       receipts.initialize(),
+      // Only the service built here: an injected one is its owner's to load.
+      deps.adminAudit || deps.community || deps.postOffice
+        ? Promise.resolve()
+        : adminAudit.initialize(),
     ]).then(() => undefined),
   });
 }

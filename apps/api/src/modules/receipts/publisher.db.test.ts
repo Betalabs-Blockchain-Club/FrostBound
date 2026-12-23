@@ -7,7 +7,15 @@
  * Skipped unless RECEIPTS_TEST_ADMIN_URL points at a loopback PostgreSQL.
  */
 import type pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 import {
   adminUrl,
   CONTRACT,
@@ -535,6 +543,70 @@ describe.skipIf(!adminUrl)(
         await publisher.run();
         expect(publisher.status().lastError).toMatch(/Hourly limit/);
         expect(signer.prepared).toHaveLength(0);
+      });
+    });
+
+    describe("one last look after the mining deadline", () => {
+      /** A signed, unbroadcast row; the next publisher runs against `chain`. */
+      async function stranded() {
+        const ids = [await queueReceipt(pool)];
+        signer.onBroadcast = async () => {
+          throw new Error("process killed");
+        };
+        await make().run();
+        const first = signer.prepared[0]!;
+        const hash = (await outbox())[0]!.transaction_hash as string;
+        const next = new FakeSigner();
+        // The first look outlasts the 60 ms deadline, as a slow database does.
+        chain.gate = async (_h, call) => {
+          if (call === 1) await sleep(90);
+        };
+        return { ids, first, hash, next };
+      }
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      afterEach(() => {
+        chain.gate = undefined;
+      });
+
+      it("records a transaction mined during the last iteration, once", async () => {
+        const { ids, first, hash, next } = await stranded();
+        const open = (await outbox())[0]!;
+        const answer = minedFor(hash, await store.getMany(ids), {
+          confirmations: 6,
+        });
+        chain.enqueue(hash, null as never); // the loop's look finds nothing
+        chain.set(hash, answer); // the last look and later reads find it mined
+        const before = chain.calls.length;
+        await make({ signer: next }).run();
+        // the loop's look, the one last look, and submitTransaction's own read
+        expect(chain.calls.length - before).toBe(3);
+        expect(next.prepared).toHaveLength(0);
+        expect(next.broadcasts).toEqual([first.raw]); // same bytes, once
+        expect((await outbox()).map((r) => r.status)).toEqual(["recorded"]);
+        expect(open.status).toBe("signed");
+        expect(await statuses(ids)).toEqual(["confirmed"]);
+      });
+
+      it("leaves a still-pending transaction broadcast, with no second send", async () => {
+        const { ids, first, next } = await stranded();
+        const before = chain.calls.length;
+        await make({ signer: next }).run();
+        expect(chain.calls.length - before).toBe(2); // exactly one last look
+        expect(next.prepared).toHaveLength(0);
+        expect(next.broadcasts).toEqual([first.raw]); // the last look sent nothing
+        expect((await outbox()).map((r) => r.status)).toEqual(["broadcast"]);
+        expect(await statuses(ids)).toEqual(["queued"]);
+      });
+
+      it("treats a failing last look as still pending and keeps the outbox intact", async () => {
+        const { ids, hash, next } = await stranded();
+        chain.enqueue(hash, null as never, new Error("RPC is unreachable"));
+        const rows = (await outbox()).length;
+        await make({ signer: next }).run();
+        expect(next.prepared).toHaveLength(0);
+        expect(await outbox()).toHaveLength(rows);
+        expect((await outbox()).map((r) => r.status)).toEqual(["broadcast"]);
+        expect(await statuses(ids)).toEqual(["queued"]);
       });
     });
 

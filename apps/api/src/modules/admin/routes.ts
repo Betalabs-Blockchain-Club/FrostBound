@@ -24,6 +24,8 @@ export async function handleAdminRoutes(
     const staff = await requireEligiblePlayer(request, deps.auth);
     requireStaffRole(staff, ["admin"]);
     const playerId = url.searchParams.get("playerId") ?? "";
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(playerId))
+      throw new ApiRouteError(400, "VALIDATION_ERROR", "playerId is required");
     sendSuccess(response, requestId, {
       purchases: await deps.cottage.listPurchases(playerId),
     });
@@ -39,7 +41,10 @@ export async function handleAdminRoutes(
       typeof playerId !== "string" ||
       typeof sourcePurchaseId !== "string" ||
       typeof reason !== "string" ||
-      reason.trim().length < 3
+      reason.trim().length < 3 ||
+      reason.trim().length > 500 ||
+      playerId.length > 128 ||
+      sourcePurchaseId.length > 128
     )
       throw new ApiRouteError(
         400,

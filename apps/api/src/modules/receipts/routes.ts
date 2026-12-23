@@ -88,13 +88,17 @@ export async function handleReceiptRoutes(
   ) {
     const staff = await admin();
     const hash = await hashOf();
-    const contract = await publishing().recordDeployment(hash);
-    deps.audit.recordAction(
-      staff.playerId,
-      "receipt_contract_deployed",
-      contract.address,
-      "Recorded a receipt contract deployed from the connected wallet",
-      at(),
+    const pub = publishing();
+    const { result: contract } = await deps.audit.audited(
+      {
+        actorId: staff.playerId,
+        action: "receipt_contract_deployed",
+        target: hash,
+        reason:
+          "Recorded a receipt contract deployed from the connected wallet",
+        timestamp: at(),
+      },
+      () => pub.recordDeployment(hash),
     );
     sendSuccess(response, requestId, { address: contract.address });
     return true;
@@ -115,13 +119,16 @@ export async function handleReceiptRoutes(
         "Purchase receipts are switched off (PURCHASE_RECEIPTS_ENABLED)",
       );
     const hash = await hashOf();
-    const result = await publishing().submitTransaction(hash);
-    deps.audit.recordAction(
-      staff.playerId,
-      "receipts_published",
-      hash,
-      `Published ${result.receiptCount} receipt(s) from the connected wallet`,
-      at(),
+    const pub = publishing();
+    const { result } = await deps.audit.audited(
+      {
+        actorId: staff.playerId,
+        action: "receipts_published",
+        target: hash,
+        reason: "Recording a transaction published from the connected wallet",
+        timestamp: at(),
+      },
+      () => pub.submitTransaction(hash),
     );
     sendSuccess(response, requestId, result);
     return true;

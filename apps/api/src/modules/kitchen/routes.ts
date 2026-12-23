@@ -19,7 +19,9 @@ export async function handleKitchenRoutes(
     now?: (() => Date) | undefined;
   },
 ): Promise<boolean> {
-  if (!ctx.url.pathname.startsWith("/v1/kitchen/")) return false;
+  const { pathname } = ctx.url;
+  if (pathname !== "/v1/kitchen" && !pathname.startsWith("/v1/kitchen/"))
+    return false;
   if (!deps.features.kitchen) return false;
   const player = await requireEligiblePlayer(ctx.request, deps.auth);
   if (ctx.request.method === "GET" && ctx.url.pathname === "/v1/kitchen") {

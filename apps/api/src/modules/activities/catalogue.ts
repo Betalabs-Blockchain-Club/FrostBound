@@ -160,9 +160,8 @@ export class ActivityCatalogueRegistry {
   }
 
   private activityEnabled(activity: ActivityCatalogueEntry): boolean {
-    return (
-      this.overrides().activities[activity.id]?.enabled ?? activity.enabled
-    );
+    // Activities are always available; no administrator setting turns one off.
+    return activity.enabled;
   }
 
   listEnabledQuests(): readonly QuestDefinition[] {
