@@ -4,7 +4,14 @@ import type {
   OptionalFeatureFlags,
   PostOfficeMessage,
   PostOfficeMessageReport,
-  SecretSantaAssignment,
+  SantaMessageList,
+  SantaModerationAction,
+  SantaOverview,
+  SantaPairingResult,
+  SantaReport,
+  SantaReportReason,
+  SantaSendResult,
+  SantaState,
 } from "@frostbound/contracts";
 import { ApiRequestError, requestApi } from "../../lib/api.js";
 
@@ -31,9 +38,25 @@ export interface OptionalFeatureApi {
     action: "remove" | "dismiss",
     reason: string,
   ): Promise<void>;
-  getSantaAssignment(): Promise<SecretSantaAssignment>;
-  setSantaOptIn(optedIn: boolean): Promise<SecretSantaAssignment>;
-  drawSecretSanta(reason: string): Promise<{ participantCount: number }>;
+  getSanta(): Promise<SantaState>;
+  joinSanta(): Promise<SantaState>;
+  leaveSanta(): Promise<SantaState>;
+  getSantaMessages(after?: string | null): Promise<SantaMessageList>;
+  sendSantaMessage(content: string): Promise<SantaSendResult>;
+  reportSantaMessage(
+    messageId: string,
+    reason: SantaReportReason,
+    details: string,
+  ): Promise<void>;
+  getSantaOverview(): Promise<SantaOverview>;
+  setSantaRegistration(open: boolean, reason: string): Promise<SantaOverview>;
+  runSantaPairing(reason: string): Promise<SantaPairingResult>;
+  getSantaReports(): Promise<SantaReport[]>;
+  moderateSantaReport(
+    reportId: string,
+    action: SantaModerationAction,
+    reason: string,
+  ): Promise<SantaReport>;
   getKitchen(): Promise<KitchenSnapshot>;
   contributeKitchen(idempotencyKey: string): Promise<KitchenSnapshot>;
   getCottageVisit(playerId: string): Promise<CottageVisit>;
@@ -140,23 +163,69 @@ export function createOptionalFeatureApi(options: {
         { method: "POST", body: JSON.stringify({ action, reason }) },
       );
     },
-    async getSantaAssignment() {
-      const result = await call<{ assignment: SecretSantaAssignment }>(
-        "/v1/secret-santa/me",
-      );
-      return result.assignment;
+    async getSanta() {
+      return (await call<{ santa: SantaState }>("/v1/secret-santa/me")).santa;
     },
-    async setSantaOptIn(optedIn) {
-      const result = await call<{ assignment: SecretSantaAssignment }>(
-        "/v1/secret-santa/participation",
-        { method: "PUT", body: JSON.stringify({ optedIn }) },
-      );
-      return result.assignment;
+    async joinSanta() {
+      return (
+        await call<{ santa: SantaState }>("/v1/secret-santa/join", {
+          method: "POST",
+          body: "{}",
+        })
+      ).santa;
     },
-    drawSecretSanta: (reason) =>
-      call("/v1/admin/secret-santa/draw", {
+    async leaveSanta() {
+      return (
+        await call<{ santa: SantaState }>("/v1/secret-santa/leave", {
+          method: "POST",
+          body: "{}",
+        })
+      ).santa;
+    },
+    getSantaMessages: (after) =>
+      call(
+        `/v1/secret-santa/messages${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+      ),
+    sendSantaMessage: (content) =>
+      call("/v1/secret-santa/messages", {
+        method: "POST",
+        body: JSON.stringify({ content }),
+      }),
+    reportSantaMessage: async (messageId, reason, details) => {
+      await call(
+        `/v1/secret-santa/messages/${encodeURIComponent(messageId)}/report`,
+        { method: "POST", body: JSON.stringify({ reason, details }) },
+      );
+    },
+    async getSantaOverview() {
+      return (
+        await call<{ overview: SantaOverview }>(
+          "/v1/admin/secret-santa/overview",
+        )
+      ).overview;
+    },
+    async setSantaRegistration(open, reason) {
+      return (
+        await call<{ overview: SantaOverview }>(
+          "/v1/admin/secret-santa/registration",
+          { method: "POST", body: JSON.stringify({ open, reason }) },
+        )
+      ).overview;
+    },
+    runSantaPairing: (reason) =>
+      call("/v1/admin/secret-santa/pair", {
         method: "POST",
         body: JSON.stringify({ reason }),
+      }),
+    async getSantaReports() {
+      return (
+        await call<{ items: SantaReport[] }>("/v1/admin/secret-santa/reports")
+      ).items;
+    },
+    moderateSantaReport: (reportId, action, reason) =>
+      call(`/v1/admin/secret-santa/reports/${encodeURIComponent(reportId)}`, {
+        method: "POST",
+        body: JSON.stringify({ action, reason }),
       }),
     getKitchen: () => call("/v1/kitchen"),
     contributeKitchen: (idempotencyKey) =>

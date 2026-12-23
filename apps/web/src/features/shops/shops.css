@@ -1,0 +1,216 @@
+.fb-shop {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  top: 4.5rem;
+  right: 0.75rem;
+  bottom: 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: auto;
+  width: min(26rem, calc(100% - 1.5rem));
+  padding: 0.75rem;
+  border: 1px solid var(--fb-amber-300);
+  border-radius: var(--fb-radius-lg);
+  background: rgb(7 11 22 / 0.93);
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-sm);
+}
+
+.fb-shop header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fb-shop header > div {
+  flex-basis: 100%;
+}
+
+.fb-shop h2,
+.fb-shop h3,
+.fb-shop p {
+  margin: 0;
+}
+
+.fb-shop h2 {
+  font-size: var(--fb-text-md, 1.05rem);
+}
+
+.fb-shop button {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fb-shop button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fb-shop button[aria-pressed="true"],
+.fb-shop .fb-shop__buy {
+  border-color: var(--fb-amber-300);
+  background: rgb(243 196 90 / 0.3);
+}
+
+.fb-shop__body,
+.fb-shop__detail,
+.fb-shop__tool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fb-shop__preview,
+.fb-shop__cottage {
+  position: relative;
+  flex: none;
+  height: 12rem;
+  overflow: hidden;
+  border-radius: var(--fb-radius-lg);
+  background: radial-gradient(circle, #5a6f9a, #1a2440);
+  touch-action: none;
+}
+
+.fb-shop__preview > span {
+  position: absolute;
+  bottom: 0.2rem;
+  left: 0.5rem;
+  font-size: 0.72rem;
+  pointer-events: none;
+}
+
+.fb-shop__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fb-shop .fb-shop__swatch {
+  width: 2.5rem;
+  padding: 0;
+}
+
+.fb-shop .fb-shop__swatch[aria-pressed="true"] {
+  border: 3px solid #fff;
+}
+
+.fb-shop__box {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  border: 6px solid;
+  border-radius: var(--fb-radius-lg);
+  background: #f4ead2;
+  color: #33220f;
+}
+
+.fb-shop__box img {
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+}
+
+.fb-shop__cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fb-shop__cards button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--fb-radius-lg);
+  text-align: center;
+}
+
+.fb-shop__cards img {
+  align-self: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+}
+
+.fb-shop__cards small {
+  opacity: 0.8;
+}
+
+.fb-shop__cards em {
+  color: var(--fb-amber-300);
+  font-style: normal;
+}
+
+body:has(.fb-shop)
+  :is(
+    .fb-frosty-launcher,
+    .fb-frosty-stage,
+    .fb-frosty,
+    .fb-3d-help,
+    .fb-3d-notices,
+    .fb-3d-world-hotspots
+  ) {
+  display: none;
+}
+
+body:has(.fb-shop) .fb-stage-switcher {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  .fb-shop {
+    top: auto;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 2.5rem;
+    width: auto;
+    height: 52%;
+  }
+
+  .fb-shop__preview {
+    height: 7.5rem;
+  }
+
+  .fb-shop header p {
+    display: none;
+  }
+}
+
+/* A product without a rendered picture: a gilt tile with its symbol. */
+.fb-shop__fallback {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 100%;
+  place-items: center;
+  border: 1px solid #c9a24e;
+  border-radius: 0.75rem;
+  background: radial-gradient(circle at 50% 35%, #5a3820, #2c180b);
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+}
+
+.fb-shop__box .fb-shop__fallback {
+  width: 4rem;
+  height: 4rem;
+}
+
+.fb-shop__cards .fb-shop__fallback {
+  align-self: center;
+  width: 5.5rem;
+  height: 5.5rem;
+}

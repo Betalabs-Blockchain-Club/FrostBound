@@ -21,6 +21,51 @@ export function movementDirection(
     .normalize();
 }
 
+const CELL = 4;
+/** Boxes wider than this many cells are checked every time instead. */
+const MAX_CELLS = 64;
+
+interface ObstacleIndex {
+  count: number;
+  cells: Map<number, Box3[]>;
+  wide: Box3[];
+}
+
+// One index per obstacle list. The list only ever grows (push), so the length
+// says whether the index is still current.
+const indexes = new WeakMap<readonly Box3[], ObstacleIndex>();
+const cellKey = (cx: number, cz: number) => cx * 65536 + cz;
+
+function indexFor(obstacles: readonly Box3[]): ObstacleIndex {
+  const known = indexes.get(obstacles);
+  if (known && known.count === obstacles.length) return known;
+  const cells = new Map<number, Box3[]>();
+  const wide: Box3[] = [];
+  for (const box of obstacles) {
+    const x0 = Math.floor(box.min.x / CELL);
+    const x1 = Math.floor(box.max.x / CELL);
+    const z0 = Math.floor(box.min.z / CELL);
+    const z1 = Math.floor(box.max.z / CELL);
+    if (
+      !Number.isFinite(x0 + x1 + z0 + z1) ||
+      (x1 - x0 + 1) * (z1 - z0 + 1) > MAX_CELLS
+    ) {
+      wide.push(box);
+      continue;
+    }
+    for (let cx = x0; cx <= x1; cx += 1)
+      for (let cz = z0; cz <= z1; cz += 1) {
+        const key = cellKey(cx, cz);
+        const list = cells.get(key);
+        if (list) list.push(box);
+        else cells.set(key, [box]);
+      }
+  }
+  const built = { count: obstacles.length, cells, wide };
+  indexes.set(obstacles, built);
+  return built;
+}
+
 export function canOccupy(
   position: Vector3,
   walkBounds: Box3,
@@ -39,13 +84,24 @@ export function canOccupy(
 
   const feet = position.y + 0.12;
   const head = position.y + height;
-  return !obstacles.some(
-    (box) =>
-      box.max.y > feet &&
-      box.min.y < head &&
-      box.max.x > position.x - radius &&
-      box.min.x < position.x + radius &&
-      box.max.z > position.z - radius &&
-      box.min.z < position.z + radius,
-  );
+  const hits = (box: Box3) =>
+    box.max.y > feet &&
+    box.min.y < head &&
+    box.max.x > position.x - radius &&
+    box.min.x < position.x + radius &&
+    box.max.z > position.z - radius &&
+    box.min.z < position.z + radius;
+
+  const index = indexFor(obstacles);
+  if (index.wide.some(hits)) return false;
+  const x0 = Math.floor((position.x - radius) / CELL);
+  const x1 = Math.floor((position.x + radius) / CELL);
+  const z0 = Math.floor((position.z - radius) / CELL);
+  const z1 = Math.floor((position.z + radius) / CELL);
+  for (let cx = x0; cx <= x1; cx += 1)
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const list = index.cells.get(cellKey(cx, cz));
+      if (list?.some(hits)) return false;
+    }
+  return true;
 }

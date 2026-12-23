@@ -44,9 +44,21 @@ export function InventoryScreen({ api }: { api: PlayerSpacesApi }) {
   if (!catalogue || !inventory)
     return <LoadingState label="Opening your inventory…" />;
 
-  const owned = new Map(
-    inventory.ownedItems.map((item) => [item.itemId, item]),
+  return (
+    <InventoryView catalogue={catalogue} inventory={inventory} error={error} />
   );
+}
+
+/** What the player owns, and only that: the shops sell everything else. */
+export function InventoryView({
+  catalogue,
+  inventory,
+  error,
+}: {
+  catalogue: readonly ItemCatalogueEntry[];
+  inventory: PlayerInventory;
+  error?: string | null;
+}) {
   return (
     <section className="fb-page" aria-labelledby="inventory-title">
       <header className="fb-page-header">
@@ -56,8 +68,8 @@ export function InventoryScreen({ api }: { api: PlayerSpacesApi }) {
             Inventory
           </h1>
           <p className="fb-page-description">
-            Items are granted by the game server. You can place an owned
-            decoration only in a compatible cottage slot.
+            What you own. Shops sell the rest. You can place an owned decoration
+            only in a compatible cottage slot.
           </p>
         </div>
       </header>
@@ -107,38 +119,6 @@ export function InventoryScreen({ api }: { api: PlayerSpacesApi }) {
           </div>
         </section>
       )}
-      <section aria-labelledby="catalogue-title">
-        <h2 id="catalogue-title" className="fb-section-title">
-          Item catalogue
-        </h2>
-        <div className="fb-item-grid">
-          {catalogue.map((item) => (
-            <article
-              className={`fb-item-card${item.available ? "" : " is-unavailable"}`}
-              key={item.id}
-            >
-              <ItemArt item={item} />
-              <div>
-                <h3>{item.name}</h3>
-                <p>{item.description}</p>
-                <p className="fb-item-category">
-                  {item.category.replaceAll("_", " ")}
-                </p>
-                {owned.has(item.id) && (
-                  <span className="fb-badge">
-                    Owned · {owned.get(item.id)?.quantity}
-                  </span>
-                )}
-                {!item.available && (
-                  <span className="fb-badge fb-badge--muted">
-                    Currently unavailable
-                  </span>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
     </section>
   );
 }

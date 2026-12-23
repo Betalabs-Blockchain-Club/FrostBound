@@ -1,0 +1,14 @@
+.fb-level {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+}
+.fb-level p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.fb-level progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: #e8c468;
+}

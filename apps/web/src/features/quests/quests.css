@@ -1,0 +1,205 @@
+/* Placed by .fb-3d-hud-dock (right side, below the tools) on desktop and
+   tablet; on phones it is anchored to the bottom, clear of Frosty. */
+.fb-quest {
+  position: relative;
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: min(20rem, 100%);
+  max-height: calc(100dvh - 11rem);
+  /* Only what can be seen takes clicks; the village shows through the rest. */
+  pointer-events: none;
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-sm);
+}
+
+.fb-quest > * {
+  pointer-events: auto;
+}
+
+.fb-quest button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: var(--fb-radius-md, 8px);
+  background: rgb(255 255 255 / 0.08);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fb-quest button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fb-quest button[aria-pressed="true"],
+.fb-quest button.is-lit {
+  border-color: var(--fb-amber-300);
+  background: rgb(243 196 90 / 0.3);
+}
+
+.fb-quest .fb-quest__toggle {
+  background: rgb(7 11 22 / 0.92);
+  border-color: var(--fb-amber-300);
+}
+
+.fb-quest__body {
+  overflow: auto;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem;
+  border-radius: var(--fb-radius-lg);
+  background: rgb(7 11 22 / 0.92);
+}
+
+.fb-quest ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fb-quest__body li > button {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+}
+
+.fb-quest__story {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.fb-quest__dialog {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  background: rgb(3 6 14 / 0.7);
+}
+
+.fb-quest__sheet {
+  display: grid;
+  gap: 0.6rem;
+  overflow: auto;
+  width: min(30rem, 100%);
+  max-height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--fb-amber-300);
+  border-radius: var(--fb-radius-lg);
+  background: rgb(10 16 32);
+}
+
+.fb-quest__sheet header,
+.fb-quest__list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fb-quest__sheet h3 {
+  margin: 0;
+}
+
+.fb-quest__list output {
+  display: inline-block;
+  min-width: 2rem;
+  text-align: center;
+}
+
+.fb-quest__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+}
+
+.fb-quest__grid,
+.fb-quest__map {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 0.3rem;
+  width: min(100%, calc(var(--cols) * 5rem));
+  margin-inline: auto;
+}
+
+.fb-quest .fb-quest__grid button {
+  aspect-ratio: 1;
+  padding: 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.fb-quest__map span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: #cfe2f2;
+}
+
+.fb-quest__map span[data-wall] {
+  background: #35506b;
+}
+
+.fb-quest__rules li[data-held] {
+  color: #7be0a0;
+}
+
+.fb-quest__stage {
+  margin: 0;
+  font-size: 3rem;
+  text-align: center;
+}
+
+.fb-quest__meter {
+  position: relative;
+  height: 2rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.fb-quest__zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(80 210 130 / 0.6);
+}
+
+.fb-quest__marker {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 4px;
+  margin-left: -2px;
+  background: #fff;
+}
+
+.fb-quest .fb-quest__tap {
+  min-height: 4rem;
+  touch-action: manipulation;
+}
+
+.fb-quest .fb-quest__submit {
+  border-color: var(--fb-amber-300);
+}
+
+@media (max-width: 760px) {
+  .fb-quest {
+    /* Clear of Frosty, who keeps the corner below. */
+    position: absolute;
+    z-index: 36;
+    right: 0.75rem;
+    bottom: 12.5rem;
+    width: min(20rem, calc(100% - 1.5rem));
+    max-height: 55%;
+  }
+}

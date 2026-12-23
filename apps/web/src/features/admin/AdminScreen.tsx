@@ -1,5 +1,4 @@
-import { GameOps, type GameApi } from "./GameOps.js";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type {
   AdminAuditEvent,
   ModerationAction,
@@ -7,19 +6,92 @@ import type {
   OptionalFeatureFlags,
   PostOfficeMessageReport,
 } from "@frostbound/contracts";
+import { STAGE_NAMES } from "@frostbound/contracts";
 import { ApiRequestError } from "../../lib/api.js";
 import { AccessDeniedScreen } from "../app/AppShell.js";
 import { ErrorState, LoadingState } from "../../components/ui/States.js";
 import type { CommunityApi } from "../community/api.js";
 import type { OptionalFeatureApi } from "../optional/api.js";
+import {
+  EventsSection,
+  GameHistory,
+  GameplaySection,
+  ReasonBar,
+  SectionCard,
+  ShopsSection,
+  StatusBadge,
+  VillageSection,
+  previewStage,
+  useGameOps,
+  type GameApi,
+  type GameOverview,
+} from "./GameOps.js";
+import { ActivityFeed } from "./ActivityFeed.js";
+import { SecretSantaControls, SecretSantaReports } from "./SecretSantaAdmin.js";
+import { activityFrom } from "./activity.js";
+import { AdminNav, select } from "./AdminNav.js";
+import {
+  sectionForPath,
+  type AdminSection,
+  type AdminSectionId,
+} from "./sections.js";
 
-export function AdminPanel(props: {
+export function AdminShell(props: {
   path: string;
   roles: readonly string[];
+  badges?: Partial<Record<AdminSectionId, number>>;
+  onSelect?: ((path: string) => void) | undefined;
+  children: ReactNode;
+}) {
+  const section = sectionForPath(props.path);
+  return (
+    <section className="fb-page fb-admin">
+      <header className="fb-admin-header">
+        <h1 className="fb-page-title">FROSTBOUND Admin</h1>
+      </header>
+      <div className="fb-admin-layout">
+        <AdminNav
+          path={props.path}
+          roles={props.roles}
+          onSelect={props.onSelect}
+          {...(props.badges ? { badges: props.badges } : {})}
+        />
+        <div className="fb-admin-body">
+          <header className="fb-admin-section-head">
+            <h2 className="fb-admin-section-title">{section.label}</h2>
+            <p>{section.description}</p>
+            <p className="fb-admin-who">
+              Signed in with: {props.roles.join(", ")}
+            </p>
+          </header>
+          {props.children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Searchable(props: {
+  label: string;
+  value: string;
+  set: (v: string) => void;
+}) {
+  return (
+    <label className="fb-admin-search">
+      {props.label}{" "}
+      <input
+        type="search"
+        value={props.value}
+        onChange={(e) => props.set(e.target.value)}
+      />
+    </label>
+  );
+}
+
+export function ModerationSection(props: {
   reports: readonly ModerationQueueItem[];
   messageReports: readonly PostOfficeMessageReport[];
   audit: readonly AdminAuditEvent[];
-  secretSantaEnabled: boolean;
   actionError: string | null;
   onModerate: (
     reportId: string,
@@ -31,44 +103,53 @@ export function AdminPanel(props: {
     action: "remove" | "dismiss",
     reason: string,
   ) => void;
-  onDrawSecretSanta: () => void;
+  /** Where the game-settings change history goes, for administrators. */
+  gameHistory?: ReactNode;
+  /** The Secret Santa reports queue, when that feature is on. */
+  santaReports?: ReactNode;
 }) {
+  const [findReport, setFindReport] = useState("");
+  const [findAudit, setFindAudit] = useState("");
+  const rq = findReport.trim().toLowerCase();
+  const aq = findAudit.trim().toLowerCase();
+  const reports = rq
+    ? props.reports.filter(({ report, content }) =>
+        `${report.reason} ${report.details} ${content.content}`
+          .toLowerCase()
+          .includes(rq),
+      )
+    : props.reports;
+  const audit = aq
+    ? props.audit.filter((e) =>
+        `${e.action} ${e.target} ${e.reason}`.toLowerCase().includes(aq),
+      )
+    : props.audit;
   return (
-    <section className="fb-page fb-admin">
-      <header className="fb-admin-header">
-        <div>
-          <p className="fb-eyebrow">Restricted workspace</p>
-          <h1 className="fb-page-title">FROSTBOUND Admin</h1>
-        </div>
-        <p>Signed in with: {props.roles.join(", ")}</p>
-      </header>
-      <nav className="fb-admin-nav" aria-label="Admin navigation">
-        <a
-          href="/admin"
-          aria-current={props.path === "/admin" ? "page" : undefined}
-        >
-          Overview
-        </a>
-        <a
-          href="/admin/moderation"
-          aria-current={props.path === "/admin/moderation" ? "page" : undefined}
-        >
-          Moderation
-        </a>
-        {props.roles.includes("admin") && <a href="/admin/chain">Chain</a>}
-      </nav>
+    <>
       {props.actionError && (
         <p className="fb-inline-error" role="alert">
           {props.actionError}
         </p>
       )}
-      <section aria-labelledby="fb-admin-moderation">
-        <h2 id="fb-admin-moderation">Public content reports</h2>
+      <SectionCard
+        id="fb-admin-moderation"
+        title="Public content reports"
+        hint="Reports from players about public wishes and notes."
+      >
+        {props.reports.length > 0 && (
+          <Searchable
+            label="Find a report"
+            value={findReport}
+            set={setFindReport}
+          />
+        )}
         {props.reports.length === 0 ? (
           <p>No reports are awaiting review.</p>
+        ) : reports.length === 0 ? (
+          <p>No reports match.</p>
         ) : (
           <ul className="fb-admin-list">
-            {props.reports.map(({ report, content, hidden }) => (
+            {reports.map(({ report, content, hidden }) => (
               <li key={report.id}>
                 <article className="fb-community-card">
                   <p>
@@ -78,6 +159,10 @@ export function AdminPanel(props: {
                   <p>{report.details}</p>
                   <blockquote>{content.content}</blockquote>
                   <p>
+                    <StatusBadge
+                      on={!hidden}
+                      label={hidden ? "Hidden" : "Visible"}
+                    />{" "}
                     {hidden
                       ? "Content hidden from public feeds"
                       : "Content visible"}
@@ -115,26 +200,12 @@ export function AdminPanel(props: {
             ))}
           </ul>
         )}
-      </section>
-      <section aria-labelledby="fb-admin-audit">
-        <h2 id="fb-admin-audit">Recent audit events</h2>
-        {props.audit.length === 0 ? (
-          <p>No administrative actions recorded.</p>
-        ) : (
-          <ol className="fb-admin-list">
-            {props.audit.map((event) => (
-              <li key={event.id}>
-                <strong>{event.action}</strong> · {event.target} ·{" "}
-                {event.reason} ·{" "}
-                <time dateTime={event.timestamp}>{event.timestamp}</time>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      </SectionCard>
       {props.messageReports.length > 0 && (
-        <section aria-labelledby="fb-admin-post-office">
-          <h2 id="fb-admin-post-office">Reported private Post Office notes</h2>
+        <SectionCard
+          id="fb-admin-post-office"
+          title="Reported private Post Office notes"
+        >
           <ul className="fb-admin-list">
             {props.messageReports.map((report) => (
               <li key={report.id}>
@@ -177,18 +248,221 @@ export function AdminPanel(props: {
               </li>
             ))}
           </ul>
-        </section>
+        </SectionCard>
       )}
-      {props.secretSantaEnabled && props.roles.includes("admin") && (
-        <section aria-labelledby="fb-admin-santa">
-          <h2 id="fb-admin-santa">Secret Santa</h2>
-          <p>Run a private matching draw for opted-in participants.</p>
-          <button type="button" onClick={props.onDrawSecretSanta}>
-            Run Secret Santa draw
-          </button>
-        </section>
+      <SectionCard
+        id="fb-admin-audit"
+        title="Recent audit events"
+        hint="Moderation actions taken by staff."
+      >
+        {props.audit.length > 0 && (
+          <Searchable
+            label="Find an event"
+            value={findAudit}
+            set={setFindAudit}
+          />
+        )}
+        {props.audit.length === 0 ? (
+          <p>No administrative actions recorded.</p>
+        ) : audit.length === 0 ? (
+          <p>No events match.</p>
+        ) : (
+          <ol className="fb-admin-list">
+            {audit.map((event) => (
+              <li key={event.id}>
+                <strong>{event.action}</strong> · {event.target} ·{" "}
+                {event.reason} ·{" "}
+                <time dateTime={event.timestamp}>{event.timestamp}</time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </SectionCard>
+      {props.santaReports}
+      {props.gameHistory && (
+        <SectionCard
+          id="fb-ops-history"
+          title="Change history"
+          hint="Every change to the village, quests, events and shops, with who made it and why."
+        >
+          {props.gameHistory}
+        </SectionCard>
       )}
+    </>
+  );
+}
+
+function OverviewSection(props: {
+  onSelect: (path: string) => void;
+  game: GameOverview | null;
+  isAdmin: boolean;
+  pending: number;
+  audit: readonly AdminAuditEvent[];
+}) {
+  const { game } = props;
+  const entries = activityFrom(
+    game?.history ?? [],
+    props.audit,
+    (section, id) =>
+      section === "items"
+        ? game?.items.find((i) => i.id === id)?.name
+        : undefined,
+  );
+  const village = game?.village;
+  const showing = game
+    ? Object.values(game.settings.announcements).filter((n) => n.enabled).length
+    : 0;
+  const jump = (path: string) => (e: React.MouseEvent<HTMLAnchorElement>) =>
+    select(e, path, props.onSelect);
+  return (
+    <div className="fb-admin-dash">
+      <ul className="fb-admin-stats" aria-label="Community at a glance">
+        <li className="fb-admin-stat" data-tone={props.pending ? "warn" : "ok"}>
+          <span className="fb-admin-stat__label">Pending reports</span>
+          <strong className="fb-admin-stat__value">{props.pending}</strong>
+          <span className="fb-admin-stat__note">
+            {props.pending === 0
+              ? "Nothing is waiting for review."
+              : `report${props.pending === 1 ? "" : "s"} waiting for review.`}
+          </span>
+          <a href="/admin/moderation" onClick={jump("/admin/moderation")}>
+            Open moderation
+          </a>
+        </li>
+        {props.isAdmin && village && (
+          <>
+            <li className="fb-admin-stat">
+              <span className="fb-admin-stat__label">Village stage</span>
+              <strong className="fb-admin-stat__value">
+                Stage {village.stage}
+              </strong>
+              <span className="fb-admin-stat__note">
+                {STAGE_NAMES[village.stage - 1]} ·{" "}
+                <StatusBadge
+                  on={village.mode === "automatic"}
+                  label={
+                    village.mode === "manual" ? "Manual override" : "Automatic"
+                  }
+                />
+              </span>
+              <a href="/admin/village" onClick={jump("/admin/village")}>
+                Open village controls
+              </a>
+            </li>
+            <li className="fb-admin-stat">
+              <span className="fb-admin-stat__label">Community level</span>
+              <strong className="fb-admin-stat__value">
+                {village.communityLevel ?? "—"}
+              </strong>
+              <span className="fb-admin-stat__note">
+                {village.nextStageAt
+                  ? `Next stage at level ${village.nextStageAt}`
+                  : "Highest stage earned"}
+              </span>
+            </li>
+            <li className="fb-admin-stat" data-tone="ok">
+              <span className="fb-admin-stat__label">Village availability</span>
+              <strong className="fb-admin-stat__value">All open</strong>
+              <span className="fb-admin-stat__note">
+                Every place, shop and activity is open to all players. {showing}{" "}
+                announcement{showing === 1 ? "" : "s"} showing.
+              </span>
+              <a href="/admin/events" onClick={jump("/admin/events")}>
+                Open events
+              </a>
+            </li>
+          </>
+        )}
+      </ul>
+      <SectionCard id="fb-ov-recent" title="Recent admin activity">
+        <ActivityFeed entries={entries} preview={5} />
+      </SectionCard>
+    </div>
+  );
+}
+
+/** One page of game controls: the reason bar, then that page's cards. */
+function GameWorkspace(props: {
+  api: GameApi;
+  section: AdminSectionId;
+  extra?: ReactNode;
+}) {
+  const ops = useGameOps(props.api);
+  const { game } = ops;
+  if (!game)
+    return (
+      <p role="status">{ops.notice?.text ?? "Loading game operations…"}</p>
+    );
+  return (
+    <section className="fb-admin-ops" aria-label="Game operations">
+      <ReasonBar
+        reason={ops.reason}
+        setReason={ops.setReason}
+        notice={ops.notice}
+      />
+      {props.section === "village" && (
+        <VillageSection
+          game={game}
+          save={ops.save}
+          needReason={ops.needReason}
+          onPreview={previewStage}
+        />
+      )}
+      {props.section === "gameplay" && (
+        <GameplaySection game={game} save={ops.save} />
+      )}
+      {props.section === "events" && (
+        <EventsSection game={game} save={ops.save} />
+      )}
+      {props.section === "shops" && (
+        <ShopsSection game={game} save={ops.save} />
+      )}
+      {props.extra}
     </section>
+  );
+}
+
+/** For the moderation page and the overview: reads the game settings only. */
+function useGameReadOnly(api: (CommunityApi & Partial<GameApi>) | null) {
+  const [game, setGame] = useState<GameOverview | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (api?.getGame)
+      void api
+        .getGame()
+        .then((g) => active && setGame(g))
+        .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  return game;
+}
+
+/** The moderation page on its own, inside the shell (used by tests). */
+export function AdminPanel(props: {
+  path: string;
+  roles: readonly string[];
+  reports: readonly ModerationQueueItem[];
+  messageReports: readonly PostOfficeMessageReport[];
+  audit: readonly AdminAuditEvent[];
+  secretSantaEnabled: boolean;
+  actionError: string | null;
+  onModerate: (
+    reportId: string,
+    action: ModerationAction,
+    reason: string,
+  ) => void;
+  onModerateMessage: (
+    reportId: string,
+    action: "remove" | "dismiss",
+    reason: string,
+  ) => void;
+}) {
+  return (
+    <AdminShell path={props.path} roles={props.roles}>
+      <ModerationSection {...props} />
+    </AdminShell>
   );
 }
 
@@ -208,6 +482,19 @@ export function AdminScreen(props: {
     "loading" | "ready" | "denied" | "error"
   >("loading");
   const [error, setError] = useState<string | null>(null);
+  // Pages switch in place: a changed app path would close the open surface.
+  const [current, setCurrent] = useState(props.path);
+  useEffect(() => setCurrent(props.path), [props.path]);
+  const navigate = (path: string) => setCurrent(path);
+  const isAdmin = roles.includes("admin");
+  const section: AdminSection = sectionForPath(current);
+  const gameApi =
+    isAdmin && props.api.getGame ? (props.api as CommunityApi & GameApi) : null;
+  const game = useGameReadOnly(
+    gameApi && (section.id === "overview" || section.id === "moderation")
+      ? gameApi
+      : null,
+  );
 
   async function load() {
     setStatus("loading");
@@ -245,49 +532,13 @@ export function AdminScreen(props: {
     void load();
   }, [props.api]);
 
-  async function moderate(
-    reportId: string,
-    action: ModerationAction,
-    reason: string,
-  ) {
+  async function act(run: () => Promise<unknown>, failure: string) {
     setError(null);
     try {
-      await props.api.moderate(reportId, action, reason);
+      await run();
       await load();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Moderation action failed.",
-      );
-    }
-  }
-
-  async function moderateMessage(
-    reportId: string,
-    action: "remove" | "dismiss",
-    reason: string,
-  ) {
-    setError(null);
-    try {
-      await props.optionalApi.moderateMessage(reportId, action, reason);
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Moderation action failed.",
-      );
-    }
-  }
-
-  async function drawSecretSanta() {
-    setError(null);
-    try {
-      await props.optionalApi.drawSecretSanta(
-        "Organizer-approved Secret Santa draw",
-      );
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Secret Santa draw failed.",
-      );
+      setError(cause instanceof Error ? cause.message : failure);
     }
   }
 
@@ -309,29 +560,77 @@ export function AdminScreen(props: {
       />
     );
   }
-  return (
-    <>
-      {roles.includes("admin") && props.api.getGame && (
-        <section className="fb-admin-ops" aria-label="Game operations">
-          <GameOps api={props.api as CommunityApi & GameApi} />
-        </section>
-      )}
-      <AdminPanel
-        path={props.path}
-        roles={roles}
+
+  const pending = reports.length + messageReports.length;
+  let body: ReactNode;
+  if (section.adminOnly && !isAdmin) {
+    body = (
+      <p role="alert" className="fb-inline-error">
+        This page is for administrators. Moderators can use Overview and
+        Moderation.
+      </p>
+    );
+  } else if (section.id === "overview") {
+    body = (
+      <OverviewSection
+        onSelect={navigate}
+        game={game}
+        isAdmin={isAdmin}
+        pending={pending}
+        audit={audit}
+      />
+    );
+  } else if (section.id === "moderation") {
+    body = (
+      <ModerationSection
         reports={reports}
         messageReports={messageReports}
         audit={audit}
-        secretSantaEnabled={props.optionalFeatures.secretSanta}
         actionError={error}
         onModerate={(reportId, action, reason) =>
-          void moderate(reportId, action, reason)
+          void act(
+            () => props.api.moderate(reportId, action, reason),
+            "Moderation action failed.",
+          )
         }
         onModerateMessage={(reportId, action, reason) =>
-          void moderateMessage(reportId, action, reason)
+          void act(
+            () => props.optionalApi.moderateMessage(reportId, action, reason),
+            "Moderation action failed.",
+          )
         }
-        onDrawSecretSanta={() => void drawSecretSanta()}
+        gameHistory={game ? <GameHistory game={game} /> : undefined}
+        santaReports={
+          props.optionalFeatures.secretSanta ? (
+            <SecretSantaReports api={props.optionalApi} />
+          ) : undefined
+        }
       />
-    </>
+    );
+  } else if (gameApi) {
+    body = (
+      <GameWorkspace
+        api={gameApi}
+        section={section.id}
+        extra={
+          section.id === "events" && props.optionalFeatures.secretSanta ? (
+            <SecretSantaControls api={props.optionalApi} />
+          ) : undefined
+        }
+      />
+    );
+  } else {
+    body = <p>Game controls are not available here.</p>;
+  }
+
+  return (
+    <AdminShell
+      path={current}
+      roles={roles}
+      onSelect={navigate}
+      badges={{ moderation: pending }}
+    >
+      {body}
+    </AdminShell>
   );
 }

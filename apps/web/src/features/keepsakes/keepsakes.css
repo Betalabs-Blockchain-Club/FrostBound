@@ -1,0 +1,409 @@
+/* The Diary and Secret Santa share this paper, lettering, ribbon and buttons.
+   Art and licences: docs/ui-licences.md. */
+@font-face {
+  font-family: "IM Fell English";
+  src: url("./art/im-fell.ttf") format("truetype");
+  font-display: swap;
+}
+
+.fb-keep {
+  --ink: #2e1a12;
+  --ink-soft: #5a3b28;
+  --holly: #7c1822;
+  --serif: "IM Fell English", Georgia, serif;
+  container-type: inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.fb-keep img {
+  image-rendering: pixelated;
+}
+
+.fb-keep__ribbon {
+  justify-self: center;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.5rem 0.55rem;
+  border-style: solid;
+  border-width: 0 2.6rem;
+  border-image: url("./art/ribbon.webp") 0 56 fill / 0 2.6rem stretch;
+  color: #fff6e0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  line-height: 1.6;
+  text-align: center;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
+  image-rendering: pixelated;
+}
+
+.fb-keep__vine {
+  justify-self: center;
+  width: min(15rem, 70%);
+}
+
+.fb-keep__credit {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.fb-keep .fb-keep__credit a {
+  color: inherit;
+}
+
+/* The Jam Kit's red and gilt button. */
+.fb-keep button {
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border-style: solid;
+  border-width: 8px;
+  border-image: url("./art/button.webp") 8 fill / 8px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff6e0;
+  font-family: var(--serif);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.fb-keep button:hover:not(:disabled),
+.fb-keep button:focus-visible {
+  border-image-source: url("./art/button-hover.webp");
+}
+
+.fb-keep button:disabled {
+  border-image: none;
+  border: 2px dashed #6a5844;
+  background: #e2d5bd;
+  color: #3d2e1e;
+  cursor: default;
+}
+
+.fb-keep button:focus-visible {
+  outline: 3px solid #f6d78d;
+  outline-offset: 2px;
+}
+
+/* ---- Diary ---- */
+@font-face {
+  font-family: "Dancing Script";
+  src: url("./art/dancing-script.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.fb-diary {
+  --ink: #2b2a1e;
+  --ink-soft: #545a40;
+  --pine: #1f4a35;
+  --hand: "Dancing Script", cursive;
+}
+
+.fb-diary__title {
+  margin: 0;
+  color: var(--pine);
+  font-family: var(--hand);
+  font-size: 2.4rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.fb-diary > :is(.fb-page-description, .fb-keep__credit) {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  text-align: center;
+}
+
+.fb-diary button {
+  border-image-source: url("./art/button-green.webp");
+}
+
+.fb-diary button:hover:not(:disabled),
+.fb-diary button:focus-visible {
+  border-image-source: url("./art/button-hover-green.webp");
+}
+
+.fb-book {
+  position: relative;
+  display: grid;
+  padding: 4px;
+  border-style: solid;
+  border-width: 14px;
+  border-image: url("./art/book-cover.webp") 14 fill / 14px stretch;
+  image-rendering: pixelated;
+  perspective: 1600px;
+}
+
+.fb-book__page {
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  border-style: solid;
+  border-width: 12px;
+  border-image: url("./art/page-left.webp") 10 fill / 12px stretch;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  image-rendering: auto;
+}
+
+.fb-book__page--right {
+  border-image-source: url("./art/page-right.webp");
+  transform-origin: left center;
+  animation: fb-turn 0.8s cubic-bezier(0.25, 0.7, 0.3, 1);
+}
+
+.fb-book__page--right[data-turn="back"] {
+  transform-origin: right center;
+  animation-name: fb-turn-back;
+}
+
+@keyframes fb-turn {
+  from {
+    transform: rotateY(-70deg);
+    filter: brightness(0.8);
+  }
+}
+
+@keyframes fb-turn-back {
+  from {
+    transform: rotateY(70deg);
+    filter: brightness(0.8);
+  }
+}
+
+/* The spine: the pages curve down into a sewn gutter. */
+.fb-book__spine {
+  position: relative;
+  z-index: 1;
+  height: 1.1rem;
+  background:
+    repeating-linear-gradient(90deg, #8a6a32 0 9px, transparent 9px 18px)
+      center / 100% 2px no-repeat,
+    linear-gradient(transparent, rgb(74 48 20 / 0.45), transparent);
+  pointer-events: none;
+}
+
+@container (min-width: 540px) {
+  .fb-book {
+    grid-template-columns: 1fr 1.4rem 1fr;
+  }
+
+  .fb-book__spine {
+    height: auto;
+    background:
+      repeating-linear-gradient(#8a6a32 0 9px, transparent 9px 18px) center /
+        2px 100% no-repeat,
+      linear-gradient(90deg, transparent, rgb(74 48 20 / 0.45), transparent);
+  }
+}
+
+.fb-book :is(h2, h3, p, time, label, span) {
+  color: var(--ink);
+  font-family: var(--serif);
+}
+
+.fb-book :is(h2, h3) {
+  margin: 0;
+  color: var(--pine);
+  font-family: var(--hand);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fb-book h2 {
+  font-size: 1.7rem;
+}
+
+.fb-book h3 {
+  font-size: 1.45rem;
+}
+
+.fb-book ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each entry is a loose journal leaf. */
+.fb-book li {
+  padding: 0 0.15rem;
+  border-style: solid;
+  border-width: 14px;
+  border-image: url("./art/parchment.webp") 30 fill / 14px stretch;
+  filter: drop-shadow(0 2px 3px rgb(74 48 20 / 0.3));
+}
+
+.fb-book li[aria-current="true"] {
+  filter: drop-shadow(0 0 5px rgb(31 74 53 / 0.75));
+}
+
+.fb-book li p {
+  display: -webkit-box;
+  margin: 0.2rem 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.fb-book__meta,
+.fb-book__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.fb-book__meta {
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.fb-book__ink {
+  display: block;
+  width: min(10rem, 80%);
+  margin: 0.2rem auto;
+}
+
+.fb-book .fb-book__folio {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Edit and Delete are notes in the margin rather than buttons. */
+.fb-diary li button {
+  min-height: 2.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-image: none;
+  color: var(--pine);
+  font-family: var(--hand);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.fb-diary li button:last-child {
+  color: #7c2a1c;
+}
+
+/* Writing goes straight onto the paper. */
+.fb-book label {
+  display: grid;
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.fb-book :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.fb-book input {
+  border-bottom: 1px solid rgb(84 70 40 / 0.45);
+  font-family: var(--hand);
+  font-size: 1.5rem;
+}
+
+.fb-book select {
+  width: auto;
+  justify-self: start;
+  border-bottom: 1px dotted rgb(84 70 40 / 0.7);
+}
+
+.fb-book textarea {
+  resize: vertical;
+  line-height: 1.75rem;
+  background: repeating-linear-gradient(
+      transparent 0 calc(1.75rem - 1px),
+      rgb(84 110 120 / 0.35) 0 1.75rem
+    )
+    local;
+}
+
+.fb-book :is(input, textarea, select):focus-visible {
+  outline: 2px dashed #1f4a35;
+  outline-offset: 3px;
+}
+
+.fb-keep button.fb-book__turn {
+  width: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: url("./art/arrow.webp") center / 2.2rem auto no-repeat;
+  image-rendering: pixelated;
+}
+
+.fb-book__turn--back {
+  transform: scaleX(-1);
+}
+
+.fb-keep button.fb-book__turn:disabled {
+  opacity: 0.3;
+}
+
+.fb-tag {
+  display: grid;
+  width: min(15rem, 90%);
+  aspect-ratio: 9 / 5;
+  place-content: center;
+  padding-left: 14%;
+  background: url("./art/gift-tag.webp") center / 100% 100% no-repeat;
+  color: var(--holly);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+  transform-origin: 14% 50%;
+  animation: fb-swing 1.4s ease-out both;
+}
+
+@keyframes fb-swing {
+  0% {
+    transform: rotate(-35deg);
+    opacity: 0;
+  }
+  40% {
+    transform: rotate(12deg);
+    opacity: 1;
+  }
+  70% {
+    transform: rotate(-6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-keep * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+  }
+}
+
+/* Phones reach the pages sooner. */
+@media (max-width: 480px) {
+  .fb-diary > .fb-keep__vine {
+    display: none;
+  }
+
+  .fb-diary__title {
+    font-size: 2rem;
+  }
+}

@@ -1,0 +1,1141 @@
+/* One game chrome for every in-world panel, with a look of its own per place.
+   Original art; Cinzel Decorative is under the SIL Open Font Licence.
+   The Diary and Secret Santa have their own sheets in village-3d.css. */
+@font-face {
+  font-family: "Cinzel Decorative";
+  src: url("./art/cinzel-decorative.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.fb-surface.fb-surface--chest {
+  --surface-ink: #fdf3da;
+  --surface-muted: #bfe0cf;
+  --surface-accent: #ffd978;
+  --texture: url("./art/bg-chest.svg");
+  --frame: url("./art/frame-chest.svg");
+  --base: #10352a;
+  --btn-top: #2f8f6a;
+  --btn-bottom: #155040;
+  --card: rgb(4 28 20 / 0.72);
+  --card-edge: #c9a04a;
+}
+
+.fb-surface.fb-surface--storefront {
+  --surface-ink: #fff4dc;
+  --surface-muted: #f0d6ac;
+  --surface-accent: #ffdf8a;
+  --texture: url("./art/bg-storefront.svg");
+  --frame: url("./art/frame-storefront.svg");
+  --base: #6b4020;
+  --btn-top: #b8333d;
+  --btn-bottom: #7a1520;
+  --card: rgb(42 20 8 / 0.72);
+  --card-edge: #c99a58;
+}
+
+.fb-surface.fb-surface--mirror {
+  --surface-ink: #fbf0ff;
+  --surface-muted: #d9c4ec;
+  --surface-accent: #ffe3a3;
+  --texture: url("./art/bg-mirror.svg");
+  --frame: url("./art/frame-mirror.svg");
+  --base: #2a1838;
+  --btn-top: #7b4a9e;
+  --btn-bottom: #4a2766;
+  --card: rgb(20 8 34 / 0.7);
+  --card-edge: #c9a45a;
+}
+
+.fb-surface.fb-surface--gilt {
+  --surface-ink: #fff1d2;
+  --surface-muted: #eac9a0;
+  --surface-accent: #ffd76a;
+  --texture: url("./art/bg-gilt.svg");
+  --frame: url("./art/frame-gilt.svg");
+  --base: #451016;
+  --btn-top: #c9962f;
+  --btn-bottom: #8a5f12;
+  --card: rgb(35 4 8 / 0.7);
+  --card-edge: #d8a94a;
+}
+
+.fb-surface.fb-surface--noticeboard {
+  --surface-ink: #fff5e0;
+  --surface-muted: #fbe6c4;
+  --surface-accent: #fff0c0;
+  --texture: url("./art/bg-noticeboard.svg");
+  --frame: url("./art/frame-noticeboard.svg");
+  --base: #5f3d22;
+  --btn-top: #3f7a48;
+  --btn-bottom: #24502e;
+  --card: #f7ead0;
+  --card-edge: #8a6436;
+}
+
+.fb-surface.fb-surface--frost {
+  --surface-ink: #eefaff;
+  --surface-muted: #b9dff2;
+  --surface-accent: #c9f0ff;
+  --texture: url("./art/bg-frost.svg");
+  --frame: url("./art/frame-frost.svg");
+  --base: #0f3350;
+  --btn-top: #2a719a;
+  --btn-bottom: #1d5c82;
+  --card: rgb(160 220 255 / 0.12);
+  --card-edge: #9fdcf5;
+}
+
+.fb-surface.fb-surface--starchart {
+  --surface-ink: #eef0ff;
+  --surface-muted: #b7c0ee;
+  --surface-accent: #ffe29a;
+  --texture: url("./art/bg-starchart.svg");
+  --frame: url("./art/frame-starchart.svg");
+  --base: #0c1131;
+  --btn-top: #4a58a8;
+  --btn-bottom: #27316e;
+  --card: rgb(20 28 74 / 0.75);
+  --card-edge: #b99a50;
+}
+
+.fb-surface.fb-surface--counter {
+  --surface-ink: #2f1d0e;
+  --surface-muted: #3f2a14;
+  --surface-accent: #7c1822;
+  --texture: url("./art/bg-counter.svg");
+  --frame: url("./art/frame-counter.svg");
+  --base: #e8cc9e;
+  --btn-top: #2f6a48;
+  --btn-bottom: #1b4730;
+  --card: #f6e7c6;
+  --card-edge: #8a6436;
+}
+
+.fb-surface.fb-surface--cabin {
+  --surface-ink: #fdf0d8;
+  --surface-muted: #e8cba0;
+  --surface-accent: #ffcf7a;
+  --texture: url("./art/bg-cabin.svg");
+  --frame: url("./art/frame-cabin.svg");
+  --base: #3d2413;
+  --btn-top: #a5602c;
+  --btn-bottom: #6e3a16;
+  --card: rgb(28 14 5 / 0.68);
+  --card-edge: #b07c42;
+}
+
+.fb-surface.fb-surface--ledger {
+  --surface-ink: #f4ecd4;
+  --surface-muted: #c3d1bc;
+  --surface-accent: #e8c977;
+  --texture: url("./art/bg-ledger.svg");
+  --frame: url("./art/frame-ledger.svg");
+  --base: #1d2b22;
+  --btn-top: #4d7058;
+  --btn-bottom: #2c4535;
+  --card: rgb(6 16 10 / 0.6);
+  --card-edge: #b59450;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  ) {
+  overflow: visible;
+  border: 0;
+  border-radius: 1.4rem;
+  animation-duration: 380ms;
+  background:
+    var(--texture) 0 0 / 200px,
+    var(--base);
+  box-shadow:
+    inset 0 0 4rem rgb(0 0 0 / 0.5),
+    0 1.5rem 3rem rgb(0 0 0 / 0.55);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )::after {
+  position: absolute;
+  z-index: 2;
+  inset: -8px;
+  border-style: solid;
+  border-width: 46px;
+  border-image: var(--frame) 80 / 46px round;
+  content: "";
+  pointer-events: none;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__header {
+  margin: 14px 14px 0;
+  padding: 0.4rem 2rem 0.6rem 2.4rem;
+  border-bottom: 2px solid var(--card-edge);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__title {
+  font-family: "Cinzel Decorative", Georgia, serif;
+  font-weight: 700;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__close {
+  border: 3px solid var(--card-edge);
+  color: #fff6e0;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--btn-top),
+    var(--btn-bottom)
+  );
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.45);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body {
+  margin: 0 14px 14px;
+  padding-inline: 0.75rem;
+  scrollbar-color: var(--card-edge) transparent;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  :is(h2, h3, .fb-section-title) {
+  color: var(--surface-accent);
+  font-family: "Cinzel Decorative", Georgia, serif;
+  font-size: 1.15rem;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button {
+  min-height: 2.6rem;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid #e8c36a;
+  border-radius: 0.7rem;
+  background: linear-gradient(var(--btn-top), var(--btn-bottom));
+  color: #fff8e6;
+  font:
+    700 0.95rem Georgia,
+    serif;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 4px 0 rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button:disabled {
+  filter: grayscale(0.75) brightness(0.85);
+  cursor: default;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button:focus-visible,
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  :is(input, select, textarea):focus-visible {
+  outline: 3px solid #fff1b8;
+  outline-offset: 2px;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button[aria-pressed="true"],
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  button[aria-selected="true"] {
+  border-color: #fff1b8;
+  box-shadow:
+    0 0 0.8rem #ffe29a,
+    inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"]
+    ),
+    select,
+    textarea
+  ) {
+  border: 2px solid var(--card-edge);
+  border-radius: 0.6rem;
+  background-color: #fbf0d6;
+  color: #2f1d0e;
+  font-family: Georgia, serif;
+  box-shadow: inset 0 3px 6px rgb(90 55 20 / 0.35);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  :is(input, select) {
+  min-height: 2.5rem;
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--btn-top);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-surface__body
+  :is(
+    .fb-card,
+    .fb-community-card,
+    .fb-item-card,
+    .fb-private-form,
+    .fb-wish-form,
+    .fb-level,
+    .fb-pastime__panel,
+    .fb-quest,
+    .fb-shop__detail
+  ) {
+  border: 2px solid var(--card-edge);
+  border-radius: 0.9rem;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 4px rgb(0 0 0 / 0.14),
+    0 6px 14px rgb(0 0 0 / 0.4);
+}
+
+.fb-surface.fb-surface:where(
+    .fb-surface--chest,
+    .fb-surface--storefront,
+    .fb-surface--mirror,
+    .fb-surface--gilt,
+    .fb-surface--noticeboard,
+    .fb-surface--frost,
+    .fb-surface--starchart,
+    .fb-surface--counter,
+    .fb-surface--cabin,
+    .fb-surface--ledger
+  )
+  .fb-badge {
+  border: 1px solid #e8c36a;
+  border-radius: 0.35rem;
+  background: var(--btn-bottom);
+  color: #fff6e0;
+}
+
+/* ---- Inventory: treasures in glowing slots -------------------------- */
+.fb-surface.fb-surface--chest .fb-item-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+}
+
+.fb-surface.fb-surface--chest .fb-surface__body .fb-item-card {
+  justify-items: center;
+  text-align: center;
+  transition: transform 0.2s;
+}
+
+.fb-surface.fb-surface--chest .fb-surface__body .fb-item-card:hover {
+  transform: translateY(-4px);
+}
+
+.fb-surface.fb-surface--chest .fb-item-art {
+  box-sizing: border-box;
+  width: 6.5rem;
+  height: 6.5rem;
+  padding: 0.8rem;
+  border: 0;
+  background: url("./art/slot.svg") center / 100% 100% no-repeat;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgb(127 240 196 / 0.55));
+}
+
+/* ---- Shops: a storefront with an awning, shelves and price tags ----- */
+.fb-surface.fb-surface--storefront .fb-surface__header {
+  padding-bottom: 1.4rem;
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 0, #b3202c 0.7rem, transparent 0.75rem) 0
+      100% / 3rem 0.8rem repeat-x,
+    radial-gradient(circle at 50% 0, #fdf0d6 0.7rem, transparent 0.75rem) 1.5rem
+      100% / 3rem 0.8rem repeat-x,
+    repeating-linear-gradient(90deg, #b3202c 0 1.5rem, #fdf0d6 1.5rem 3rem)
+      top / 100% calc(100% - 0.75rem) no-repeat;
+}
+
+.fb-surface.fb-surface--storefront .fb-surface__title {
+  padding: 0.15rem 0.7rem;
+  border: 2px solid #e8c36a;
+  border-radius: 0.5rem;
+  background: #3b200c;
+}
+
+.fb-surface.fb-surface--storefront
+  .fb-surface__body
+  :is(.fb-item-card, .fb-shop__cards > *) {
+  border-width: 0 0 10px;
+  border-style: solid;
+  border-color: #c08a4a;
+  border-radius: 0.5rem 0.5rem 0.2rem 0.2rem;
+  background: linear-gradient(rgb(255 226 160 / 0.2), rgb(30 14 4 / 0.55));
+  box-shadow: 0 8px 8px -2px rgb(0 0 0 / 0.55);
+}
+
+/* ---- Profile: a dressing room behind velvet ------------------------- */
+.fb-surface.fb-surface--mirror {
+  border-radius: 3rem 3rem 1.4rem 1.4rem;
+}
+
+/* ---- Leaderboard: the hall of fame ---------------------------------- */
+.fb-surface.fb-surface--gilt::after {
+  inset: -12px;
+  border-width: 56px;
+  border-image-width: 56px;
+}
+
+.fb-surface.fb-surface--gilt .fb-surface__title {
+  width: 100%;
+  text-align: center;
+  font-size: 1.6rem;
+}
+
+.fb-surface.fb-surface--gilt table {
+  border-collapse: separate;
+  border-spacing: 0 0.45rem;
+}
+
+.fb-surface.fb-surface--gilt tbody tr > * {
+  border-block: 2px solid #c9962f;
+  background: linear-gradient(rgb(255 215 106 / 0.2), rgb(40 6 10 / 0.75));
+}
+
+.fb-surface.fb-surface--gilt tbody tr:nth-child(1) > * {
+  background: linear-gradient(#f4cf63, #9a6d16);
+  color: #2a1602;
+}
+
+.fb-surface.fb-surface--gilt tbody tr:nth-child(2) > * {
+  background: linear-gradient(#e8edf2, #8b97a4);
+  color: #17202a;
+}
+
+.fb-surface.fb-surface--gilt tbody tr:nth-child(3) > * {
+  background: linear-gradient(#e0a672, #8a5126);
+  color: #25120a;
+}
+
+/* ---- Community: notes pinned to the village board ------------------- */
+.fb-surface.fb-surface--noticeboard .fb-surface__header {
+  text-shadow: 0 2px 3px #000;
+}
+
+.fb-surface.fb-surface--noticeboard
+  .fb-surface__body
+  :is(
+    .fb-card,
+    .fb-community-card,
+    .fb-quest,
+    .fb-private-form,
+    .fb-wish-form
+  ) {
+  --fb-color-text: #33200f;
+  --fb-color-text-muted: #5f4224;
+  --fb-color-text-subtle: #5f4224;
+  --fb-color-heading: #7c1822;
+  --surface-accent: #7c1822;
+
+  position: relative;
+  border-width: 1px;
+  border-radius: 0.2rem;
+  color: #33200f;
+  box-shadow: 3px 8px 12px rgb(30 14 4 / 0.55);
+}
+
+.fb-surface.fb-surface--noticeboard
+  .fb-surface__body
+  :is(.fb-card, .fb-community-card, .fb-quest)::before {
+  position: absolute;
+  top: -0.45rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffb3a8, #b3202c 45%, #5a0a10);
+  box-shadow: 0 3px 3px rgb(0 0 0 / 0.5);
+  content: "";
+}
+
+.fb-surface.fb-surface--noticeboard .fb-community-card:nth-child(odd) {
+  rotate: -0.7deg;
+}
+
+.fb-surface.fb-surface--noticeboard .fb-community-card:nth-child(even) {
+  rotate: 0.6deg;
+}
+
+/* ---- Observatory ---------------------------------------------------- */
+.fb-surface.fb-surface--starchart .fb-surface__body .fb-card {
+  border-radius: 2rem 0.6rem;
+  background: #141c4a;
+}
+
+/* ---- Wishing Well: still, deep water and solid ice to read from ------ */
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  :is(.fb-wish-form, .fb-wish-list article, .fb-card, .fb-state) {
+  padding: 1rem;
+  border: 2px solid #9fdcf5;
+  border-radius: 1rem;
+  background: #eef9ff;
+  box-shadow: 0 0 1rem rgb(127 214 245 / 0.45);
+  color: #0c2a44;
+
+  --fb-color-text: #0c2a44;
+  --fb-color-text-muted: #2c4d68;
+  --fb-color-text-subtle: #2c4d68;
+  --fb-color-heading: #0b4a70;
+  --surface-ink: #0c2a44;
+  --surface-muted: #2c4d68;
+  --surface-accent: #0b4a70;
+}
+
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  :is(.fb-wish-form, .fb-wish-list article, .fb-card, .fb-state)
+  :is(h2, h3, p, span, small, strong, label, legend, time) {
+  color: inherit;
+  opacity: 1;
+}
+
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  :is(.fb-wish-form, .fb-card, .fb-state)
+  :is(h2, h3) {
+  color: #0b4a70;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-form fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 2px solid #7fb4d0;
+  border-radius: 0.8rem;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-form legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+
+.fb-surface.fb-surface--frost .fb-visibility-option {
+  border: 2px solid #9bbdd1;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+/* The chosen privacy: dark, ticked and outlined. */
+.fb-surface.fb-surface--frost .fb-visibility-option:has(input:checked) {
+  border-color: #0b4a70;
+  background: #0b4a70;
+  box-shadow: 0 0 0 3px #ffd978;
+  color: #fff;
+}
+
+.fb-surface.fb-surface--frost
+  .fb-visibility-option:has(input:checked)
+  strong::after {
+  content: " \2713 Selected";
+  color: #ffd978;
+}
+
+.fb-surface.fb-surface--frost .fb-selected-visibility {
+  margin: 0;
+  color: #0b4a70;
+  font-weight: 700;
+}
+
+.fb-surface.fb-surface--frost .fb-surface__body .fb-wish-form button:disabled {
+  border: 2px dashed #5d7789;
+  background: #dbe7ee;
+  box-shadow: none;
+  color: #213442;
+  filter: none;
+  text-shadow: none;
+}
+
+.fb-surface.fb-surface--frost :is(input, textarea)::placeholder {
+  color: #5d4a30;
+  opacity: 1;
+}
+
+.fb-surface.fb-surface--frost .fb-wishes-grid {
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-list article p {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Post Office: letters and parcels on the counter ---------------- */
+.fb-surface.fb-surface--counter
+  .fb-surface__body
+  :is(.fb-card, .fb-private-form, .fb-wish-form, .fb-optional-list > *) {
+  --fb-color-text: #2f1d0e;
+  --fb-color-text-muted: #57391d;
+  --fb-color-heading: #7c1822;
+
+  border: 8px solid transparent;
+  border-radius: 0.3rem;
+  background:
+    linear-gradient(#f6e7c6, #f6e7c6) padding-box,
+    repeating-linear-gradient(
+        135deg,
+        #b3202c 0 12px,
+        #f6e7c6 12px 20px,
+        #1f5a3a 20px 32px,
+        #f6e7c6 32px 40px
+      )
+      border-box;
+}
+
+/* ---- Phones ---------------------------------------------------------- */
+@media (max-width: 760px) {
+  .fb-surface.fb-surface:not(.fb-surface--journal, .fb-surface--manuscript) {
+    border-radius: 1.4rem 1.4rem 0 0;
+  }
+
+  .fb-surface.fb-surface:not(
+      .fb-surface--journal,
+      .fb-surface--manuscript
+    )::after {
+    inset: -6px;
+    border-width: 34px;
+    border-image-width: 34px;
+  }
+
+  .fb-surface.fb-surface .fb-surface__header {
+    margin-inline: 10px;
+  }
+
+  .fb-surface.fb-surface .fb-surface__body {
+    margin-inline: 8px;
+  }
+
+  .fb-surface.fb-surface--gilt .fb-surface__title {
+    font-size: 1.15rem;
+  }
+}
+
+/* ---- The heads-up display: carved wood and gilt ---------------------- */
+.fb-3d-world :is(.fb-3d-hud button, .fb-3d-back, .fb-stage-switcher) {
+  border: 2px solid #d9b05a;
+  background: linear-gradient(#5a3820, #2c180b);
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 180 / 0.3),
+    0 4px 0 rgb(0 0 0 / 0.35);
+  color: #fff3d6;
+  font-family: Georgia, serif;
+}
+
+.fb-3d-world :is(.fb-3d-player-menu__panel, .fb-3d-feature-nav) {
+  border: 3px solid #d9b05a;
+  background:
+    url("./art/bg-cabin.svg") 0 0 / 200px,
+    #3d2413;
+  color: #fdf0d8;
+}
+
+/* ---- The side panels inside places: shop counter, dressing room,
+   cottage, quest and activity boards ---------------------------------- */
+.fb-shop.fb-shop {
+  --skin: url("./art/bg-storefront.svg");
+  --rim: url("./art/frame-storefront.svg");
+  --top: #b8333d;
+  --bottom: #7a1520;
+}
+
+.fb-wardrobe.fb-wardrobe {
+  --skin: url("./art/bg-mirror.svg");
+  --rim: url("./art/frame-mirror.svg");
+  --top: #7b4a9e;
+  --bottom: #4a2766;
+}
+
+.fb-cottage.fb-cottage,
+.fb-quest__sheet.fb-quest__sheet,
+.fb-quest__dialog.fb-quest__dialog {
+  --skin: url("./art/bg-cabin.svg");
+  --rim: url("./art/frame-cabin.svg");
+  --top: #a5602c;
+  --bottom: #6e3a16;
+}
+
+.fb-pastime__panel.fb-pastime__panel {
+  --skin: url("./art/bg-frost.svg");
+  --rim: url("./art/frame-frost.svg");
+  --top: #2a719a;
+  --bottom: #1d5c82;
+}
+
+:is(
+  .fb-shop,
+  .fb-wardrobe,
+  .fb-cottage,
+  .fb-quest__sheet,
+  .fb-quest__dialog,
+  .fb-pastime__panel
+):is(
+  .fb-shop,
+  .fb-wardrobe,
+  .fb-cottage,
+  .fb-quest__sheet,
+  .fb-quest__dialog,
+  .fb-pastime__panel
+) {
+  border: 14px solid transparent;
+  border-image: var(--rim) 80 / 30px round;
+  border-radius: 0;
+  background: var(--skin) 0 0 / 200px border-box;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.55);
+  color: #fdf0d8;
+}
+
+:is(.fb-shop, .fb-wardrobe, .fb-cottage, .fb-quest, .fb-pastime) :is(h2, h3) {
+  color: #ffe3a3;
+  font-family: "Cinzel Decorative", Georgia, serif;
+}
+
+.fb-3d-world
+  :is(
+    .fb-shop,
+    .fb-wardrobe,
+    .fb-cottage,
+    .fb-cottage-bar,
+    .fb-pastime,
+    .fb-quest
+  )
+  button {
+  border: 2px solid #e8c36a;
+  border-radius: 0.6rem;
+  background: linear-gradient(var(--top, #a5602c), var(--bottom, #5a2f10));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 3px 0 rgb(0 0 0 / 0.4);
+  color: #fff8e6;
+  font-family: Georgia, serif;
+}
+
+.fb-3d-world
+  :is(
+    .fb-shop,
+    .fb-wardrobe,
+    .fb-cottage,
+    .fb-cottage-bar,
+    .fb-pastime,
+    .fb-quest
+  )
+  button:is([aria-pressed="true"], [aria-selected="true"]) {
+  border-color: #fff1b8;
+  background: linear-gradient(#f4cf63, #b07f1c);
+  color: #2a1602;
+}
+
+.fb-3d-world
+  :is(
+    .fb-shop,
+    .fb-wardrobe,
+    .fb-cottage,
+    .fb-cottage-bar,
+    .fb-pastime,
+    .fb-quest
+  )
+  button:disabled {
+  filter: grayscale(0.7) brightness(0.85);
+}
+
+.fb-3d-world :is(.fb-shop, .fb-wardrobe, .fb-cottage) :is(input, select) {
+  border: 2px solid #c99a58;
+  border-radius: 0.6rem;
+  background: #fbf0d6;
+  color: #2f1d0e;
+}
+
+/* Wardrobe tiles are gilt picture frames; shop wares sit on a shelf. */
+.fb-3d-world .fb-wardrobe__grid button {
+  border-width: 3px;
+  background: radial-gradient(circle at 50% 30%, #6d4a8a, #241234);
+  color: #fff3d6;
+}
+
+.fb-3d-world .fb-shop__cards button {
+  border-width: 0 0 8px;
+  border-color: #c08a4a;
+  border-radius: 0.4rem 0.4rem 0.15rem 0.15rem;
+  background: linear-gradient(rgb(255 226 160 / 0.3), rgb(30 14 4 / 0.6));
+}
+
+/* ---- Fixes inside the framed panels ---------------------------------- */
+.fb-surface.fb-surface--chest .fb-surface__body .fb-item-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fb-surface.fb-surface--chest .fb-item-card * {
+  max-width: 100%;
+}
+
+.fb-surface.fb-surface--starchart .fb-surface__body * {
+  min-width: 0;
+}
+
+.fb-surface.fb-surface--starchart .fb-surface__body table {
+  display: block;
+  overflow-x: auto;
+}
+
+/* Light paper needs dark ink on every kind of card. */
+.fb-surface.fb-surface--noticeboard
+  .fb-surface__body
+  :is(.fb-level, .fb-card, .fb-community-card, .fb-quest),
+.fb-surface.fb-surface--counter
+  .fb-surface__body
+  :is(.fb-level, .fb-card, .fb-optional-form, .fb-private-form) {
+  --fb-color-text: #33200f;
+  --fb-color-text-muted: #5f4224;
+  --fb-color-text-subtle: #5f4224;
+  --fb-color-heading: #7c1822;
+  --surface-ink: #33200f;
+  --surface-muted: #5f4224;
+  --surface-accent: #7c1822;
+
+  border-radius: 0.4rem;
+  background: #f7ead0;
+  color: #33200f;
+}
+
+.fb-surface.fb-surface--noticeboard .fb-level *,
+.fb-surface.fb-surface--counter .fb-optional-form * {
+  color: inherit;
+}
+
+.fb-surface.fb-surface--counter .fb-optional-form {
+  padding: 0.75rem;
+  border: 3px dashed #8a6436;
+}
+
+.fb-surface.fb-surface--counter .fb-surface__header {
+  padding-block: 0.5rem;
+  background: #f6e7c6;
+}
+
+/* Long addresses and wide tables stay inside their frame. */
+.fb-surface.fb-surface:is(.fb-surface--ledger, .fb-surface--gilt)
+  .fb-surface__body
+  * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fb-surface.fb-surface .fb-surface__body .fb-level {
+  padding: 0.75rem 0.9rem;
+}
+
+@media (max-width: 760px) {
+  .fb-surface.fb-surface--gilt table {
+    font-size: 0.85rem;
+  }
+
+  .fb-surface.fb-surface--gilt :is(th, td) {
+    padding-inline: 0.25rem;
+    overflow-wrap: normal;
+  }
+}
+
+.fb-3d-world .fb-3d-hud summary {
+  border: 2px solid #d9b05a;
+  border-radius: 999px;
+  background: linear-gradient(#5a3820, #2c180b);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+  color: #fff3d6;
+  font-family: Georgia, serif;
+}
+
+/* ---- Readability ----------------------------------------------------- */
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  .fb-wish-form
+  label.fb-visibility-option:has(input:checked),
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  .fb-wish-form
+  label.fb-visibility-option:has(input:checked)
+  :is(span, small, strong) {
+  color: #fff;
+}
+
+.fb-surface.fb-surface--frost .fb-surface__body .fb-badge {
+  color: #fff;
+  background: #0b4a70;
+}
+
+.fb-surface.fb-surface--frost
+  .fb-surface__body
+  .fb-wish-list
+  article
+  span.fb-badge {
+  color: #fff;
+}
+
+.fb-3d-world .fb-shop__cards button em {
+  border-radius: 0.3rem;
+  background: #1f4a35;
+  color: #fff;
+  padding-inline: 0.3rem;
+}
+
+.fb-surface.fb-surface--frost .fb-wish-form {
+  color-scheme: light;
+}
+
+.fb-surface.fb-surface--frost .fb-visibility-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #0b4a70;
+}

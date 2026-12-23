@@ -1,0 +1,174 @@
+.fb-trophy {
+  box-sizing: border-box;
+  width: min(900px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  padding: 28px 24px 18px;
+  border: 2px solid #c9a24e;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 28% 38%, #ffd97833, transparent 46%),
+    linear-gradient(155deg, #4c1421 0%, #2b0f18 42%, #0f2820 100%);
+  box-shadow:
+    inset 0 0 0 6px #2b0f18,
+    inset 0 0 0 7px #c9a24e88,
+    0 24px 60px #000a;
+  color: #f6ecd0;
+  font-family: Georgia, serif;
+  animation: fb-trophy-open 0.45s ease-out;
+}
+.fb-trophy::backdrop {
+  background: #06131ecc;
+  backdrop-filter: blur(3px);
+}
+.fb-trophy__snow {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #ffffffaa 0 1.5px, transparent 2.5px),
+    radial-gradient(circle, #ffd978aa 0 1px, transparent 2px);
+  background-size:
+    97px 113px,
+    61px 79px;
+  opacity: 0.45;
+  animation: fb-trophy-snow 14s linear infinite;
+}
+.fb-trophy__close {
+  padding: 0;
+  line-height: 1;
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  float: right;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #c9a24e;
+  border-radius: 50%;
+  background: #1e4434;
+  color: #f6ecd0;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.fb-trophy__card {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 24px;
+  align-items: center;
+}
+.fb-trophy__stage {
+  text-align: center;
+  background: radial-gradient(closest-side, #ffd97844, transparent);
+}
+.fb-trophy__art {
+  width: min(100%, 320px);
+  filter: drop-shadow(0 14px 18px #0009);
+  animation:
+    fb-trophy-reveal 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    fb-trophy-float 6s ease-in-out 0.9s infinite;
+}
+.fb-trophy__art.is-locked {
+  filter: grayscale(1) brightness(0.55) drop-shadow(0 10px 14px #0009);
+}
+.fb-trophy__kicker {
+  margin: 0;
+  color: #bfe3f5;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.fb-trophy h2 {
+  margin: 4px 0 10px;
+  color: #f0cf7a;
+  font-family: "Cinzel Decorative", Cinzel, Georgia, serif;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.fb-trophy__story {
+  line-height: 1.6;
+}
+.fb-trophy__cheer {
+  font-style: italic;
+  color: #ffe3a3;
+}
+.fb-trophy dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #c9a24e77;
+  font-size: 0.9rem;
+}
+.fb-trophy dt {
+  color: #c9a24e;
+}
+.fb-trophy dd {
+  margin: 0;
+}
+.fb-trophy progress {
+  display: block;
+  width: 100%;
+  accent-color: #e2b755;
+}
+.fb-trophy__shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.fb-trophy__shelf button {
+  padding: 6px 12px;
+  border: 1px solid #c9a24e88;
+  border-radius: 999px;
+  background: #0f2820cc;
+  color: #f6ecd0;
+  cursor: pointer;
+}
+.fb-trophy__shelf button[aria-pressed="true"] {
+  background: #e2b755;
+  color: #2b0f18;
+}
+@media (max-width: 640px) {
+  .fb-trophy {
+    padding: 18px 14px;
+  }
+  .fb-trophy__card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .fb-trophy__art {
+    width: min(62%, 230px);
+  }
+}
+@keyframes fb-trophy-open {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes fb-trophy-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.7);
+  }
+}
+@keyframes fb-trophy-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes fb-trophy-snow {
+  to {
+    background-position:
+      0 113px,
+      0 79px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-trophy,
+  .fb-trophy__art,
+  .fb-trophy__snow {
+    animation: none;
+  }
+}

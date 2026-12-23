@@ -12,20 +12,52 @@ const requestedPath = params.get("path") ?? "/explore";
 const mode = params.get("mode") ?? "student";
 window.history.replaceState(null, "", requestedPath);
 
-const testUser: AuthUser = {
-  getIdToken: async () => "frostbound-playwright-student-token",
-};
+// Two players, so a test can sign one out and the other in. `signout=hold`
+// keeps the sign-out pending until the page calls `__releaseSignOut()`; `signout=fail` refuses it once.
+const tokens = [
+  "frostbound-playwright-student-token",
+  "frostbound-playwright-second-token",
+];
+const userFor = (index: number): AuthUser => ({
+  getIdToken: async () => tokens[index % tokens.length]!,
+});
+const signoutMode = params.get("signout");
+let signIns = 0;
+let refusedOnce = false;
 
+// `signed-out` stays on the sign-in screen; `sign-in` starts there and
+// signs a test player in when the Google button is pressed.
+let notify: Parameters<AuthClient["onUserChanged"]>[0] | null = null;
 const auth: AuthClient = {
   onUserChanged(listener) {
+    notify = listener;
     const timer = window.setTimeout(
-      () => listener(mode === "signed-out" ? null : testUser),
+      () =>
+        listener(
+          mode === "signed-out" || mode === "sign-in" ? null : userFor(0),
+        ),
       0,
     );
     return () => window.clearTimeout(timer);
   },
-  signInWithGoogle: async () => undefined,
-  signOut: async () => undefined,
+  signInWithGoogle: async () => {
+    if (mode === "sign-in") notify?.(userFor(signIns++));
+  },
+  signOut: async () => {
+    // `hold` keeps the sign-out pending until the test lets it go, so a slow
+    // software-rendered page cannot miss the signing-out screen.
+    if (signoutMode === "hold")
+      await new Promise<void>((resolve) => {
+        (
+          window as unknown as { __releaseSignOut: () => void }
+        ).__releaseSignOut = resolve;
+      });
+    if (signoutMode === "fail" && !refusedOnce) {
+      refusedOnce = true;
+      throw new Error("network");
+    }
+    notify?.(null);
+  },
 };
 
 const controller = createSessionController({

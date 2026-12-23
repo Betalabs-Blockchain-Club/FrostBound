@@ -9,6 +9,10 @@ import type {
 import { AuthenticatedApp } from "./features/app/AuthenticatedApp.js";
 import { AccessDeniedScreen } from "./features/app/AppShell.js";
 import { LoadingState } from "./components/ui/index.js";
+import {
+  LOADING_IMAGE,
+  WinterVillageLoading,
+} from "./features/loading/WinterVillageLoading.js";
 
 function MessageScreen(props: {
   title: string;
@@ -102,6 +106,26 @@ function SessionContent(props: {
 
 function Screen({ controller }: { controller: SessionController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const warm = state.status === "signedOut";
+  // Fetch the loading picture while the sign-in screen is up, so it appears
+  // the instant sign-in succeeds. The browser caches it for the screen itself.
+  useEffect(() => {
+    if (warm) new Image().src = LOADING_IMAGE;
+  }, [warm]);
+  // From a successful sign-in (or a restored session) the village's own
+  // loading picture replaces the plain spinner.
+  if (state.status === "loading" && state.signedIn)
+    return <WinterVillageLoading progress={null} />;
+  if (state.status === "signingOut")
+    return (
+      <WinterVillageLoading
+        mode="signOut"
+        progress={null}
+        failed={state.failed ? ["sign-out"] : []}
+        onRetry={() => void controller.signOut()}
+        onCancel={controller.cancelSignOut}
+      />
+    );
   if (state.status === "ready")
     return <AuthenticatedApp me={state.me} controller={controller} />;
   return (

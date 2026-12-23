@@ -13,7 +13,7 @@ export function isFocusedLocation(
   return id in FOCUSED_ENVIRONMENT_COMPOSITIONS;
 }
 
-const KIT_ASSET_ROOT = `${import.meta.env.BASE_URL}assets/polyfork/kit-christmas-village-fbc27a/`;
+const KIT_ASSET_ROOT = `${import.meta.env.BASE_URL}assets/polyfork-opt/kit-christmas-village-fbc27a/`;
 
 /** Individual models shipped in the canonical Polyfork Christmas Village kit. */
 export const FOCUSED_ENVIRONMENT_ASSETS: Readonly<

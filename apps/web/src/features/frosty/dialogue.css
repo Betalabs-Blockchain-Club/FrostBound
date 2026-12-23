@@ -1,0 +1,577 @@
+/* One look for every conversation with Frosty. See FrostyDialogue.tsx. */
+@font-face {
+  font-family: "IM Fell English";
+  src: url("../keepsakes/art/im-fell.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cinzel Decorative";
+  src: url("../fantasy/art/cinzel-decorative.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.fb-fd {
+  --ink: #36200f;
+  --gilt: #b8862b;
+  --gilt-light: #e6c264;
+  --wine: #7c1822;
+  --fd-width: min(70%, 950px);
+  --fd-pad-x: clamp(2.4rem, 7vw, 4.6rem);
+  --fd-pb: 2.8rem;
+  position: absolute;
+  z-index: 3;
+  top: var(--fb-fd-top, calc(var(--fb-hud-clear, 4.25rem) + 0.5rem));
+  bottom: var(--fb-fd-bottom, 0.75rem);
+  left: 50%;
+  display: flex;
+  width: var(--fd-width);
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-family:
+    "IM Fell English", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+}
+
+.fb-fd:focus {
+  outline: none;
+}
+
+.fb-fd--compact {
+  --fd-pad-x: 2.2rem;
+  --fd-pb: 1.6rem;
+  --fd-width: min(30rem, calc(100% - 1.6rem));
+  bottom: auto;
+  align-items: flex-start;
+}
+
+.fb-fd--standard {
+  --fd-width: min(60%, 42rem);
+}
+
+.fb-fd--illustrated {
+  --fd-width: min(72%, 54rem);
+}
+
+.fb-fd__sheet {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-height: 100%;
+  padding: 1.5rem 0;
+  pointer-events: auto;
+}
+
+.fb-fd--compact .fb-fd__sheet {
+  padding: 0.9rem 0;
+}
+
+.fb-fd__paper {
+  position: absolute;
+  inset: 1.5rem 0.6rem;
+  background:
+    radial-gradient(
+      ellipse 18% 14% at 16% 22%,
+      rgb(140 88 30 / 0.22),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 14% 12% at 82% 70%,
+      rgb(120 70 20 / 0.2),
+      transparent
+    ),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .4  0 0 0 0 .25  0 0 0 0 .08  0 0 0 .28 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(
+      ellipse at 50% 45%,
+      #fbf0d2 0%,
+      #f0dba6 58%,
+      #d6b374 86%,
+      #a97c3a 100%
+    );
+  box-shadow: inset 0 0 2.2rem rgb(86 44 10 / 0.55);
+  filter: url("#fb-fd-rough") drop-shadow(0 0.7rem 1rem rgb(0 0 0 / 0.5));
+}
+
+.fb-fd--compact .fb-fd__paper {
+  inset: 0.9rem 0.4rem;
+}
+
+.fb-fd__curl {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 3.6rem;
+  height: 3.6rem;
+  background: linear-gradient(135deg, #8d6430 0%, #d9b877 45%, #f3e3b4 100%);
+  box-shadow: -0.3rem -0.3rem 0.6rem rgb(60 30 5 / 0.35);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.fb-fd--compact .fb-fd__curl {
+  display: none;
+}
+
+/* The wooden rods the parchment is rolled on. */
+.fb-fd__sheet::before,
+.fb-fd__sheet::after {
+  position: absolute;
+  right: -1.2rem;
+  left: -1.2rem;
+  z-index: 2;
+  height: 1.4rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(
+    #e0b66a 0%,
+    #8a5a22 35%,
+    #5a3412 70%,
+    #3b200a 100%
+  );
+  box-shadow:
+    0 0.35rem 0.6rem rgb(0 0 0 / 0.5),
+    inset 0 0.15rem 0 rgb(255 232 170 / 0.5);
+  content: "";
+  pointer-events: none;
+}
+
+.fb-fd__sheet::before {
+  top: 0.3rem;
+}
+
+.fb-fd__sheet::after {
+  bottom: 0.3rem;
+}
+
+.fb-fd--compact .fb-fd__sheet::before,
+.fb-fd--compact .fb-fd__sheet::after {
+  right: -0.6rem;
+  left: -0.6rem;
+  height: 0.9rem;
+}
+
+.fb-fd--compact .fb-fd__sheet::before {
+  top: 0.1rem;
+}
+
+.fb-fd--compact .fb-fd__sheet::after {
+  bottom: 0.1rem;
+}
+
+.fb-fd__flourish {
+  position: absolute;
+  z-index: 1;
+  width: clamp(2.2rem, 5vw, 3.4rem);
+  height: clamp(2.2rem, 5vw, 3.4rem);
+  color: var(--gilt);
+  pointer-events: none;
+}
+
+.fb-fd__flourish--tl {
+  top: 2.4rem;
+  left: 1.2rem;
+}
+
+.fb-fd__flourish--tr {
+  top: 2.4rem;
+  right: 1.2rem;
+  transform: scaleX(-1);
+}
+
+.fb-fd__flourish--bl {
+  bottom: 2.4rem;
+  left: 1.2rem;
+  transform: scaleY(-1);
+}
+
+.fb-fd__text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding: 2.6rem var(--fd-pad-x) var(--fd-pb);
+}
+
+.fb-fd--compact .fb-fd__text {
+  padding: 1.6rem var(--fd-pad-x) var(--fd-pb);
+}
+
+.fb-fd__corner {
+  position: absolute;
+  z-index: 2;
+  top: 2rem;
+  right: clamp(1.6rem, 4vw, 3.2rem);
+}
+
+.fb-fd__head {
+  display: flex;
+  flex: none;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Frosty, painted onto the page. */
+.fb-fd__portrait {
+  display: block;
+  flex: none;
+  width: auto;
+  height: clamp(4rem, 9vw, 5.6rem);
+  filter: drop-shadow(0 0.15rem 0.2rem rgb(70 35 8 / 0.45));
+}
+
+.fb-fd--compact .fb-fd__portrait {
+  height: 3.2rem;
+}
+
+.fb-fd--instructional .fb-fd__portrait {
+  height: clamp(3.4rem, 8vw, 5rem);
+}
+
+.fb-fd__eyebrow {
+  margin: 0;
+  color: var(--wine);
+  font-size: clamp(0.72rem, 1.3vw, 0.92rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.fb-fd .fb-fd__title {
+  margin: 0.1rem 0 0;
+  color: #4a2410;
+  font-family: "Cinzel Decorative", "IM Fell English", serif;
+  font-size: clamp(1.05rem, 2.6vw, 1.8rem);
+  line-height: 1.18;
+  text-shadow: 0 1px 0 #f7e9bf;
+}
+
+.fb-fd.fb-fd--compact .fb-fd__title {
+  font-size: 1rem;
+}
+
+.fb-fd__rule {
+  display: flex;
+  margin: 0.4rem 0;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--gilt);
+}
+
+.fb-fd__rule::before,
+.fb-fd__rule::after {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gilt), transparent);
+  content: "";
+}
+
+.fb-fd__body {
+  min-height: 0;
+  flex: 1;
+  padding-right: 0.3rem;
+  overflow: auto;
+  font-size: clamp(1rem, 1.7vw, 1.2rem);
+  line-height: 1.5;
+}
+
+.fb-fd--compact .fb-fd__body {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.fb-fd__body p,
+.fb-fd__body ul {
+  margin: 0 0 0.55rem;
+}
+
+/* The illuminated initial. */
+.fb-fd__lead {
+  display: flow-root;
+}
+
+.fb-fd__lead::first-letter {
+  float: left;
+  margin: 0.04em 0.12em 0 0;
+  padding: 0 0.1em;
+  border: 2px solid var(--gilt);
+  background: var(--wine);
+  color: var(--gilt-light);
+  font-family: "Cinzel Decorative", serif;
+  font-size: 2.9em;
+  line-height: 0.95;
+}
+
+.fb-fd__items {
+  padding: 0;
+  list-style: none;
+}
+
+.fb-fd__items li {
+  position: relative;
+  padding-left: 1.7rem;
+}
+
+.fb-fd__items li::before {
+  position: absolute;
+  left: 0.15rem;
+  color: var(--wine);
+  content: "❦";
+}
+
+.fb-fd__note strong {
+  color: var(--wine);
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+
+.fb-fd__note::before {
+  margin-right: 0.4rem;
+  color: var(--gilt);
+  content: "✦";
+}
+
+.fb-fd__note--rubric::before {
+  color: var(--wine);
+  content: "❧";
+}
+
+.fb-fd__secondary {
+  color: #5a3b28;
+  font-size: 0.92em;
+  font-style: italic;
+}
+
+.fb-fd__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.7rem;
+  align-items: center;
+  justify-content: center;
+  padding-top: 0.5rem;
+}
+
+.fb-fd__button {
+  min-height: 2.5rem;
+  padding: 0.3rem 1.1rem;
+  border: 2px solid #c79a3a;
+  border-radius: 0.3rem 0.8rem 0.3rem 0.8rem;
+  background: linear-gradient(#f3e0ad, #dcc085);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 248 224 / 0.5),
+    0 0.15rem 0.35rem rgb(60 30 5 / 0.35);
+  color: #4a2410;
+  cursor: pointer;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 1.05rem;
+  text-align: left;
+}
+
+.fb-fd__button:hover,
+.fb-fd__button:focus-visible {
+  border-color: var(--wine);
+  background: linear-gradient(#f8e9bf, #e6cb90);
+  outline: 3px solid rgb(124 24 34 / 0.55);
+  outline-offset: 2px;
+}
+
+.fb-fd__button.is-primary {
+  border-color: #f0d58a;
+  background: linear-gradient(#9a2a36, #5e1019);
+  color: #fbe9b4;
+}
+
+.fb-fd__button.is-primary:hover,
+.fb-fd__button.is-primary:focus-visible {
+  background: linear-gradient(#b3374a, #6e1621);
+}
+
+/* A wax seal, stamped with the words. */
+.fb-fd .fb-fd__button.is-seal {
+  width: 5rem;
+  height: 5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    #d94a5a 0%,
+    #9a1d2e 45%,
+    #5a0c18 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.28rem rgb(255 255 255 / 0.08),
+    inset 0 0 0 0.34rem rgb(230 194 100 / 0.8),
+    inset 0 -0.35rem 0.6rem rgb(0 0 0 / 0.4),
+    0 0.3rem 0.7rem rgb(40 10 5 / 0.5);
+  color: #f7dc94;
+  font-family: "Cinzel Decorative", "IM Fell English", serif;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+}
+
+/* Illustrated: Frosty large beside the message. */
+@media (min-width: 761px) {
+  .fb-fd--illustrated .fb-fd__text {
+    display: grid;
+    column-gap: 1.6rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .fb-fd--illustrated .fb-fd__head {
+    display: contents;
+  }
+
+  .fb-fd--illustrated .fb-fd__portrait {
+    height: clamp(9rem, 22vw, 14rem);
+    align-self: center;
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .fb-fd--illustrated .fb-fd__heading {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .fb-fd--illustrated .fb-fd__rule,
+  .fb-fd--illustrated .fb-fd__body,
+  .fb-fd--illustrated .fb-fd__actions {
+    grid-column: 2;
+  }
+
+  .fb-fd--illustrated .fb-fd__actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .fb-fd {
+    --fd-width: calc(100% - 1.6rem);
+  }
+
+  .fb-fd__head {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .fb-fd--compact .fb-fd__head {
+    flex-direction: row;
+  }
+
+  .fb-fd {
+    --fd-pad-x: 1.9rem;
+    --fd-pb: 2.6rem;
+  }
+
+  .fb-fd--compact {
+    --fd-pad-x: 1.7rem;
+    --fd-pb: 1.5rem;
+  }
+
+  .fb-fd__text {
+    padding-top: 2.4rem;
+  }
+
+  .fb-fd--compact .fb-fd__text {
+    padding-top: 1.5rem;
+  }
+
+  .fb-fd__flourish--bl {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-fd__sheet {
+    animation: fb-fd-unroll 380ms ease-out both;
+  }
+}
+
+@keyframes fb-fd-unroll {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem) scale(0.97);
+  }
+}
+
+/* A line typed out letter by letter; the hidden full line holds the space. */
+.fb-fd__line {
+  position: relative;
+  cursor: pointer;
+}
+
+.fb-fd__ghost {
+  visibility: hidden;
+}
+
+.fb-fd__ghost + span {
+  position: absolute;
+  inset: 0;
+}
+
+.fb-fd__caret {
+  display: inline-block;
+  width: 0.08em;
+  height: 1em;
+  margin-left: 0.1em;
+  background: var(--wine);
+  vertical-align: -0.12em;
+}
+
+.fb-fd__you {
+  color: #5a3b28;
+  font-style: italic;
+}
+
+.fb-fd__progress {
+  display: flex;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  gap: 0.35rem;
+  justify-content: center;
+  list-style: none;
+}
+
+.fb-fd__progress li {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1px solid var(--gilt);
+  border-radius: 50%;
+}
+
+.fb-fd__progress li[data-state="done"] {
+  background: var(--gilt);
+}
+
+.fb-fd__progress li[data-state="now"] {
+  background: var(--wine);
+  border-color: var(--wine);
+}
+
+.fb-fd__corner button {
+  min-height: 2rem;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--gilt);
+  border-radius: 0.2rem;
+  background: rgb(255 248 224 / 0.7);
+  color: var(--wine);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.fb-fd .fb-frosty-compass {
+  color: var(--wine);
+}
+
+.fb-fd--banner .fb-fd__body {
+  overflow: visible;
+}

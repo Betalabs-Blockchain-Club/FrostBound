@@ -1,0 +1,112 @@
+/* Sits in the header's left cell (where the back button is inside a place). */
+.fb-progress {
+  position: relative;
+  width: min(234px, 100%);
+  box-sizing: border-box;
+  padding: 6px 9px 8px;
+  border: 1px solid #c9a24e;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 12% 18%, #bfe3f544 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 30%, #bfe3f533 0 1px, transparent 2px),
+    radial-gradient(circle at 60% 85%, #f6ecd033 0 1px, transparent 2px),
+    linear-gradient(160deg, #1e4434f2, #0f2820f2);
+  box-shadow:
+    inset 0 0 0 2px #0f2820,
+    inset 0 0 0 3px #c9a24e55,
+    0 5px 14px #07150f66;
+  color: #f6ecd0;
+  pointer-events: auto;
+}
+.fb-progress__head {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  cursor: pointer;
+}
+.fb-progress__head:focus-visible {
+  outline: 2px solid #bfe3f5;
+  outline-offset: 2px;
+}
+.fb-progress__head small {
+  display: block;
+  font-size: 0.53rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #bfe3f5;
+}
+.fb-progress__head strong {
+  display: block;
+  font-family: "Cinzel Decorative", Cinzel, Georgia, serif;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: #f0cf7a;
+}
+.fb-progress__head > span:nth-of-type(1) {
+  min-width: 0;
+}
+.fb-progress__percent {
+  margin-left: auto;
+  font-weight: 700;
+}
+.fb-progress__emblem {
+  width: 31px;
+  height: 31px;
+  flex: none;
+}
+.fb-progress__ring {
+  fill: #0b1f18;
+  stroke: #c9a24e;
+  stroke-width: 1.5;
+}
+.fb-progress__tree {
+  fill: #3f7d5a;
+}
+.fb-progress__emblem .light,
+.fb-progress__emblem .star {
+  fill: #ffd978;
+  filter: drop-shadow(0 0 2px #ffd978);
+}
+.fb-progress__bar {
+  height: 7px;
+  margin-top: 5px;
+  overflow: hidden;
+  border: 1px solid #c9a24e99;
+  border-radius: 779px;
+  background: #07150f;
+}
+.fb-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b8862f, #f3d37e, #dff3ff, #f3d37e);
+  background-size: 200% 100%;
+  animation: fb-progress-shine 6s linear infinite;
+  transition: width 0.8s ease;
+}
+.fb-progress__detail p {
+  margin: 5px 0 0;
+  font-size: 0.608rem;
+  line-height: 1.35;
+}
+.fb-progress__note {
+  color: #bfe3f5;
+  font-style: italic;
+}
+@keyframes fb-progress-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (max-width: 720px) {
+  .fb-progress {
+    width: min(220px, 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-progress__bar span {
+    animation: none;
+  }
+}

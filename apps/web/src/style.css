@@ -21,6 +21,15 @@ body {
     var(--fb-color-bg) 65%
   );
 }
+/* The app fills the window. As a grid item of the centred body, #root would
+   otherwise be only as wide as its content, and the 3D canvas's last pixel
+   width held it open: the village stayed at the old size after the window
+   was resized, until a reload. */
+#root {
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
 main {
   width: min(42rem, calc(100% - var(--fb-space-8)));
   padding: var(--fb-space-12);

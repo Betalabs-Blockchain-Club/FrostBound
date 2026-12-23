@@ -28,10 +28,7 @@ function readSceneDocument(): {
   scene?: number;
 } {
   const bytes = readFileSync(
-    new URL(
-      "../../../public/assets/polyfork/kit-christmas-village-fbc27a/scene.glb",
-      import.meta.url,
-    ),
+    new URL("../../../test/fixtures/polyfork/scene.glb", import.meta.url),
   );
   expect(bytes.toString("utf8", 0, 4)).toBe("glTF");
   let offset = 12;

@@ -1,0 +1,67 @@
+.fb-music {
+  position: relative;
+}
+
+.fb-music > summary {
+  display: inline-flex;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: var(--fb-radius-pill);
+  background: rgb(7 11 22 / 0.78);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fb-music > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fb-music > summary:hover,
+.fb-music > summary:focus-visible {
+  border-color: var(--fb-amber-300);
+  background: rgb(69 47 20 / 0.92);
+}
+
+.fb-music__panel {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--fb-space-2));
+  right: 0;
+  display: grid;
+  gap: var(--fb-space-2);
+  width: 13rem;
+  padding: var(--fb-space-3);
+  border: 1px solid rgb(246 215 141 / 0.4);
+  border-radius: var(--fb-radius-lg);
+  background: linear-gradient(180deg, #2a1d14 0%, #1a120c 100%);
+  box-shadow: var(--fb-shadow-lg);
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-xs);
+}
+
+.fb-music__panel button {
+  min-height: 2.5rem;
+}
+
+.fb-music__panel label {
+  display: grid;
+  gap: var(--fb-space-1);
+}
+
+.fb-music__panel input {
+  width: 100%;
+  min-height: 2rem;
+  accent-color: var(--fb-amber-300);
+}
+
+.fb-music__panel p {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.fb-music__panel a {
+  color: inherit;
+}

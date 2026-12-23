@@ -1,11 +1,8 @@
-import { SantaEnvelope } from "../keepsakes/SantaEnvelope.js";
-import vine from "../keepsakes/art/vine.webp";
 import { useEffect, useState } from "react";
 import type {
   CottageVisit,
   KitchenSnapshot,
   PostOfficeMessage,
-  SecretSantaAssignment,
 } from "@frostbound/contracts";
 import { Button } from "../../components/ui/Button.js";
 import {
@@ -256,85 +253,6 @@ export function PostOfficeScreen(props: {
           </ul>
         )}
       </section>
-    </section>
-  );
-}
-
-export function SecretSantaScreen({ api }: { api: OptionalFeatureApi }) {
-  const [assignment, setAssignment] = useState<SecretSantaAssignment | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      setAssignment(await api.getSantaAssignment());
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, [api]);
-
-  async function setOptIn(optedIn: boolean) {
-    setError(null);
-    try {
-      setAssignment(await api.setSantaOptIn(optedIn));
-    } catch (cause) {
-      setError(messageOf(cause));
-    }
-  }
-
-  if (loading)
-    return <LoadingState label="Checking Secret Santa participation…" />;
-  if (error && !assignment)
-    return <ErrorState message={error} onRetry={() => void load()} />;
-  return (
-    <section className="fb-keep fb-santa" aria-labelledby="santa-title">
-      <h1 id="santa-title" className="fb-keep__ribbon">
-        For Your Eyes Only
-      </h1>
-      <p className="fb-page-description">
-        Participation is opt-in. Assignments are visible only to you and are
-        never matched against your block list.
-      </p>
-      {error && (
-        <p role="alert" className="fb-inline-error">
-          {error}
-        </p>
-      )}
-      <div className="fb-santa__stage">
-        <p role="status">
-          {assignment?.optedIn
-            ? "You are opted in."
-            : "You are not participating."}
-        </p>
-        <img className="fb-keep__vine" src={vine} alt="" />
-        <SantaEnvelope recipient={assignment?.recipientPlayerId ?? null} />
-        <div className="fb-santa__actions">
-          <button
-            type="button"
-            onClick={() => void setOptIn(true)}
-            disabled={assignment?.optedIn}
-          >
-            Opt in
-          </button>
-          <button
-            type="button"
-            onClick={() => void setOptIn(false)}
-            disabled={!assignment?.optedIn}
-          >
-            Opt out
-          </button>
-        </div>
-      </div>
     </section>
   );
 }

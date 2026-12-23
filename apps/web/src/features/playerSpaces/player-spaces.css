@@ -335,7 +335,7 @@
 }
 .fb-wishes-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--fb-space-5);
 }
 @media (max-width: 850px) {
@@ -346,4 +346,85 @@
   .fb-wishes-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/*
+ * The Wishing Well reads like the Winter Village title page: Georgia
+ * capitals with a little tracking, gold rules and ornaments, over the
+ * existing blue surface. Only type and hairlines change; colours stay the
+ * surface's own, so contrast is whatever the blue theme already gives.
+ */
+.fb-wishes,
+.fb-wishes textarea,
+.fb-wishes button {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.fb-wishes .fb-page-title {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fb-wishes .fb-eyebrow {
+  font-style: italic;
+  letter-spacing: 0.12em;
+}
+
+.fb-wishes .fb-section-title {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.fb-wishes .fb-section-title::before,
+.fb-wishes .fb-section-title::after {
+  flex: 1 1 1rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d9b45a, transparent);
+  content: "";
+}
+
+.fb-wishes .fb-section-title::before {
+  flex: 0 0 1.2rem;
+  background: #d9b45a;
+}
+
+.fb-wishes .fb-wish-list article {
+  border: 1px solid #d9b45a;
+  border-left-width: 4px;
+  border-radius: 0.6rem;
+}
+
+.fb-wishes .fb-wish-list p {
+  font-size: 1.02rem;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.fb-wishes .fb-badge,
+.fb-wishes legend,
+.fb-wishes label {
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+
+.fb-wishes__pointer {
+  font-style: italic;
+}
+
+.fb-wishes__pointer button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #d9b45a;
+  cursor: pointer;
 }

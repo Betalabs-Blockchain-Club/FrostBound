@@ -10,7 +10,8 @@
   /* The bottom-left corner is the help control's. Anything else that sits
      there (Frosty, with a panel open) is placed from these two numbers. */
   --fb-hud-edge: var(--fb-space-3);
-  --fb-help-size: 2.5rem;
+  /* Below the header; Village3DScreen sets it to the header's real bottom. */
+  --fb-hud-clear: 4.25rem;
   position: relative;
   width: 100%;
   height: 100%;
@@ -71,9 +72,269 @@
   top: 0;
   right: 0;
   left: 0;
-  align-items: flex-start;
-  justify-content: space-between;
+  /* Back on the left, the banner truly centred, the tools on the right. The
+     outer columns are equal, so the middle one is centred whatever either
+     side holds. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "back banner tools";
+  align-items: start;
   padding: var(--fb-space-3);
+}
+
+.fb-3d-hud__back {
+  grid-area: back;
+  justify-self: start;
+  min-width: 0;
+}
+
+.fb-3d-hud__back:empty {
+  display: none;
+}
+
+.fb-3d-hud--top > .fb-banner {
+  grid-area: banner;
+}
+
+.fb-3d-hud--top > .fb-3d-hud__tools {
+  grid-area: tools;
+  justify-self: end;
+}
+
+/* Narrower than one row allows: the title keeps the top, centred across the
+   whole width; the stage card and the tools share the row beneath it. */
+@media (max-width: 1559px) {
+  .fb-3d-hud--top {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas:
+      "banner banner"
+      "back tools";
+    row-gap: var(--fb-space-2);
+  }
+}
+
+/* ---- The location banner -------------------------------------------- */
+.fb-banner {
+  display: grid;
+  justify-items: center;
+  gap: 0.24rem;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
+  pointer-events: none;
+  /* Layered depth: a dark shadow for the bright snow, a soft light halo for
+     the dark rooms, so the scroll reads against either. */
+  filter: drop-shadow(0 0.36rem 0.4rem rgb(20 10 4 / 0.5))
+    drop-shadow(0 0 0.72rem rgb(255 244 214 / 0.35));
+}
+
+/* The manuscript sheet: the drawing is SVG behind the title, stretched to
+   the text, so the silhouette, bands and corners follow any width. */
+.fb-banner__scroll {
+  position: relative;
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  padding: 0.856rem clamp(2rem, 3.28vw, 2.64rem) 0.88rem;
+}
+
+.fb-banner__paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fb-banner__holly {
+  position: absolute;
+  top: -0.56rem;
+  width: 2.16rem;
+  height: auto;
+  filter: drop-shadow(0 0.08rem 0.096rem rgb(0 0 0 / 0.45));
+}
+
+.fb-banner__holly--left {
+  left: 0.12rem;
+  transform: rotate(-12deg);
+}
+
+.fb-banner__holly--right {
+  right: 0.12rem;
+  transform: scaleX(-1) rotate(-12deg);
+}
+
+.fb-banner__curl {
+  position: absolute;
+  bottom: 0.264rem;
+  width: 1.32rem;
+  height: auto;
+}
+
+.fb-banner__curl--left {
+  left: 0.68rem;
+  transform: scaleY(-1);
+}
+
+.fb-banner__curl--right {
+  right: 0.68rem;
+  transform: scale(-1, -1);
+}
+
+.fb-banner__title {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: #1a0c03;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(0.76rem, 2.24vw, 1.32rem);
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* Inked into the page: a pale lip below, a faint dark edge above. */
+  text-shadow:
+    0 1px 0 rgb(255 247 222 / 0.95),
+    0 -1px 0 rgb(60 30 8 / 0.25);
+}
+
+.fb-banner__flake {
+  /* Forced to its text form so the outline applies: a mid blue snowflake with
+     a deep navy outline and a warm gold glow, clear on the cream. */
+  color: #3f95d2;
+  font-family:
+    "DejaVu Sans", "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif;
+  font-variant-emoji: text;
+  font-size: 1em;
+  line-height: 1;
+  -webkit-text-stroke: 0.1em #0b2a52;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 0.35em rgb(240 195 80 / 0.9),
+    0 0 0.1em rgb(255 235 170 / 0.9);
+  animation: fb-banner-twinkle 4.5s ease-in-out infinite;
+}
+
+/* The place: a gilt-edged red nameplate with folded swallowtail ends. It
+   tucks under the sheet's lower edge so the two read as one insignia. */
+.fb-banner__place {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  margin: -0.68rem 0 0;
+  padding-inline: 1.2rem;
+  filter: drop-shadow(0 0.2rem 0.24rem rgb(0 0 0 / 0.5));
+  animation: fb-banner-in 360ms var(--fb-ease-out) both;
+}
+
+.fb-banner__tail {
+  position: absolute;
+  top: 50%;
+  width: 1.6rem;
+  height: 2.48rem;
+  transform: translateY(-46%);
+}
+
+.fb-banner__tail--left {
+  left: 0;
+}
+
+.fb-banner__tail--right {
+  right: 0;
+  transform: translateY(-46%) scaleX(-1);
+}
+
+.fb-banner__ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.56rem;
+  padding: 0.4rem 1.12rem;
+  border-block: 2.5px solid #e8c36a;
+  background:
+    linear-gradient(rgb(255 210 190 / 0.18), transparent 45%),
+    linear-gradient(#b0302f, #6e1519);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(60 10 12 / 0.85),
+    inset 0 3px 0 rgb(255 200 180 / 0.22);
+  color: #fff6e0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(0.8rem, 1.6vw, 0.96rem);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgb(40 5 8 / 0.8);
+}
+
+.fb-banner__ornament {
+  color: #f0cf78;
+  font-size: 0.7em;
+  font-style: normal;
+}
+
+@keyframes fb-banner-twinkle {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes fb-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.24rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-banner__flake,
+  .fb-banner__place {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .fb-banner__title {
+    gap: 0.24rem;
+    letter-spacing: 0.07em;
+  }
+
+  .fb-banner__scroll {
+    padding-inline: 1.52rem;
+  }
+
+  .fb-banner__holly {
+    width: 1.44rem;
+  }
+
+  .fb-banner__curl {
+    width: 1rem;
+  }
+
+  .fb-banner__ribbon {
+    padding-inline: 0.72rem;
+    gap: 0.4rem;
+  }
+
+  .fb-banner__place {
+    padding-inline: 0.96rem;
+  }
+
+  .fb-banner__tail {
+    width: 1.2rem;
+  }
 }
 
 /*
@@ -115,35 +376,6 @@
   inset: auto;
   transform: none;
   min-width: 0;
-}
-
-.fb-3d-hud__place {
-  display: grid;
-  justify-items: start;
-  gap: var(--fb-space-1);
-  min-width: 0;
-}
-
-.fb-3d-title {
-  margin: 0;
-  padding: var(--fb-space-1) var(--fb-space-3);
-  border: 1px solid rgb(255 255 255 / 0.22);
-  border-radius: var(--fb-radius-pill);
-  background: rgb(7 11 22 / 0.72);
-  color: var(--fb-color-heading);
-  font-size: var(--fb-text-sm);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  backdrop-filter: blur(var(--fb-blur-panel));
-}
-
-.fb-3d-place-label {
-  margin: 0;
-  padding: 0.1rem var(--fb-space-3);
-  border-radius: var(--fb-radius-pill);
-  background: rgb(7 11 22 / 0.6);
-  color: #fff7df;
-  font-size: var(--fb-text-xs);
 }
 
 .fb-3d-hud__tools {
@@ -257,6 +489,82 @@
 }
 
 .fb-3d-feature-nav > button,
+.fb-3d-graphics {
+  display: grid;
+  gap: var(--fb-space-1);
+  padding: var(--fb-space-1) var(--fb-space-2);
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-xs);
+}
+
+.fb-3d-graphics select {
+  min-height: 2rem;
+  padding: 0 var(--fb-space-2);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: var(--fb-radius-md);
+  background: rgb(7 11 22 / 0.78);
+  color: var(--fb-color-text);
+  font: inherit;
+}
+
+.fb-3d-playerid {
+  display: grid;
+  gap: var(--fb-space-1);
+  margin: var(--fb-space-1) 0;
+  padding: var(--fb-space-2);
+  border-top: 1px solid rgb(246 215 141 / 0.22);
+  border-bottom: 1px solid rgb(246 215 141 / 0.22);
+  color: var(--fb-color-text-muted);
+  font-size: var(--fb-text-xs);
+}
+
+.fb-3d-playerid__row {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-2);
+  min-width: 0;
+}
+
+.fb-3d-playerid__value {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem var(--fb-space-2);
+  overflow: hidden;
+  border: 1px solid rgb(246 215 141 / 0.28);
+  border-radius: var(--fb-radius-md);
+  background: rgb(7 11 22 / 0.5);
+  color: #fff3dc;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: var(--fb-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.fb-3d-playerid__copy {
+  display: grid;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid rgb(246 215 141 / 0.5);
+  border-radius: var(--fb-radius-md);
+  background: rgb(246 215 141 / 0.12);
+  color: #fff3dc;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.fb-3d-playerid__copy:hover,
+.fb-3d-playerid__copy:focus-visible {
+  background: rgb(246 215 141 / 0.26);
+}
+
+.fb-3d-playerid__note {
+  min-height: 1.1em;
+  color: #f6d78d;
+}
+
 .fb-3d-player-menu__panel > button {
   min-height: 2.5rem;
   padding: var(--fb-space-2) var(--fb-space-3);
@@ -610,15 +918,18 @@
 
   position: absolute;
   z-index: var(--fb-z-panel);
-  top: 4.25rem;
+  top: var(--fb-hud-clear);
   right: var(--fb-space-4);
-  bottom: var(--fb-space-4);
+  /* Stops short of Frosty, who keeps the bottom-right corner. */
+  bottom: calc(var(--fb-space-4) + var(--fb-frosty-reserve));
   display: flex;
   flex-direction: column;
   width: min(44rem, 56%);
   /* Never taller than the visible screen, so the bottom is never cut off:
      the body scrolls and the header with its close button stays put. */
-  max-height: calc(100dvh - 4.25rem - var(--fb-space-4));
+  max-height: calc(
+    100dvh - var(--fb-hud-clear) - var(--fb-space-4) - var(--fb-frosty-reserve)
+  );
   overflow: hidden;
   border: 3px solid var(--surface-edge);
   border-radius: 1.25rem;
@@ -692,6 +1003,33 @@
 
 .fb-surface__header {
   flex: 0 0 auto;
+}
+
+/*
+ * The Inventory (the only chest-themed surface) is a compact panel: about 18%
+ * narrower and shorter than the others, as tall as its contents need and no
+ * taller, so one or two items leave no empty parchment. Past its maximum the
+ * body scrolls inside it, under the header and its close button. On phones it
+ * is the usual bottom sheet, but only as tall as it needs.
+ */
+@media (min-width: 761px) {
+  .fb-surface.fb-surface--chest {
+    width: min(36rem, 46%);
+    bottom: auto;
+    max-height: calc(
+      0.82 *
+        (
+          100dvh - var(--fb-hud-clear) - var(--fb-space-4) -
+            var(--fb-frosty-reserve)
+        )
+    );
+  }
+}
+
+@media (max-width: 760px) {
+  .fb-surface.fb-surface--chest {
+    height: auto;
+  }
 }
 
 /* Feature screens become the surface's content: no page chrome. */
@@ -853,10 +1191,6 @@
     padding: 0 var(--fb-space-2);
   }
 
-  .fb-3d-title {
-    font-size: var(--fb-text-xs);
-  }
-
   .fb-3d-account-summary > span,
   .fb-3d-account-summary > button,
   .fb-3d-inworld-menu > summary,
@@ -990,13 +1324,18 @@
 
 /* Phones: the controls take one row of their own, above the village's name. */
 @media (max-width: 480px) {
+  /* Phones: the controls take one row of their own, above the back button
+     and the banner. */
   .fb-3d-hud--top {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "tools"
+      "back"
+      "banner";
   }
 
   .fb-3d-hud--top > .fb-3d-hud__tools {
-    order: -1;
-    flex-basis: 100%;
+    justify-self: stretch;
   }
 
   /* The developer stage switcher sits below the taller header. */

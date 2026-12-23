@@ -1,0 +1,134 @@
+.fb-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: #0d1033;
+  color: #fff8e6;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+.fb-loading--leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Cover without distortion. The title sits in the upper third, so the crop
+   favours it; the tree and the village's centre stay in view on any shape. */
+.fb-loading__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 32%;
+  user-select: none;
+}
+.fb-loading__veil {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 34%;
+  background: linear-gradient(to top, rgb(8 10 36 / 0.82), transparent);
+}
+.fb-loading__panel {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  padding: 0 1.25rem max(1.6rem, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.fb-loading__headline {
+  margin: 0;
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.7);
+}
+.fb-loading__detail {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 0.9rem;
+  opacity: 0.92;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
+}
+.fb-loading__bar {
+  position: relative;
+  width: min(24rem, 72vw);
+  height: 0.95rem;
+  padding: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  /* A festive gold-cream rim and a soft lift off the artwork. */
+  border: 2px solid #f6e3b4;
+  box-shadow:
+    0 0 0 1px rgb(120 20 30 / 0.55),
+    0 4px 14px rgb(0 0 0 / 0.45),
+    inset 0 1px 3px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(2px);
+}
+/* Candy cane: red and white diagonal stripes. The stripes are drawn on the
+   fill, so they stay the same size and fully visible however far it has
+   filled. The slow drift is one short background-position loop. */
+.fb-loading__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #d3202f 0 0.55rem,
+    #ffffff 0.55rem 1.1rem
+  );
+  background-size: 1.556rem 1.556rem;
+  box-shadow:
+    inset 0 2px 2px rgb(255 255 255 / 0.55),
+    inset 0 -2px 3px rgb(90 0 10 / 0.35);
+  transition: width 0.5s ease;
+  animation: fb-loading-stripes 1.4s linear infinite;
+}
+@keyframes fb-loading-stripes {
+  to {
+    background-position: 1.556rem 0;
+  }
+}
+.fb-loading__bar.is-waiting .fb-loading__fill {
+  animation:
+    fb-loading-stripes 1.4s linear infinite,
+    fb-loading-wait 1.6s ease-in-out infinite alternate;
+}
+@keyframes fb-loading-wait {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 40%;
+  }
+}
+.fb-loading__failure {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  padding: 1rem 1.2rem;
+  border-radius: 0.8rem;
+  background: rgb(10 12 40 / 0.78);
+}
+.fb-loading__actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-loading,
+  .fb-loading__fill {
+    transition: none;
+  }
+  .fb-loading__fill,
+  .fb-loading__bar.is-waiting .fb-loading__fill {
+    animation: none;
+  }
+  .fb-loading__bar.is-waiting .fb-loading__fill {
+    width: 30%;
+  }
+}

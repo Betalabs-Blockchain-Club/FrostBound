@@ -19,6 +19,7 @@ import { APP_ROUTES } from "./routes.js";
 import { createPlayerSpacesApi } from "../playerSpaces/api.js";
 import { LoadingState } from "../../components/ui/index.js";
 import { appearanceStore } from "../avatar/store.js";
+import { EntryGate } from "../loading/EntryGate.js";
 import { createCommunityApi } from "../community/api.js";
 import {
   ApiRequestError,
@@ -27,11 +28,13 @@ import {
 } from "../../lib/api.js";
 import { WISH_SUBMITTED_EVENT } from "../village3d/environments.js";
 import "../admin/admin.css";
+import { AdminNav } from "../admin/AdminNav.js";
 import "../community/community.css";
 import { createOptionalFeatureApi } from "../optional/api.js";
 import "../optional/optional.css";
 import "../playerSpaces/player-spaces.css";
 import "./app.css";
+import { rememberOpener } from "./focusReturn.js";
 
 const DiaryScreen = lazy(() =>
   import("../playerSpaces/DiaryScreen.js").then((m) => ({
@@ -65,7 +68,7 @@ const PostOfficeScreen = lazy(() =>
   })),
 );
 const SecretSantaScreen = lazy(() =>
-  import("../optional/OptionalFeatureScreens.js").then((m) => ({
+  import("../secretSanta/SecretSantaScreen.js").then((m) => ({
     default: m.SecretSantaScreen,
   })),
 );
@@ -109,18 +112,6 @@ const Village3DScreen = lazy(() =>
 
 function currentPath(): string {
   return window.location.pathname.replace(/\/$/, "") || "/";
-}
-
-function OptionalFeatureUnavailable({ title }: { title: string }) {
-  return (
-    <section className="fb-page fb-placeholder" role="status">
-      <p className="fb-eyebrow">Optional event feature</p>
-      <h1 className="fb-page-title">{title}</h1>
-      <p className="fb-page-description">
-        This feature is not enabled for the current event.
-      </p>
-    </section>
-  );
 }
 
 function ProfileScreen(props: {
@@ -191,7 +182,12 @@ function resolvePage(
     case "/diary":
       return <DiaryScreen api={props.spacesApi} />;
     case "/wishes":
-      return <WishesScreen api={props.spacesApi} />;
+      return (
+        <WishesScreen
+          api={props.spacesApi}
+          onOpenCommunity={() => props.onNavigate("/community")}
+        />
+      );
     case "/community":
       return (
         <>
@@ -200,6 +196,10 @@ function resolvePage(
         </>
       );
     case "/admin":
+    case "/admin/village":
+    case "/admin/gameplay":
+    case "/admin/events":
+    case "/admin/shops":
     case "/admin/moderation":
       return (
         <AdminScreen
@@ -210,36 +210,29 @@ function resolvePage(
         />
       );
     case "/admin/chain":
-      return <ChainScreen request={props.request} />;
+      return (
+        <section className="fb-admin-chain-page">
+          <AdminNav path={path} roles={["admin"]} />
+          <ChainScreen request={props.request} />
+        </section>
+      );
     case "/post-office":
-      return props.optionalFeatures.postOffice ? (
+      return (
         <PostOfficeScreen
           api={props.optionalApi}
           playerId={props.me.player.id}
         />
-      ) : (
-        <OptionalFeatureUnavailable title="Village Post Office" />
       );
     case "/secret-santa":
-      return props.optionalFeatures.secretSanta ? (
-        <SecretSantaScreen api={props.optionalApi} />
-      ) : (
-        <OptionalFeatureUnavailable title="Secret Santa" />
-      );
+      return <SecretSantaScreen api={props.optionalApi} />;
     case "/kitchen":
-      return props.optionalFeatures.kitchen ? (
-        <KitchenScreen api={props.optionalApi} />
-      ) : (
-        <OptionalFeatureUnavailable title="Community Kitchen" />
-      );
+      return <KitchenScreen api={props.optionalApi} />;
     case "/visit-cottage":
-      return props.optionalFeatures.cottageVisiting ? (
+      return (
         <CottageVisitScreen
           api={props.optionalApi}
           onVisit={() => props.onNavigate("/cottage")}
         />
-      ) : (
-        <OptionalFeatureUnavailable title="Cottage visiting" />
       );
     case "/profile":
       return (
@@ -266,12 +259,7 @@ function resolvePage(
     case "/leaderboard":
       return <LeaderboardScreen controller={props.controller} />;
     case "/observatory":
-      return (
-        <ObservatoryScreen
-          controller={props.controller}
-          chainIndexerEnabled={props.optionalFeatures.chainIndexer}
-        />
-      );
+      return <ObservatoryScreen controller={props.controller} />;
     case "/purchases":
       return <PurchaseHistoryScreen request={props.request} />;
     default:
@@ -313,13 +301,8 @@ export function AuthenticatedApp(props: {
       },
     };
   }, [props.controller]);
-  // The saved look is shared by every 3D view, so it is read once on entry.
-  useEffect(() => {
-    spacesApi.getAvatar().then(
-      (look) => appearanceStore.set({ look }),
-      () => {},
-    );
-  }, [spacesApi]);
+  // The saved look is shared by every 3D view. It is read once on entry, by
+  // the entry gate below, as part of getting the village ready.
   const request = useMemo(
     () =>
       createAuthenticatedApiRequest({
@@ -386,6 +369,7 @@ export function AuthenticatedApp(props: {
   }, []);
 
   function navigate(nextPath: string) {
+    rememberOpener();
     window.history.pushState(null, "", nextPath);
     setPath(currentPath());
     document.getElementById("fb-main")?.focus();
@@ -439,8 +423,8 @@ export function AuthenticatedApp(props: {
       ? [
           {
             path: "/admin",
-            label: "Moderation",
-            description: "Staff community tools",
+            label: "Admin",
+            description: "Staff workspace",
           },
         ]
       : []),
@@ -453,42 +437,34 @@ export function AuthenticatedApp(props: {
           },
         ]
       : []),
-    ...(optionalFeatures.postOffice
-      ? [
-          {
-            path: "/post-office",
-            label: "Post Office",
-            description: "Private village notes",
-          },
-        ]
-      : []),
-    ...(optionalFeatures.secretSanta
-      ? [
-          {
-            path: "/secret-santa",
-            label: "Secret Santa",
-            description: "Opt-in private matching",
-          },
-        ]
-      : []),
-    ...(optionalFeatures.kitchen
-      ? [
-          {
-            path: "/kitchen",
-            label: "Kitchen",
-            description: "Shared free-resource cooking",
-          },
-        ]
-      : []),
-    ...(optionalFeatures.cottageVisiting
-      ? [
-          {
-            path: "/visit-cottage",
-            label: "Visit Cottage",
-            description: "Visit a public cottage",
-          },
-        ]
-      : []),
+    ...[
+      {
+        path: "/post-office",
+        label: "Post Office",
+        description: "Private village notes",
+      },
+    ],
+    ...[
+      {
+        path: "/secret-santa",
+        label: "Secret Santa",
+        description: "Opt-in private matching",
+      },
+    ],
+    ...[
+      {
+        path: "/kitchen",
+        label: "Kitchen",
+        description: "Shared free-resource cooking",
+      },
+    ],
+    ...[
+      {
+        path: "/visit-cottage",
+        label: "Visit Cottage",
+        description: "Visit a public cottage",
+      },
+    ],
   ];
 
   const page = resolvePage(path, {
@@ -510,58 +486,64 @@ export function AuthenticatedApp(props: {
   const featurePage = page;
 
   return (
-    <AppShell
-      me={props.me}
-      path={path}
-      onNavigate={navigate}
+    <EntryGate
+      getAvatar={() => spacesApi.getAvatar()}
+      onAvatar={(look) => appearanceStore.set({ look })}
       onSignOut={() => void props.controller.signOut()}
-      optionalRoutes={optionalRoutes}
-      hiddenRoutes={APP_ROUTES.map((route) => route.path)}
-      immersive
     >
-      {isVillagePath && <Announcements load={communityApi.getAnnouncements} />}
-      <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
-        <Village3DScreen
-          playerId={props.me.player.id}
-          playerName={props.me.player.displayName}
-          avatarId={avatarPreview ?? savedAvatar}
-          worldApi={worldApi}
-          notices={
-            featureFlagsError || staffContextError ? (
-              <>
-                {featureFlagsError && (
-                  <p className="fb-inline-error" role="status">
-                    Optional features could not be checked and remain hidden.
-                  </p>
-                )}
-                {staffContextError && (
-                  <p className="fb-inline-error" role="status">
-                    Staff navigation could not be verified and remains hidden.
-                  </p>
-                )}
-              </>
-            ) : null
-          }
-          onExit={() => navigate("/village")}
-          onNavigate={navigate}
-          featurePath={path}
-          spacesApi={spacesApi}
-          activitiesApi={activitiesApi}
-          questApi={questApi}
-          cottageVisitingEnabled={optionalFeatures.cottageVisiting}
-          optionalFeatures={optionalFeatures}
-          isStaff={isStaff}
-          isAdmin={isAdmin}
-          featurePanel={
-            isVillagePath
-              ? null
-              : (featurePage ?? (
-                  <NotFoundScreen onHome={() => navigate("/village")} />
-                ))
-          }
-          onSignOut={() => void props.controller.signOut()}
-        />
-      </Suspense>
-    </AppShell>
+      <AppShell
+        me={props.me}
+        path={path}
+        onNavigate={navigate}
+        onSignOut={() => void props.controller.signOut()}
+        optionalRoutes={optionalRoutes}
+        hiddenRoutes={APP_ROUTES.map((route) => route.path)}
+        immersive
+      >
+        {isVillagePath && (
+          <Announcements load={communityApi.getAnnouncements} />
+        )}
+        <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
+          <Village3DScreen
+            playerId={props.me.player.id}
+            playerName={props.me.player.displayName}
+            avatarId={avatarPreview ?? savedAvatar}
+            worldApi={worldApi}
+            notices={
+              featureFlagsError || staffContextError ? (
+                <>
+                  {featureFlagsError && (
+                    <p className="fb-inline-error" role="status">
+                      Optional features could not be checked and remain hidden.
+                    </p>
+                  )}
+                  {staffContextError && (
+                    <p className="fb-inline-error" role="status">
+                      Staff navigation could not be verified and remains hidden.
+                    </p>
+                  )}
+                </>
+              ) : null
+            }
+            onExit={() => navigate("/village")}
+            onNavigate={navigate}
+            featurePath={path}
+            spacesApi={spacesApi}
+            activitiesApi={activitiesApi}
+            questApi={questApi}
+            isStaff={isStaff}
+            isAdmin={isAdmin}
+            featurePanel={
+              isVillagePath
+                ? null
+                : (featurePage ?? (
+                    <NotFoundScreen onHome={() => navigate("/village")} />
+                  ))
+            }
+            onSignOut={() => void props.controller.signOut()}
+          />
+        </Suspense>
+      </AppShell>
+    </EntryGate>
   );
 }

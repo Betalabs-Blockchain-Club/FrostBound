@@ -1,0 +1,261 @@
+/* ---- Frosty: story dialogue, quest banner, launcher and marker ------- */
+.fb-frosty-stage {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  inset: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem 1rem 3rem;
+}
+
+.fb-frosty-stage__backdrop {
+  /* Darkened, not blurred: blurring a live 3D canvas halves the frame rate. */
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 70%,
+    rgb(20 30 62 / 0.42),
+    rgb(4 8 22 / 0.8)
+  );
+  animation: fb-frosty-fade 400ms ease-out both;
+}
+
+.fb-frosty-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Quest banner: the dialogue steps aside so the player can walk ---- */
+
+.fb-frosty-compass {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-2);
+  font-weight: var(--fb-weight-bold);
+}
+
+.fb-frosty-compass__arrow {
+  display: inline-block;
+  color: var(--fb-amber-300);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+/* ---- Launcher and in-world name tag ---------------------------------- */
+.fb-frosty-launcher {
+  position: absolute;
+  z-index: 35;
+  right: var(--fb-hud-edge);
+  bottom: var(--fb-hud-edge);
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.fb-frosty-launcher .fb-frosty-launcher__gif {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0.4rem 0.75rem rgb(0 0 0 / 0.45));
+  transition: transform 150ms;
+}
+
+.fb-frosty-launcher:hover .fb-frosty-launcher__gif {
+  transform: translateY(-0.3rem) scale(1.04);
+}
+
+.fb-frosty-launcher > span {
+  margin-top: -0.5rem;
+  padding: 0.16rem 0.65rem;
+  border: 1px solid #f4dca0;
+  border-radius: var(--fb-radius-pill);
+  background: linear-gradient(#c23a36, #8c1f27);
+  color: #fff6e2;
+  font-size: var(--fb-text-xs);
+  font-weight: var(--fb-weight-bold);
+}
+
+/*
+ * Frosty keeps the bottom-right corner, with or without a panel. With one
+ * open he shrinks, and the panel stops short of him (--fb-frosty-reserve), so
+ * the two never overlap. Phones: the panel is a bottom sheet
+ * (--fb-sheet-height), so he sits just above its top edge, in one compact row.
+ */
+.fb-3d-world {
+  --fb-frosty-reserve: calc(3.9rem + 1.6rem + var(--fb-space-2));
+}
+
+.fb-3d-world[data-surface-open] .fb-frosty-launcher .fb-frosty-launcher__gif {
+  width: 3.9rem;
+  height: 3.9rem;
+}
+
+@media (max-width: 760px) {
+  .fb-frosty-launcher {
+    /* Clear of the touch joystick's row and the quest list's corner. */
+    bottom: 4rem;
+  }
+
+  .fb-3d-world[data-surface-open] .fb-frosty-launcher {
+    bottom: calc(var(--fb-sheet-height, 72%) + var(--fb-space-2));
+  }
+
+  /* One compact row: the header above and the sheet below leave little room. */
+  .fb-3d-world[data-surface-open] .fb-frosty-launcher {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--fb-space-1);
+  }
+
+  .fb-3d-world[data-surface-open] .fb-frosty-launcher .fb-frosty-launcher__gif {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+
+  .fb-3d-world[data-surface-open] .fb-frosty-launcher > span {
+    margin-top: 0;
+  }
+}
+
+.fb-frosty-marker {
+  position: absolute;
+  z-index: 3;
+  visibility: hidden;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.9rem;
+  transform: translate(-50%, -100%);
+  border: 2px solid var(--fb-amber-300);
+  border-radius: var(--fb-radius-pill);
+  background: rgb(7 11 22 / 0.9);
+  color: #fff7df;
+  cursor: pointer;
+  font-size: var(--fb-text-xs);
+  font-weight: var(--fb-weight-bold);
+  animation: fb-frosty-pulse 2.2s ease-in-out infinite;
+}
+
+.fb-3d-hotspot.is-guided {
+  border-color: var(--fb-amber-300);
+  animation: fb-frosty-pulse 1.2s ease-in-out infinite;
+}
+
+.fb-3d-hotspot.is-guided .fb-3d-hotspot__label {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* ---- Illustration motion ---------------------------------------------- */
+.fb-frosty-art__body {
+  transform-origin: 200px 450px;
+  animation: fb-frosty-breathe 3.2s ease-in-out infinite;
+}
+
+.fb-frosty-art__eye {
+  transform-origin: 200px 124px;
+  animation: fb-frosty-blink 4.5s infinite;
+}
+
+.fb-frosty-art__scarf {
+  transform-origin: 244px 220px;
+  animation: fb-frosty-sway 3.6s ease-in-out infinite;
+}
+
+.fb-frosty-art[data-mood="welcoming"] .fb-frosty-art__wave,
+.fb-frosty-art[data-mood="celebrating"] .fb-frosty-art__wave {
+  animation: fb-frosty-sway 0.9s ease-in-out infinite;
+}
+
+.fb-frosty-art__sparkles {
+  animation: fb-frosty-twinkle 1.2s ease-in-out infinite;
+}
+
+@keyframes fb-frosty-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fb-frosty-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.97);
+  }
+}
+
+@keyframes fb-frosty-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes fb-frosty-snow {
+  to {
+    transform: translate(2rem, 42rem) rotate(240deg);
+  }
+}
+
+@keyframes fb-frosty-breathe {
+  50% {
+    transform: scale(1.012, 0.988);
+  }
+}
+
+@keyframes fb-frosty-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes fb-frosty-sway {
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes fb-frosty-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes fb-frosty-pulse {
+  50% {
+    box-shadow: 0 0 1.2rem 0.3rem rgb(246 215 141 / 0.75);
+  }
+}
+
+@media (max-width: 760px) {
+  .fb-frosty-stage {
+    padding: 0.5rem 0.5rem 2.75rem;
+  }
+
+  /* Keep Skip and Close over the illustration, clear of the text. */
+
+  .fb-frosty-launcher .fb-frosty-launcher__gif {
+    width: 5.2rem;
+    height: 5.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-frosty-stage *,
+  .fb-frosty-art *,
+  .fb-frosty-marker,
+  .fb-3d-hotspot.is-guided {
+    animation: none !important;
+  }
+}

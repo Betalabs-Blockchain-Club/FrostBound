@@ -45,7 +45,6 @@ describe("admin shell", () => {
         actionError={null}
         onModerate={vi.fn()}
         onModerateMessage={vi.fn()}
-        onDrawSecretSanta={vi.fn()}
       />,
     );
 

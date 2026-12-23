@@ -8,12 +8,16 @@ import {
 import type { AuthClient, AuthUser } from "../auth/authClient.js";
 import { ApiRequestError } from "../lib/api.js";
 import type { PlayerApi } from "./playerApi.js";
+import { clearSessionData } from "./sessionScope.js";
 
 export type SignedOutNotice = "expired" | "signedOut";
 
 export type SessionState =
-  | { status: "loading" }
+  /** `signedIn`: a player is known and their record is being fetched. */
+  | { status: "loading"; signedIn?: true }
   | { status: "signedOut"; notice?: SignedOutNotice }
+  /** Signing out; `failed` once Firebase refused, with the player still signed in. */
+  | { status: "signingOut"; failed?: true }
   | { status: "onboarding"; me: Me }
   | { status: "ready"; me: Me }
   | { status: "unverified" }
@@ -47,6 +51,8 @@ export function createSessionController(deps: SessionControllerDeps) {
   let api: PlayerApi | null = null;
   let currentUser: AuthUser | null = null;
   let pendingNotice: SignedOutNotice | undefined;
+  /** Where to go back to if signing out fails. */
+  let resumeState: SessionState | null = null;
   const listeners = new Set<() => void>();
 
   function setState(next: SessionState) {
@@ -57,6 +63,14 @@ export function createSessionController(deps: SessionControllerDeps) {
   async function endSession(notice: SignedOutNotice) {
     pendingNotice = notice;
     await deps.auth.signOut();
+  }
+
+  /** Forgets the player: credentials, API client and every player-scoped store. */
+  function endLocalSession() {
+    currentUser = null;
+    api = null;
+    resumeState = null;
+    clearSessionData();
   }
 
   /** Maps an API failure onto a session state; returns false if unhandled. */
@@ -91,7 +105,7 @@ export function createSessionController(deps: SessionControllerDeps) {
 
   async function loadPlayer() {
     if (!api) return;
-    setState({ status: "loading" });
+    setState({ status: "loading", signedIn: true });
     try {
       showMe(await api.getMe());
     } catch (error) {
@@ -136,8 +150,7 @@ export function createSessionController(deps: SessionControllerDeps) {
           void loadPlayer();
           return;
         }
-        currentUser = null;
-        api = null;
+        endLocalSession();
         const notice = pendingNotice;
         pendingNotice = undefined;
         setState(
@@ -191,7 +204,46 @@ export function createSessionController(deps: SessionControllerDeps) {
       return currentUser.getIdToken(forceRefresh);
     },
 
-    signOut: () => endSession("signedOut"),
+    /**
+     * Shows the signing-out screen at once and only reports the player as
+     * signed out when Firebase confirms it. If it fails the player stays
+     * signed in, on a screen that offers another try or a way back.
+     */
+    async signOut(): Promise<ActionResult> {
+      if (state.status === "signingOut" && !state.failed) return { ok: true };
+      if (!currentUser) return { ok: true };
+      if (state.status !== "signingOut") resumeState = state;
+      setState({ status: "signingOut" });
+      try {
+        await endSession("signedOut");
+      } catch {
+        pendingNotice = undefined;
+        setState({ status: "signingOut", failed: true });
+        return {
+          ok: false,
+          message: "We couldn't sign you out. Please try again.",
+        };
+      }
+      // Normally the auth listener has already moved us to signedOut. If it
+      // has not, the sign-out is confirmed by the call above.
+      if (state.status === "signingOut") {
+        const notice = pendingNotice;
+        pendingNotice = undefined;
+        endLocalSession();
+        setState(
+          notice ? { status: "signedOut", notice } : { status: "signedOut" },
+        );
+      }
+      return { ok: true };
+    },
+
+    /** Gives up on a failed sign-out and goes back to where the player was. */
+    cancelSignOut(): void {
+      if (state.status !== "signingOut" || !resumeState) return;
+      const back = resumeState;
+      resumeState = null;
+      setState(back);
+    },
   };
 }
 

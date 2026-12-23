@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   LeaderboardSnapshot,
-  NormalizedChainTransaction,
-  Page,
   PlayerAchievement,
-  PublicObservatoryTransaction,
   ResourceBalance,
   TreeContributionRequest,
   TreeState,
@@ -14,7 +11,11 @@ import { createAuthenticatedApiRequest } from "../../lib/api.js";
 import { createActivitiesApi } from "../activities/api.js";
 import { LeaderboardPanel } from "../leaderboard/LeaderboardPanel.js";
 import { ObservatoryPanel } from "../observatory/ObservatoryPanel.js";
-import type { ObservatoryDetail } from "../observatory/api.js";
+import {
+  fetchCommunityFeed,
+  fetchCommunityTransaction,
+  type FeedQuery,
+} from "../observatory/api.js";
 import { TreePanel } from "../tree/TreePanel.js";
 
 function errorText(error: unknown): string {
@@ -154,75 +155,24 @@ export function LeaderboardScreen({
 
 export function ObservatoryScreen({
   controller,
-  chainIndexerEnabled,
 }: {
   controller: SessionController;
-  chainIndexerEnabled: boolean;
 }) {
   const request = useAuthenticatedRequest(controller);
-  const [publicFeed, setPublicFeed] = useState<PublicObservatoryTransaction[]>(
-    [],
+  const loadFeed = useCallback(
+    (query: FeedQuery) => fetchCommunityFeed(request, query),
+    [request],
   );
-  const [myTransactions, setMyTransactions] = useState<
-    NormalizedChainTransaction[]
-  >([]);
-  const [selectedDetail, setSelectedDetail] =
-    useState<ObservatoryDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([
-      request<Page<PublicObservatoryTransaction>>("/v1/observatory/feed"),
-      request<Page<NormalizedChainTransaction>>("/v1/observatory/me"),
-    ])
-      .then(([feed, mine]) => {
-        if (!active) return;
-        setPublicFeed(feed.items);
-        setMyTransactions(mine.items);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(errorText(cause));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [request]);
-
-  async function selectTransaction(hash: string) {
-    try {
-      setSelectedDetail(
-        await request<ObservatoryDetail>(
-          `/v1/observatory/transactions/${encodeURIComponent(hash)}`,
-        ),
-      );
-    } catch (cause) {
-      setError(errorText(cause));
-    }
-  }
+  const loadTransaction = useCallback(
+    (hash: string) => fetchCommunityTransaction(request, hash),
+    [request],
+  );
 
   return (
     <section className="fb-page">
       <p className="fb-eyebrow">Polygon Amoy transparency</p>
       <h1 className="fb-page-title">Transaction Observatory</h1>
-      {!chainIndexerEnabled ? (
-        <p className="note">
-          Live chain indexing is disabled. Local development may show fixture
-          transactions; this feed is not evidence of live Amoy activity.
-        </p>
-      ) : null}
-      <ObservatoryPanel
-        publicFeed={publicFeed}
-        myTransactions={myTransactions}
-        selectedDetail={selectedDetail}
-        loading={loading}
-        error={error}
-        onSelectTransaction={selectTransaction}
-      />
+      <ObservatoryPanel loadFeed={loadFeed} loadTransaction={loadTransaction} />
     </section>
   );
 }

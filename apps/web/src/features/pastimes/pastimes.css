@@ -1,0 +1,257 @@
+.fb-pastime {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  inset: 0;
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-sm);
+  pointer-events: none;
+}
+
+.fb-pastime > header,
+.fb-pastime__panel,
+.fb-pastime__pad {
+  pointer-events: auto;
+}
+
+.fb-pastime button {
+  min-height: 2.6rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fb-pastime button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fb-pastime button[aria-pressed="true"],
+.fb-pastime .fb-pastime__next {
+  border-color: var(--fb-amber-300);
+  background: rgb(243 196 90 / 0.32);
+}
+
+.fb-pastime > header {
+  position: absolute;
+  /* Below the shared header, wherever it wraps to. */
+  top: calc(var(--fb-hud-clear, 4.25rem) + 0.25rem);
+  left: 50%;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem 0.75rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--fb-amber-300);
+  border-radius: 999px;
+  background: rgb(7 11 22 / 0.92);
+}
+
+.fb-pastime h2 {
+  margin: 0;
+  font-size: var(--fb-text-md, 1rem);
+}
+
+.fb-pastime__panel {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 3.5rem;
+  display: grid;
+  gap: 0.45rem;
+  overflow: auto;
+  width: min(23rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 12rem);
+  padding: 0.75rem;
+  border-radius: var(--fb-radius-lg);
+  background: rgb(7 11 22 / 0.9);
+}
+
+.fb-pastime--skating .fb-pastime__panel {
+  top: 8.5rem;
+  bottom: auto;
+  left: 0.75rem;
+  right: auto;
+  width: 19rem;
+}
+
+.fb-pastime__panel p {
+  margin: 0;
+}
+
+.fb-pastime__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fb-pastime__step {
+  font-weight: 700;
+}
+
+.fb-pastime__meter {
+  position: relative;
+  overflow: hidden;
+  height: 1.4rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.fb-pastime__zone,
+.fb-pastime__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.fb-pastime__zone {
+  background: rgb(80 210 130 / 0.55);
+}
+
+.fb-pastime__fill {
+  background: rgb(255 140 60 / 0.75);
+}
+
+.fb-pastime__banner {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(7 11 22 / 0.9);
+  font-size: 1.5rem;
+}
+
+.fb-pastime__pad {
+  position: absolute;
+  bottom: 3.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, 4rem);
+  gap: 0.5rem;
+}
+
+.fb-pastime__pad--left {
+  left: 0.75rem;
+}
+
+.fb-pastime__pad--right {
+  right: 0.75rem;
+}
+
+.fb-pastime .fb-pastime__pad button {
+  height: 4rem;
+  background: rgb(7 11 22 / 0.75);
+  touch-action: none;
+  user-select: none;
+}
+
+.fb-pastime-start {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  bottom: 3.5rem;
+  left: 50%;
+  display: flex;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.fb-pastime-start button {
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--fb-amber-300);
+  border-radius: 999px;
+  background: rgb(7 11 22 / 0.94);
+  color: var(--fb-color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body:has(.fb-pastime) .fb-stage-switcher {
+  display: none !important;
+}
+
+/* The guide, help and notices step aside while an activity is on screen. */
+:is(body:has(.fb-pastime))
+  :is(
+    .fb-frosty-launcher,
+    .fb-frosty-stage,
+    .fb-frosty,
+    .fb-3d-help,
+    .fb-3d-notices,
+    .fb-3d-world-hotspots
+  ) {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .fb-pastime > header {
+    top: calc(var(--fb-hud-clear, 8rem) + 0.25rem);
+  }
+
+  .fb-pastime > header span {
+    display: none;
+  }
+
+  .fb-pastime__panel {
+    bottom: 2.75rem;
+    max-height: 40%;
+  }
+
+  .fb-pastime--skating .fb-pastime__panel {
+    top: 11.75rem;
+    gap: 0.25rem;
+    max-height: none;
+    padding: 0.5rem;
+  }
+
+  .fb-pastime--skating .fb-pastime__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .fb-pastime--skating .fb-pastime__chips button {
+    flex: none;
+    min-height: 2.25rem;
+  }
+
+  .fb-pastime--skating .fb-pastime__panel > p:not([data-testid]) {
+    display: none;
+  }
+
+  .fb-pastime__help {
+    display: none;
+  }
+
+  .fb-pastime__pad {
+    grid-template-columns: repeat(2, 3.5rem);
+  }
+}
+
+/* Frosty's introduction to the stable: a compact card under the header. */
+.fb-stable-intro__again {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
+/* The stable's introduction is a FrostyDialogue; it only needs to start
+   below the activity bar. */
+.fb-fd--below-bar {
+  --fb-fd-top: calc(var(--fb-hud-clear, 4.25rem) + 4rem);
+}
+
+.fb-stable-intro__again {
+  top: calc(var(--fb-hud-clear, 4.25rem) + 4rem);
+  min-height: 2.4rem;
+}

@@ -1,0 +1,184 @@
+.fb-cottage {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  top: calc(var(--fb-hud-clear, 4.5rem) + var(--fb-space-2));
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(23rem, 42%);
+  padding: 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--fb-amber-300);
+  border-radius: var(--fb-radius-lg);
+  background: rgb(14 18 34 / 0.92);
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-sm);
+}
+
+.fb-cottage h2,
+.fb-cottage p {
+  margin: 0;
+}
+
+.fb-cottage p:empty {
+  display: none;
+}
+
+.fb-cottage header,
+.fb-cottage__slots,
+.fb-cottage footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.fb-cottage header h2 {
+  margin-right: auto;
+  font-size: var(--fb-text-md, 1rem);
+}
+
+.fb-cottage__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem;
+}
+
+.fb-cottage__grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: var(--fb-radius-lg);
+}
+
+.fb-cottage__grid img {
+  width: 4rem;
+  height: 4rem;
+}
+
+.fb-cottage button,
+.fb-cottage-bar button {
+  min-height: 2.4rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgb(160 170 200 / 0.55);
+  border-radius: 999px;
+  background: rgb(127 127 160 / 0.18);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fb-cottage button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fb-cottage button[aria-pressed="true"],
+.fb-cottage .fb-cottage__main {
+  border-color: var(--fb-amber-300);
+  background: rgb(243 196 90 / 0.35);
+}
+
+.fb-cottage__visibility {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: 100%;
+}
+
+.fb-cottage-bar {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  bottom: 4.5rem;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: 94%;
+  transform: translateX(-50%);
+  color: var(--fb-color-text);
+}
+
+.fb-cottage-bar button {
+  border-color: var(--fb-amber-300);
+  background: rgb(7 11 22 / 0.9);
+}
+
+@media (max-width: 760px) {
+  .fb-cottage {
+    top: 55%;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border-radius: var(--fb-radius-lg) var(--fb-radius-lg) 0 0;
+  }
+}
+
+body:has(.fb-cottage)
+  :is(
+    .fb-cottage-bar,
+    .fb-stage-switcher,
+    .fb-3d-help,
+    .fb-quest,
+    [class*="hotspot"],
+    [class*="frosty"]
+  ) {
+  display: none !important;
+}
+
+/* Markers on the bed and wardrobe. Hidden ones can still take the keyboard. */
+.fb-marker {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgb(246 215 141 / 0.65);
+  border-radius: 999px;
+  background: rgb(7 17 30 / 0.78);
+  box-shadow: 0 0 0.9rem rgb(246 215 141 / 0.45);
+  color: var(--fb-color-text);
+  font: inherit;
+  font-size: var(--fb-text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.fb-marker.is-shown,
+.fb-marker:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fb-marker:disabled {
+  cursor: default;
+}
+
+.fb-marker__glow {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--fb-amber-300);
+  box-shadow: 0 0 0.6rem 0.15rem rgb(246 215 141 / 0.8);
+  animation: fb-marker-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes fb-marker-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-marker__glow {
+    animation: none;
+  }
+}

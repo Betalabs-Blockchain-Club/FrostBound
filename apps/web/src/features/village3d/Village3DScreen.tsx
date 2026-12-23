@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -19,6 +20,7 @@ import {
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   OrbitControls,
+  PerformanceMonitor,
   useAnimations,
   useGLTF,
   useProgress,
@@ -32,6 +34,7 @@ import {
   NoToneMapping,
   Raycaster,
   SRGBColorSpace,
+  type InstancedMesh,
   type Object3D,
   type PerspectiveCamera,
   Vector3,
@@ -58,6 +61,8 @@ import {
   type SceneEnvironment,
 } from "./environments.js";
 import { FeatureSurface } from "./FeatureSurface.js";
+import { PlayerIdRow } from "./PlayerIdRow.js";
+import { PlayerRing } from "./PlayerRing.js";
 import {
   RoomEnvironment,
   WorldHotspotProjector,
@@ -67,8 +72,19 @@ import {
   type RoomWorldData,
 } from "./RoomEnvironment.js";
 import { ROOM_COMPOSITIONS, roomAssetUrls } from "./roomCompositions.js";
-import { VILLAGE_ADDITIONS } from "./villageAdditions.js";
-import { PROP_MODEL_URLS, buildTown } from "./townScene.js";
+import { ADDITION_URLS } from "./villageAdditions.js";
+import {
+  PROP_MODEL_URLS,
+  PROP_URLS,
+  SCENE_URL,
+  buildTown,
+} from "./townScene.js";
+import {
+  animatedNodeNames,
+  bakeStatic,
+  unhideBaked,
+  type Baked,
+} from "./bakeStatic.js";
 import { Villagers } from "./npc/Villagers.js";
 import { FrostyActor, FROSTY_URL, FROSTY_SPOT } from "../frosty/FrostyActor.js";
 import { FrostyGuide } from "../frosty/FrostyGuide.js";
@@ -79,6 +95,7 @@ import {
   type LampSpot,
 } from "./atmosphere/Atmosphere.js";
 import { villageFraming, villageOffset } from "./atmosphere/framing.js";
+import { ensureMoveInputs } from "./moveInput.js";
 import { addNightGlow } from "./atmosphere/glow.js";
 import { Landscape, measureRim } from "./atmosphere/Landscape.js";
 import { avatarLook } from "../profile/avatars.js";
@@ -102,6 +119,13 @@ import { createShopStore, type ShopState } from "../shops/store.js";
 import { useStore, type Store } from "../pastimes/store.js";
 import type { QuestApi } from "../quests/api.js";
 import { QuestBoard } from "../quests/QuestBoard.js";
+import { LocationBanner } from "./LocationBanner.js";
+import {
+  setGraphicsPreference,
+  stepGraphicsDown,
+  useGraphics,
+  type GraphicsPreference,
+} from "./graphics.js";
 import { localityFor } from "../quests/localities.js";
 import type { PlayerSpacesApi } from "../playerSpaces/api.js";
 import {
@@ -122,7 +146,6 @@ import {
 import { guideEntries, type Destination } from "./destinations.js";
 import {
   GLOW,
-  MUSIC_TRACKS,
   UNAVAILABLE_MESSAGE,
   hotspotState,
   showsProp,
@@ -136,6 +159,13 @@ import {
   siteMarker,
 } from "./stages/stageScene.js";
 import { Finale } from "./stages/Finale.js";
+import { DecorationLayer } from "./decor/DecorationLayer.js";
+import { Searchlights } from "./decor/Searchlights.js";
+import { BrandSigns } from "./branding/BrandSigns.js";
+import { buildLayout } from "./decor/layout.js";
+import { layoutInput } from "./decor/input.js";
+import { decorProgress } from "./decor/progress.js";
+import { crowdFor, progressOf, type CommunityProgress } from "./npc/crowd.js";
 import { initialStage } from "./stages/StageSwitcher.js";
 import { stageGlow } from "./atmosphere/glow.js";
 import { MusicMenu } from "../music/MusicMenu.js";
@@ -154,7 +184,6 @@ import { appearanceStore } from "../avatar/store.js";
 
 const DressingRoom = lazy(() => import("../avatar/DressingRoom.js"));
 
-const SCENE_URL = `${import.meta.env.BASE_URL}assets/polyfork/kit-christmas-village-fbc27a/scene.glb`;
 const EYE_HEIGHT = 1.55;
 const MOVEMENT_SPEED = 4;
 const KEY_MOVEMENT: Record<string, keyof MovementInput | "backward" | "left"> =
@@ -228,6 +257,7 @@ function chooseSpawn(data: NavigationData): Vector3 {
 
 function OriginalScene({
   stage,
+  crowdProgress,
   focused,
   onNearbyLocationChange,
   hotspotElements,
@@ -236,6 +266,8 @@ function OriginalScene({
   onAtmosphere,
 }: {
   stage: VillageStage | null;
+  /** How far the community has come; sets how many villagers there are. */
+  crowdProgress: CommunityProgress | null;
   reducedMotion: boolean;
   onAtmosphere: AtmosphereListener;
   frosty: Omit<
@@ -248,9 +280,8 @@ function OriginalScene({
 }) {
   const { scene, animations } = useGLTF(SCENE_URL);
   const { actions } = useAnimations(animations, scene);
-  const additionUrls = Object.values(VILLAGE_ADDITIONS).map(({ url }) => url);
-  const additionModels = useGLTF(additionUrls);
-  const propModels = useGLTF(Object.values(PROP_MODEL_URLS));
+  const additionModels = useGLTF(ADDITION_URLS);
+  const propModels = useGLTF(PROP_URLS);
   const town = useMemo(
     () =>
       buildTown(
@@ -286,6 +317,39 @@ function OriginalScene({
     );
     return y;
   }, [nav]);
+  // Where the decorations go: the free ground this stage's village leaves.
+  const decorLayout = useMemo(() => {
+    const heights = new Map<string, number>();
+    return buildLayout(
+      layoutInput({
+        obstacles: nav.obstacles,
+        footprints: town.footprints,
+        doors: town.doors,
+        open: (x, z) =>
+          canOccupy(new Vector3(x, 0, z), nav.bounds, nav.obstacles),
+        groundY: (x, z) => {
+          const key = `${Math.round(x)},${Math.round(z)}`;
+          let y = heights.get(key);
+          if (y === undefined) {
+            y = groundHeight(nav, x, z) ?? 0;
+            heights.set(key, y);
+          }
+          return y;
+        },
+      }),
+    );
+  }, [nav, town.doors]);
+  // The same questions the decorations ask, for the signs: where may a post
+  // stand, and how high is the ground there.
+  const openAt = useMemo(
+    () => (x: number, z: number) =>
+      canOccupy(new Vector3(x, 0, z), nav.bounds, nav.obstacles),
+    [nav],
+  );
+  const groundAt = useMemo(
+    () => (x: number, z: number) => groundHeight(nav, x, z) ?? 0,
+    [nav],
+  );
   const { rim, lamps } = useMemo(() => {
     for (const root of [scene, additions, props, extras]) {
       addNightGlow(root);
@@ -300,6 +364,20 @@ function OriginalScene({
       .map((post) => post.getWorldPosition(new Vector3()));
     return { rim: measureRim(nav.terrain), lamps: posts };
   }, [additions, extras, nav, props, scene]);
+  // Hundreds of static meshes become a few dozen draw calls. Figures that
+  // walk or animate stay as they are. Baked in an effect, so a development
+  // remount frees and rebuilds it instead of leaving it empty.
+  const [baked, setBaked] = useState<Baked | null>(null);
+  useLayoutEffect(() => {
+    const moving = animatedNodeNames(animations);
+    for (const root of [scene, additions, props]) unhideBaked(root);
+    const next = bakeStatic(
+      [scene, additions, props],
+      (node) => moving.has(node.name) || node.userData.cast !== undefined,
+    );
+    setBaked(next);
+    return () => next.release();
+  }, [additions, animations, props, scene]);
   const spawn = useMemo(() => chooseSpawn(nav), [nav]);
   const controls = useRef<OrbitControlsImpl>(null);
   const position = useRef(spawn.clone());
@@ -309,9 +387,9 @@ function OriginalScene({
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const { camera, size } = useThree();
   const mobile = size.width <= 760;
-  const framing = villageFraming(size.width, size.height);
+  const { profile } = useGraphics();
+  const framing = villageFraming();
   const framedDistance = useRef(framing.distance);
-
   useEffect(() => {
     const idle = actions.Idle;
     idle?.reset().fadeIn(0.35).play();
@@ -336,7 +414,60 @@ function OriginalScene({
       controls.current.target.copy(target);
       controls.current.update();
     }
+    // Same fixed view at every spawn (first load, and after a respawn).
   }, [camera, spawn]);
+
+  // Development only: the same camera, over any spot, for comparing stages.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as { __view?: unknown }).__view = (
+      x: number,
+      z: number,
+      distance = framedDistance.current,
+    ) => {
+      const target = new Vector3(x, EYE_HEIGHT, z);
+      position.current.set(x, groundHeight(nav, x, z) ?? 0, z);
+      camera.position.copy(target).add(new Vector3(...villageOffset(distance)));
+      camera.lookAt(target);
+      controls.current?.target.copy(target);
+      controls.current?.update();
+    };
+  }, [camera, nav]);
+
+  // Development only: where the camera is and where the player appears on
+  // screen (-1 to 1 from the centre), so the framing can be checked.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as { __cameraState?: unknown }).__cameraState = () => {
+      const head = position.current.clone();
+      head.y += EYE_HEIGHT;
+      head.project(camera);
+      return {
+        distance: camera.position.distanceTo(
+          controls.current?.target ?? position.current,
+        ),
+        azimuth: Math.atan2(
+          camera.position.x - (controls.current?.target.x ?? 0),
+          camera.position.z - (controls.current?.target.z ?? 0),
+        ),
+        screen: [head.x, head.y],
+        player: position.current.toArray(),
+      };
+    };
+  }, [camera]);
+
+  // Development only: any camera at all, for looking at the sky.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as { __camera?: unknown }).__camera = (
+      from: [number, number, number],
+      to: [number, number, number],
+    ) => {
+      if (controls.current) controls.current.enabled = false;
+      camera.position.set(...from);
+      camera.lookAt(...to);
+    };
+  }, [camera]);
 
   // Rotating a phone or resizing keeps the same share of the village in view.
   useEffect(() => {
@@ -446,20 +577,49 @@ function OriginalScene({
       {!focused && (
         <>
           <Atmosphere
+            stage={stage ?? 1}
             reducedMotion={reducedMotion}
             mobile={mobile}
             shadowRadius={56}
             lamps={lamps}
             onChange={onAtmosphere}
           />
-          <Landscape rim={rim} trees={mobile ? 320 : 700} />
+          <Landscape
+            rim={rim}
+            trees={Math.round((mobile ? 320 : 700) * profile.trees)}
+          />
         </>
       )}
       <primitive object={town.ground} dispose={null} visible={!focused} />
       <primitive object={scene} dispose={null} visible={!focused} />
       <primitive object={additions} dispose={null} visible={!focused} />
       <primitive object={props} dispose={null} visible={!focused} />
+      {baked && (
+        <primitive object={baked.group} dispose={null} visible={!focused} />
+      )}
       <primitive object={extras} dispose={null} visible={!focused} />
+      <Suspense fallback={null}>
+        <DecorationLayer
+          layout={decorLayout}
+          progress={decorProgress(stage, crowdProgress)}
+          visible={!focused}
+        />
+      </Suspense>
+      <BrandSigns
+        stage={stage ?? 1}
+        progress={decorProgress(stage, crowdProgress)}
+        posts={decorLayout.posts}
+        open={openAt}
+        groundY={groundAt}
+        visible={!focused}
+      />
+      <Searchlights
+        lights={decorLayout.searchlights}
+        progress={decorProgress(stage, crowdProgress)}
+        visible={!focused}
+        mobile={mobile}
+        reducedMotion={reducedMotion}
+      />
       {stage === 4 && !focused && (
         <Finale mobile={mobile} reducedMotion={reducedMotion} />
       )}
@@ -484,9 +644,16 @@ function OriginalScene({
       <NavigationSurface />
       <Suspense fallback={null}>
         <WalkingAvatar position={position} visible={!focused} />
+        <PlayerRing
+          position={position}
+          groundAt={(x, z) => groundHeight(nav, x, z)}
+          visible={!focused}
+          reducedMotion={reducedMotion}
+        />
         <Villagers
           figures={cast}
           stage={stage}
+          goal={crowdProgress ? crowdFor(crowdProgress, mobile) : null}
           nav={nav}
           doors={town.doors}
           playerPosition={position}
@@ -608,6 +775,7 @@ function FocusedSurroundings({
 }) {
   const { scene } = useGLTF(polyforkAssetUrl("terrain.glb"));
   const mobile = useThree((state) => state.size.width <= 760);
+  const { profile } = useGraphics();
   const rim = useMemo(() => {
     const tile = scene.clone(true);
     tile.position.set(0.4, -0.35, 0);
@@ -622,7 +790,11 @@ function FocusedSurroundings({
         shadowRadius={14}
         onChange={onAtmosphere}
       />
-      <Landscape rim={rim} trees={mobile ? 120 : 240} openFront />
+      <Landscape
+        rim={rim}
+        trees={Math.round((mobile ? 120 : 240) * profile.trees)}
+        openFront
+      />
     </>
   );
 }
@@ -863,8 +1035,6 @@ export function VillageGameplayTools({
   onNavigate,
   onInventory,
   onOpen,
-  cottageVisitingEnabled,
-  optionalFeatures,
   isStaff,
 }: {
   spacesApi: PlayerSpacesApi;
@@ -872,12 +1042,6 @@ export function VillageGameplayTools({
   onNavigate: (path: string) => void;
   onInventory: () => void;
   onOpen: (locationId: VillageLocationId) => void;
-  cottageVisitingEnabled: boolean;
-  optionalFeatures?: {
-    postOffice: boolean;
-    secretSanta: boolean;
-    kitchen: boolean;
-  };
   isStaff?: boolean;
 }) {
   const [balances, setBalances] = useState<ResourceBalance[] | null>(null);
@@ -939,7 +1103,11 @@ export function VillageGameplayTools({
 
   return (
     <div className="fb-3d-gameplay-tools">
-      <div className="fb-3d-account-summary" aria-label="Your village account">
+      <div
+        className="fb-3d-account-summary"
+        role="group"
+        aria-label="Your village account"
+      >
         <span aria-live="polite">
           ❄ <span className="fb-hud-word">Snowflakes:</span>{" "}
           {snowflakes === null
@@ -976,13 +1144,7 @@ export function VillageGameplayTools({
       <details ref={guide} className="fb-3d-inworld-menu" data-menu>
         <summary>Village guide</summary>
         <nav className="fb-3d-feature-nav" aria-label="Village features">
-          {guideEntries({
-            features: {
-              ...optionalFeatures,
-              cottageVisiting: cottageVisitingEnabled,
-            },
-            isStaff: !!isStaff,
-          }).map((destination) => (
+          {guideEntries({ isStaff: !!isStaff }).map((destination) => (
             <button
               type="button"
               key={destination.id}
@@ -990,7 +1152,6 @@ export function VillageGameplayTools({
               onClick={() => travel(destination)}
             >
               {destination.name}
-              {!destination.open && <small> · closed for now</small>}
             </button>
           ))}
         </nav>
@@ -1006,10 +1167,7 @@ function NavigationSurface() {
       "aria-label",
       "3D village. Use WASD or arrow keys to walk, drag to look around, and the touch pad on phones.",
     );
-    gl.domElement.dataset.moveForward = "0";
-    gl.domElement.dataset.moveBackward = "0";
-    gl.domElement.dataset.moveLeft = "0";
-    gl.domElement.dataset.moveRight = "0";
+    ensureMoveInputs(gl.domElement.dataset);
   }, [gl]);
   return null;
 }
@@ -1254,8 +1412,6 @@ export function Village3DScreen({
   activitiesApi,
   questApi,
   worldApi,
-  cottageVisitingEnabled = false,
-  optionalFeatures,
   isStaff = false,
   isAdmin = false,
 }: {
@@ -1273,12 +1429,6 @@ export function Village3DScreen({
   activitiesApi?: ActivitiesApi;
   questApi?: QuestApi;
   worldApi?: VillageWorldApi;
-  cottageVisitingEnabled?: boolean;
-  optionalFeatures?: {
-    postOffice: boolean;
-    secretSanta: boolean;
-    kitchen: boolean;
-  };
   isStaff?: boolean;
   /** Confirmed by the server; allows the stage preview. */
   isAdmin?: boolean;
@@ -1312,9 +1462,6 @@ export function Village3DScreen({
   const preview = asked ? initialStage(`?stage=${asked}`) : null;
   // Before the scene renders, so that the first frame already has it.
   stageGlow.value = preview ? GLOW[preview] : 1;
-  useEffect(() => {
-    music.setTracks(preview ? MUSIC_TRACKS[preview] : 4);
-  }, [preview]);
   const reducedMotion = useReducedMotion();
   const frosty = useFrosty(playerId);
   const frostyMarker = useRef<HTMLButtonElement>(null);
@@ -1342,6 +1489,7 @@ export function Village3DScreen({
   const nearbyLocationId = useRef(locationState.nearbyLocationId);
   nearbyLocationId.current = locationState.nearbyLocationId;
   const hotspotElements = useRef<HotspotElements>({});
+  const graphics = useGraphics();
   const worldHotspotElements = useRef<Record<string, HTMLButtonElement | null>>(
     {},
   );
@@ -1390,6 +1538,60 @@ export function Village3DScreen({
     setSurfaceOpen(false);
     setSession({ at: closeUpId!, value: pastime.open() });
   }, [closeUpId, shopStore]);
+  // Panels start below the header, wherever it wraps to at this width: the
+  // header's real bottom edge is shared as --fb-hud-clear, so a panel never
+  // covers the Village Guide or any other control in it.
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>(".fb-3d-hud--top");
+    const world = header?.closest<HTMLElement>(".fb-3d-world");
+    if (!header || !world) return;
+    const measure = () => {
+      // The banner's ribbon hangs below the header's own box, so take the
+      // lowest visible thing inside it.
+      let lowest = header.getBoundingClientRect().bottom;
+      for (const child of header.querySelectorAll("*")) {
+        // A closed menu's items report a box but are not on screen.
+        if (child.closest("details:not([open])") && !child.closest("summary"))
+          if (child.tagName !== "SUMMARY") continue;
+        const box = child.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0)
+          lowest = Math.max(lowest, box.bottom);
+      }
+      const bottom = lowest - world.getBoundingClientRect().top;
+      world.style.setProperty("--fb-hud-clear", `${Math.ceil(bottom) + 8}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    // The header wraps differently as the world resizes, so watch both. The
+    // variable only moves panels, never the world or the header, so this
+    // cannot feed back into itself.
+    observer.observe(header);
+    observer.observe(world);
+    return () => {
+      observer.disconnect();
+      world.style.removeProperty("--fb-hud-clear");
+    };
+  }, [activeEnvironment]);
+  // The Village Guide is reachable from every place. Opening it closes the
+  // panel, the shop or the activity that is open, so it is never hidden
+  // behind one and never leaves one running underneath it.
+  useEffect(() => {
+    const onToggle = (event: Event) => {
+      const menu = event.target;
+      if (
+        menu instanceof HTMLDetailsElement &&
+        menu.open &&
+        menu.querySelector(".fb-3d-feature-nav")
+      ) {
+        setSurfaceOpen(false);
+        shopStore?.set({ open: false });
+        setSession(null);
+      }
+    };
+    // `toggle` does not bubble, so listen in the capture phase.
+    document.addEventListener("toggle", onToggle, true);
+    return () => document.removeEventListener("toggle", onToggle, true);
+  }, [shopStore]);
   const startActivityRef = useRef(() => {});
   startActivityRef.current = startActivity;
   useEffect(() => {
@@ -1478,6 +1680,18 @@ export function Village3DScreen({
   // The village looks as the players' levels have made it. The developer
   // preview, when chosen, only changes what is drawn here.
   const [liveStage, setLiveStage] = useState<VillageStage | null>(null);
+  // The music follows the stage on show, an administrator's look included.
+  const musicStage = preview ?? liveStage;
+  useEffect(() => {
+    if (musicStage) music.setStage(musicStage);
+  }, [musicStage]);
+  const [liveProgress, setLiveProgress] = useState<CommunityProgress | null>(
+    null,
+  );
+  // An administrator's look at a stage shows that stage's own crowd.
+  const crowdProgress: CommunityProgress | null = preview
+    ? { stage: preview, manual: true, communityLevel: 0, thresholds: [] }
+    : liveProgress;
   const [village, setVillage] = useState<TreeState | null>(null);
   useEffect(() => {
     if (!spacesApi) return;
@@ -1486,7 +1700,10 @@ export function Village3DScreen({
       void spacesApi.getCommunityLevel().then(
         (village) => {
           const stage = village?.currentStage;
-          if (live && village) setVillage(village);
+          if (live && village) {
+            setVillage(village);
+            setLiveProgress(progressOf(village));
+          }
           if (live && [1, 2, 3, 4].includes(stage))
             setLiveStage(stage as VillageStage);
         },
@@ -1707,6 +1924,7 @@ export function Village3DScreen({
             : undefined
         }
         tabIndex={0}
+        role="group"
         aria-label="Village exploration controls"
         aria-describedby="fb-3d-help"
         onPointerDown={(event) => {
@@ -1717,19 +1935,39 @@ export function Village3DScreen({
       >
         <SceneErrorBoundary key={attempt} onRetry={retry}>
           <Canvas
-            shadows="percentage"
-            dpr={[1, 1.5]}
+            shadows={graphics.profile.shadows ? "percentage" : false}
+            dpr={graphics.profile.dpr}
             camera={{ fov: 42, near: 0.5, far: 600, position: [30, 22, 30] }}
             gl={{ antialias: false, powerPreference: "high-performance" }}
-            onCreated={({ gl }) => {
+            onCreated={({ gl, scene }) => {
               gl.outputColorSpace = SRGBColorSpace;
               gl.toneMapping = NoToneMapping;
               gl.setClearColor(new Color("#9fb6c9"));
+              // The `fb:perf` local-storage flag exposes the renderer's counters to the profiling script
+              // (e2e/perf.spec.ts); nothing is exposed otherwise.
+              if (window.localStorage.getItem("fb:perf") === "1")
+                (window as unknown as { __fbPerf?: () => unknown }).__fbPerf =
+                  () => ({
+                    calls: gl.info.render.calls,
+                    triangles: gl.info.render.triangles,
+                    points: gl.info.render.points,
+                    geometries: gl.info.memory.geometries,
+                    textures: gl.info.memory.textures,
+                    programs: gl.info.programs?.length ?? 0,
+                    scene: sceneBreakdown(scene),
+                  });
             }}
           >
+            <PerformanceMonitor
+              ms={250}
+              iterations={4}
+              flipflops={3}
+              onDecline={stepGraphicsDown}
+            />
             <Suspense fallback={null}>
               <OriginalScene
                 stage={preview ?? liveStage}
+                crowdProgress={crowdProgress}
                 focused={activeEnvironment !== null}
                 onNearbyLocationChange={updateNearbyLocation}
                 hotspotElements={hotspotElements}
@@ -1922,11 +2160,10 @@ export function Village3DScreen({
 
         <div className="fb-3d-hud-layer">
           <header className="fb-3d-hud fb-3d-hud--top">
-            <div className="fb-3d-hud__place">
-              <h1 id="fb-3d-title" className="fb-3d-title">
-                <span aria-hidden="true">❄</span> Winter Village
-              </h1>
-              {placeLabel && <p className="fb-3d-place-label">{placeLabel}</p>}
+            <div className="fb-3d-hud__back">
+              {village && !activeEnvironment && !preview && (
+                <VillageProgress village={village} />
+              )}
               {activeEnvironment && (
                 <button
                   type="button"
@@ -1937,6 +2174,11 @@ export function Village3DScreen({
                 </button>
               )}
             </div>
+            <LocationBanner
+              titleId="fb-3d-title"
+              title="Winter Village"
+              place={placeLabel}
+            />
             <div className="fb-3d-hud__tools">
               {spacesApi && activitiesApi && (
                 <VillageGameplayTools
@@ -1945,8 +2187,6 @@ export function Village3DScreen({
                   onNavigate={onNavigate}
                   onOpen={openLocation}
                   onInventory={openInventory}
-                  cottageVisitingEnabled={cottageVisitingEnabled}
-                  {...(optionalFeatures ? { optionalFeatures } : {})}
                   isStaff={isStaff}
                 />
               )}
@@ -1957,6 +2197,25 @@ export function Village3DScreen({
                   <span aria-label="Signed in player">{playerName}</span>
                 </summary>
                 <div className="fb-3d-player-menu__panel">
+                  <label className="fb-3d-graphics">
+                    <span>Graphics</span>
+                    <select
+                      value={graphics.preference}
+                      onChange={(event) =>
+                        setGraphicsPreference(
+                          event.target.value as GraphicsPreference,
+                        )
+                      }
+                    >
+                      <option value="auto">
+                        Auto ({graphics.profile.tier})
+                      </option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </label>
+                  {playerId && <PlayerIdRow playerId={playerId} />}
                   <button type="button" onClick={onSignOut}>
                     Sign out
                   </button>
@@ -1965,9 +2224,6 @@ export function Village3DScreen({
             </div>
           </header>
           <div className="fb-3d-hud-dock">
-            {village && !activeEnvironment && !preview && (
-              <VillageProgress village={village} />
-            )}
             {questApi &&
               locality &&
               !surfaceOpen &&
@@ -2097,4 +2353,40 @@ export function Village3DScreen({
 
 useGLTF.preload(SCENE_URL);
 useGLTF.preload(FROSTY_URL);
-useGLTF.preload(Object.values(PROP_MODEL_URLS));
+useGLTF.preload(PROP_URLS);
+
+/** Visible meshes, materials and triangles per top-level scene group. */
+function sceneBreakdown(scene: Object3D) {
+  const rows: Record<
+    string,
+    { meshes: number; instanced: number; tris: number }
+  > = {};
+  const materials = new Set<unknown>();
+  const geometries = new Set<unknown>();
+  const label = (object: Object3D) => {
+    let node: Object3D | null = object;
+    while (node && node.parent && node.parent !== scene) node = node.parent;
+    return node?.name || node?.type || "root";
+  };
+  scene.traverseVisible((object) => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    const row = (rows[label(object)] ??= { meshes: 0, instanced: 0, tris: 0 });
+    row.meshes += 1;
+    const count = (mesh as InstancedMesh).isInstancedMesh
+      ? (mesh as InstancedMesh).count
+      : 1;
+    if (count > 1) row.instanced += 1;
+    const index = mesh.geometry.index;
+    const tris =
+      (index ? index.count : (mesh.geometry.attributes.position?.count ?? 0)) /
+      3;
+    row.tris += Math.round(tris * count);
+    geometries.add(mesh.geometry);
+    for (const m of Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material])
+      materials.add(m);
+  });
+  return { rows, materials: materials.size, geometries: geometries.size };
+}

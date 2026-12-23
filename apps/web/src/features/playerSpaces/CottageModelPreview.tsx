@@ -10,7 +10,7 @@ import {
 } from "@frostbound/contracts";
 import * as THREE from "three";
 
-const KIT_PATH = `${import.meta.env.BASE_URL}assets/polyfork/kit-christmas-village-fbc27a/`;
+const KIT_PATH = `${import.meta.env.BASE_URL}assets/polyfork-opt/kit-christmas-village-fbc27a/`;
 const MODEL_FILES: Record<CottageDecorationModelId, string> = {
   "evergreen-door-wreath": "evergreen-door-wreath.glb",
   "roofline-string-light-run": "roofline-string-light-run.glb",

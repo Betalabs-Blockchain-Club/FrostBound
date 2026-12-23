@@ -1,0 +1,194 @@
+.fb-wardrobe {
+  position: absolute;
+  z-index: var(--fb-z-hud);
+  top: calc(var(--fb-hud-clear, 4.5rem) + var(--fb-space-2));
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(26rem, 45%);
+  padding: 0.75rem;
+  border: 1px solid var(--fb-amber-300);
+  border-radius: var(--fb-radius-lg);
+  background: rgb(14 18 34 / 0.92);
+  color: var(--fb-color-text);
+  font-size: var(--fb-text-sm);
+}
+
+.fb-wardrobe h2,
+.fb-wardrobe p,
+.fb-wardrobe ul {
+  margin: 0;
+  padding: 0;
+}
+
+.fb-wardrobe p:empty {
+  display: none;
+}
+
+.fb-wardrobe__header,
+.fb-wardrobe__crumbs,
+.fb-wardrobe__row,
+.fb-wardrobe__tabs,
+.fb-wardrobe__folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.fb-wardrobe__header h2 {
+  margin-right: auto;
+  font-size: var(--fb-text-md, 1rem);
+}
+
+.fb-wardrobe__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex-shrink: 0;
+}
+
+.fb-wardrobe__wearing {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.fb-wardrobe__body {
+  flex: 1;
+  min-height: 6rem;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fb-wardrobe__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem;
+}
+
+.fb-wardrobe__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 45%;
+  overflow: auto;
+}
+
+.fb-wardrobe__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgb(127 127 127 / 0.45);
+}
+
+.fb-wardrobe button,
+.fb-wardrobe select,
+.fb-wardrobe input {
+  min-height: 2.4rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgb(160 170 200 / 0.55);
+  border-radius: 999px;
+  background: rgb(127 127 160 / 0.18);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fb-wardrobe option {
+  color: #000;
+}
+
+.fb-wardrobe input {
+  flex: 1;
+  cursor: text;
+}
+
+.fb-wardrobe button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fb-wardrobe button[aria-pressed="true"],
+.fb-wardrobe .fb-wardrobe__save {
+  border-color: var(--fb-amber-300);
+  background: rgb(243 196 90 / 0.35);
+}
+
+.fb-wardrobe .fb-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem;
+  border-radius: var(--fb-radius-lg);
+  white-space: normal;
+}
+
+.fb-tile img,
+.fb-tile__blank {
+  width: 4rem;
+  height: 4rem;
+}
+
+.fb-tile[data-owned="false"] img {
+  opacity: 0.55;
+}
+
+.fb-wardrobe .fb-wardrobe__swatch {
+  width: 2.2rem;
+  padding: 0;
+}
+
+.fb-wardrobe .fb-wardrobe__swatch[aria-pressed="true"] {
+  border: 3px solid #fff;
+}
+
+.fb-wardrobe__outfits {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  list-style: none;
+}
+
+.fb-wardrobe__outfits li {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.fb-wardrobe__outfits li button:first-child {
+  flex: 1;
+}
+
+.fb-wardrobe__credit {
+  opacity: 0.65;
+  font-size: 0.68rem;
+}
+
+/* Narrow screens: a bottom sheet, with the character above it. */
+@media (max-width: 760px) {
+  .fb-wardrobe {
+    top: 50%;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border-radius: var(--fb-radius-lg) var(--fb-radius-lg) 0 0;
+    overflow: auto;
+  }
+
+  .fb-wardrobe__body,
+  .fb-wardrobe__footer {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+body:has(.fb-wardrobe)
+  :is(.fb-stage-switcher, .fb-3d-help, [class*="hotspot"], [class*="frosty"]) {
+  display: none !important;
+}

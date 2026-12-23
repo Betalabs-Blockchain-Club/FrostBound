@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { PublicWish, Wish, WishVisibility } from "@frostbound/contracts";
+import type { Wish, WishVisibility } from "@frostbound/contracts";
 import {
   EmptyState,
   ErrorState,
@@ -13,8 +13,14 @@ const VISIBILITY_DETAILS: Record<WishVisibility, string> = {
   anonymous_public: "Everyone can see the wish, but your identity is omitted.",
 };
 
-export function WishesScreen({ api }: { api: PlayerSpacesApi }) {
-  const [publicWishes, setPublicWishes] = useState<PublicWish[] | null>(null);
+export function WishesScreen({
+  api,
+  onOpenCommunity,
+}: {
+  api: PlayerSpacesApi;
+  /** Where public wishes are read: the Community, not this screen. */
+  onOpenCommunity?: () => void;
+}) {
   const [myWishes, setMyWishes] = useState<Wish[] | null>(null);
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState<WishVisibility>("private");
@@ -25,12 +31,7 @@ export function WishesScreen({ api }: { api: PlayerSpacesApi }) {
   async function load() {
     setError(null);
     try {
-      const [publicItems, mine] = await Promise.all([
-        api.getPublicWishes(),
-        api.getMyWishes(),
-      ]);
-      setPublicWishes(publicItems);
-      setMyWishes(mine);
+      setMyWishes(await api.getMyWishes());
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -65,13 +66,13 @@ export function WishesScreen({ api }: { api: PlayerSpacesApi }) {
     }
   }
 
-  if (error && publicWishes === null)
+  if (error && myWishes === null)
     return <ErrorState message={error} onRetry={() => void load()} />;
-  if (publicWishes === null || myWishes === null)
+  if (myWishes === null)
     return <LoadingState label="Approaching the Wishing Well…" />;
 
   return (
-    <section className="fb-page" aria-labelledby="wishes-title">
+    <section className="fb-page fb-wishes" aria-labelledby="wishes-title">
       <header className="fb-page-header">
         <div>
           <p className="fb-eyebrow">Share only what you choose</p>
@@ -143,35 +144,19 @@ export function WishesScreen({ api }: { api: PlayerSpacesApi }) {
         </button>
       </form>
 
-      <div className="fb-wishes-grid">
-        <section aria-labelledby="public-wishes-title">
-          <h2 id="public-wishes-title" className="fb-section-title">
-            Public wishes
-          </h2>
-          {publicWishes.length === 0 ? (
-            <EmptyState
-              title="The well is quiet"
-              message="Public wishes will appear here."
-              icon="✨"
-            />
-          ) : (
-            <ul className="fb-wish-list">
-              {publicWishes.map((wish) => (
-                <li key={wish.id}>
-                  <article>
-                    <p>{wish.content}</p>
-                    <small>
-                      {wish.visibility === "anonymous_public"
-                        ? "Anonymous"
-                        : `From ${wish.author}`}
-                    </small>
-                  </article>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <p className="fb-wishes__pointer">
+        Public wishes from other residents are read in the{" "}
+        {onOpenCommunity ? (
+          <button type="button" onClick={onOpenCommunity}>
+            Community
+          </button>
+        ) : (
+          "Community"
+        )}
+        .
+      </p>
 
+      <div className="fb-wishes-grid">
         <section aria-labelledby="my-wishes-title">
           <h2 id="my-wishes-title" className="fb-section-title">
             Your wishes

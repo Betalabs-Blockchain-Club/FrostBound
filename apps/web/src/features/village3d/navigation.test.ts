@@ -23,3 +23,72 @@ describe("3D village navigation", () => {
     expect(canOccupy(new Vector3(5, 0, 0), bounds, [])).toBe(false);
   });
 });
+
+describe("canOccupy with many obstacles", () => {
+  // The straightforward version, kept here as the reference answer.
+  const reference = (
+    position: Vector3,
+    bounds: Box3,
+    obstacles: readonly Box3[],
+    radius = 0.38,
+    height = 1.65,
+  ) => {
+    if (
+      position.x - radius < bounds.min.x ||
+      position.x + radius > bounds.max.x ||
+      position.z - radius < bounds.min.z ||
+      position.z + radius > bounds.max.z
+    )
+      return false;
+    const feet = position.y + 0.12;
+    const head = position.y + height;
+    return !obstacles.some(
+      (box) =>
+        box.max.y > feet &&
+        box.min.y < head &&
+        box.max.x > position.x - radius &&
+        box.min.x < position.x + radius &&
+        box.max.z > position.z - radius &&
+        box.min.z < position.z + radius,
+    );
+  };
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  it("answers exactly as a plain scan does, including after the list grows", () => {
+    const bounds = new Box3(new Vector3(-80, -5, -80), new Vector3(80, 20, 80));
+    const obstacles: Box3[] = [];
+    const add = (count: number) => {
+      for (let i = 0; i < count; i += 1) {
+        const x = (random() - 0.5) * 150;
+        const z = (random() - 0.5) * 150;
+        const w = random() < 0.05 ? 120 : 0.3 + random() * 5;
+        const y = random() * 3;
+        obstacles.push(
+          new Box3(
+            new Vector3(x, y, z),
+            new Vector3(x + w, y + 0.5 + random() * 4, z + 0.3 + random() * 5),
+          ),
+        );
+      }
+    };
+    add(800);
+    for (let round = 0; round < 2; round += 1) {
+      for (let i = 0; i < 3000; i += 1) {
+        const at = new Vector3(
+          (random() - 0.5) * 170,
+          random() * 2,
+          (random() - 0.5) * 170,
+        );
+        const radius = random() < 0.2 ? 1.5 : 0.38;
+        expect(canOccupy(at, bounds, obstacles, radius)).toBe(
+          reference(at, bounds, obstacles, radius),
+        );
+      }
+      add(50); // an obstacle added later (Frosty's) must be seen
+    }
+  });
+});

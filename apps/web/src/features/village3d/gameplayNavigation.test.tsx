@@ -20,7 +20,6 @@ describe("3D gameplay navigation", () => {
         onNavigate={vi.fn()}
         onInventory={vi.fn()}
         onOpen={vi.fn()}
-        cottageVisitingEnabled={false}
       />,
     );
 
@@ -41,13 +40,14 @@ describe("3D gameplay navigation", () => {
       "Observatory",
     ])
       expect(html).toContain(label);
-    // The house still stands, so it stays listed, marked as closed.
-    expect(html).toContain("closed for now");
+    // Nothing is closed to a new player.
+    expect(html).not.toContain("coming soon");
+    expect(html).not.toContain("disabled");
     expect(spacesApi.getInventory).not.toHaveBeenCalled();
     expect(activitiesApi.listActivities).not.toHaveBeenCalled();
   });
 
-  it("shows cottage visits only when the existing feature flag is enabled", () => {
+  it("always lists cottage visits", () => {
     const html = renderToStaticMarkup(
       <VillageGameplayTools
         spacesApi={spacesApi}
@@ -55,7 +55,6 @@ describe("3D gameplay navigation", () => {
         onNavigate={vi.fn()}
         onOpen={vi.fn()}
         onInventory={vi.fn()}
-        cottageVisitingEnabled
       />,
     );
 

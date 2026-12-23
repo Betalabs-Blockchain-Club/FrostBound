@@ -1,0 +1,185 @@
+/* The cocoa-making simulator's controls: a bottom sheet over the 3D counter. */
+.fb-pastime--cocoa .fb-pastime__panel.fb-cocoa {
+  top: auto;
+  right: auto;
+  bottom: 0.5rem;
+  left: 50%;
+  width: min(46rem, calc(100% - 1rem));
+  max-height: min(46%, 25rem);
+  transform: translateX(-50%);
+  border: 1px solid rgb(232 201 119 / 0.45);
+  background: rgb(28 14 8 / 0.92);
+  overscroll-behavior: contain;
+}
+
+.fb-cocoa__steps {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.fb-cocoa__steps li {
+  flex: 1 0 auto;
+  padding: 0.15rem 0.5rem;
+  border-bottom: 3px solid rgb(255 255 255 / 0.18);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.fb-cocoa__steps li[data-done="true"] {
+  border-bottom-color: #8fe0a8;
+}
+
+.fb-cocoa__steps li[aria-current="step"] {
+  border-bottom-color: #e8c977;
+  color: #e8c977;
+  font-weight: 700;
+}
+
+.fb-cocoa__say {
+  padding: 0.5rem 0.7rem;
+  border-left: 3px solid #e8c977;
+  border-radius: 0.4rem;
+  background: rgb(255 244 220 / 0.1);
+  font-size: 0.95rem;
+}
+
+.fb-cocoa__say strong {
+  color: #e8c977;
+}
+
+.fb-cocoa__stage {
+  margin: 0;
+  color: #e8c977;
+  font-size: 1rem;
+}
+
+.fb-cocoa__stage small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.fb-cocoa__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.fb-cocoa__cards {
+  display: grid;
+  gap: 0.35rem;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.fb-pastime .fb-cocoa__cards button {
+  display: grid;
+  gap: 0.1rem;
+  height: auto;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.7rem;
+  text-align: left;
+}
+
+.fb-cocoa__cards small {
+  opacity: 0.8;
+}
+
+.fb-pastime .fb-cocoa__big {
+  min-width: 11rem;
+  min-height: 3.4rem;
+  border-color: #e8c977;
+  font-size: 1.05rem;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (max-width: 760px) {
+  .fb-pastime--cocoa .fb-pastime__panel.fb-cocoa {
+    width: calc(100% - 0.5rem);
+    max-height: 41%;
+    padding: 0.5rem;
+  }
+
+  /* The counter is the star on a phone: the step strip and its title are
+     there for screen readers, and the vendor speaks in the bubble. */
+  .fb-pastime--cocoa .fb-cocoa__steps {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fb-cocoa__say {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  .fb-pastime--cocoa > header {
+    padding: 0.2rem 0.6rem;
+  }
+
+  .fb-pastime--cocoa > header h2 {
+    font-size: 0.85rem;
+  }
+
+  .fb-pastime .fb-cocoa button {
+    min-height: 2.9rem;
+  }
+}
+
+.fb-cocoa__swatch {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.4rem;
+  border: 2px solid #fff7e0;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.fb-pastime .fb-cocoa__cards button {
+  display: flex;
+  align-items: center;
+}
+
+.fb-cocoa__busy {
+  min-height: 3.4rem;
+  display: grid;
+  place-items: center;
+  color: #e8c977;
+  font-size: 1.1rem;
+}
+
+@media (max-width: 760px) {
+  .fb-pastime--cocoa .fb-cocoa__cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.3rem;
+  }
+
+  .fb-pastime--cocoa .fb-cocoa__cards button {
+    flex-direction: column;
+    padding: 0.3rem 0.2rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .fb-pastime--cocoa .fb-cocoa__swatch {
+    margin: 0 0 0.15rem;
+  }
+
+  .fb-pastime--cocoa .fb-pastime__chips button {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  /* The next step is always in reach. */
+  .fb-pastime--cocoa .fb-cocoa__big {
+    position: sticky;
+    bottom: 0;
+  }
+}

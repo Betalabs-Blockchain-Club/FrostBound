@@ -265,3 +265,127 @@ describe("session controller", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
+
+describe("signing out", () => {
+  const signedIn = async (responses: Response[]) => {
+    const s = setup(responses);
+    s.controller.start();
+    s.auth.emit(s.user);
+    await settle();
+    return s;
+  };
+
+  it("shows the signing-out state at once and signed-out only once Firebase confirms", async () => {
+    const s = await signedIn([ok(me(true, "Snowfall"))]);
+    let finish!: () => void;
+    s.auth.signOut.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            s.auth.emit(null);
+            resolve();
+          };
+        }),
+    );
+    const result = s.controller.signOut();
+    expect(s.controller.getState()).toEqual({ status: "signingOut" });
+    // Not signed out yet: the token still works until Firebase says so.
+    await expect(s.controller.getAccessToken()).resolves.toBe("cached-token");
+    finish();
+    await result;
+    expect(s.controller.getState()).toEqual({
+      status: "signedOut",
+      notice: "signedOut",
+    });
+    expect(() => s.controller.getAccessToken()).toThrow("Sign in to continue");
+  });
+
+  it("confirms the sign-out itself if Firebase never reports it", async () => {
+    const s = await signedIn([ok(me(true, "Snowfall"))]);
+    s.auth.signOut.mockImplementationOnce(async () => {});
+    await s.controller.signOut();
+    expect(s.controller.getState()).toEqual({
+      status: "signedOut",
+      notice: "signedOut",
+    });
+    expect(() => s.controller.getAccessToken()).toThrow("Sign in to continue");
+  });
+
+  it("stays signed in when sign-out fails, and can try again or go back", async () => {
+    const s = await signedIn([ok(me(true, "Snowfall"))]);
+    s.auth.signOut.mockRejectedValueOnce(new Error("network"));
+    const failed = await s.controller.signOut();
+    expect(failed.ok).toBe(false);
+    expect(s.controller.getState()).toEqual({
+      status: "signingOut",
+      failed: true,
+    });
+    // Never shown as signed out, and the session still works.
+    await expect(s.controller.getAccessToken()).resolves.toBe("cached-token");
+    s.controller.cancelSignOut();
+    expect(s.controller.getState().status).toBe("ready");
+
+    s.auth.signOut.mockRejectedValueOnce(new Error("network"));
+    await s.controller.signOut();
+    expect((await s.controller.signOut()).ok).toBe(true); // second try succeeds
+    expect(s.controller.getState()).toEqual({
+      status: "signedOut",
+      notice: "signedOut",
+    });
+  });
+
+  it("clears player-scoped stores, so the next player never sees the last one's", async () => {
+    const { clearSessionData, onSessionEnd } =
+      await import("./sessionScope.js");
+    let held: string | null = "player A's look";
+    onSessionEnd(() => (held = null));
+    const s = await signedIn([ok(me(true, "Snowfall"))]);
+    await s.controller.signOut();
+    expect(held).toBeNull();
+    // A failing reset does not stop the others.
+    let ran = false;
+    onSessionEnd(() => {
+      throw new Error("boom");
+    });
+    onSessionEnd(() => (ran = true));
+    clearSessionData();
+    expect(ran).toBe(true);
+  });
+
+  it("switching between two accounts shows each only their own data", async () => {
+    const { appearanceStore } = await import("../features/avatar/store.js");
+    const s = setup([ok(me(true, "Player A")), ok(me(true, "Player B"))]);
+    s.controller.start();
+    s.auth.emit(s.user);
+    await settle();
+    expect(s.controller.getState()).toMatchObject({
+      status: "ready",
+      me: { player: { displayName: "Player A" } },
+    });
+    appearanceStore.set({
+      look: { ...appearanceStore.get().look, body: "other" as never },
+    });
+    await s.controller.signOut();
+    // Player A's look is gone before anyone else signs in.
+    expect(appearanceStore.get().look.body).not.toBe("other");
+    expect(s.controller.getState().status).toBe("signedOut");
+
+    const userB: AuthUser = { getIdToken: async () => "token-b" };
+    s.auth.emit(userB);
+    await settle();
+    expect(s.controller.getState()).toMatchObject({
+      status: "ready",
+      me: { player: { displayName: "Player B" } },
+    });
+    await expect(s.controller.getAccessToken()).resolves.toBe("token-b");
+    // Only two requests, one per sign-in: nothing reused from player A.
+    expect(s.fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends the session when another tab signs out", async () => {
+    const s = await signedIn([ok(me(true, "Snowfall"))]);
+    s.auth.emit(null);
+    expect(s.controller.getState()).toEqual({ status: "signedOut" });
+    expect(() => s.controller.getAccessToken()).toThrow("Sign in to continue");
+  });
+});
