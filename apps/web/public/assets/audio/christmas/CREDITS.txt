@@ -1,0 +1,31 @@
+Background music
+================
+
+All recordings are by Kevin MacLeod (https://incompetech.com), licensed under
+Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Downloaded 2026-12-13 and 2026-12-20.
+
+Changes made for this game: silence trimmed from the ends, loudness matched to
+about -20 LUFS, a short fade in and out added, and re-encoded as 112 kbps MP3.
+
+Each village stage has its own playlist.
+
+Stage 1, Dormant
+  "Frost Waltz"                      frost-waltz.mp3
+  "Oh, Christmas Tree"               oh-christmas-tree.mp3
+  "Winter Chimes"                    winter-chimes.mp3
+Stage 2, Awakening
+  "Jingle Bells" (the bright one)    jingle-bells-bright.mp3
+  "Nouvelle Noel"                    nouvelle-noel.mp3
+  "Frost Waltz (Alternate)"          frost-waltz-alternate.mp3
+Stage 3, Festive
+  "Deck the Halls B"                 deck-the-halls.mp3
+  "Christmas Rap"                    christmas-rap.mp3
+  "Jingle Bells"                     jingle-bells.mp3
+  "Up on a Housetop"                 up-on-a-housetop.mp3
+Stage 4, Grand Celebration
+  "We Wish you a Merry Christmas"    we-wish-you-a-merry-christmas.mp3
+  "Dance of the Sugar Plum Fairies"  dance-of-the-sugar-plum-fairies.mp3
+  "Divertimento K131"                divertimento-k131.mp3
+
+All by Kevin MacLeod (incompetech.com).

@@ -1,0 +1,38 @@
+Third-party assets in this folder
+=================================
+
+Polyfork models (https://polyfork.dev), used under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Files are unmodified.
+
+Plain Wall Segment by Polyfork (https://polyfork.dev/asset/plain-wall-segment-143b6d), CC BY 4.0
+Oak Plank Floor Tile by Polyfork (https://polyfork.dev/asset/oak-plank-floor-tile-70ee12), CC BY 4.0
+Interior Door Leaf by Polyfork (https://polyfork.dev/asset/interior-door-leaf-a02f28), CC BY 4.0
+Bed by Polyfork (https://polyfork.dev/asset/bed-6e10e8), CC BY 4.0
+Sofa by Polyfork (https://polyfork.dev/asset/sofa-9c0e7e), CC BY 4.0
+Lounge Armchair by Polyfork (https://polyfork.dev/asset/lounge-armchair-5a72ca), CC BY 4.0
+Dining Table by Polyfork (https://polyfork.dev/asset/dining-table-7af83a), CC BY 4.0
+Dining Chair by Polyfork (https://polyfork.dev/asset/dining-chair-530532), CC BY 4.0
+Area Rug by Polyfork (https://polyfork.dev/asset/area-rug-5c56e2), CC BY 4.0
+Alcove Bookcase by Polyfork (https://polyfork.dev/asset/alcove-bookcase-83894d), CC BY 4.0
+Table Lamp by Polyfork (https://polyfork.dev/asset/table-lamp-e25998), CC BY 4.0
+Office Desk by Polyfork (https://polyfork.dev/asset/office-desk-021eb3), CC BY 4.0
+Porch Log Cabin by Polyfork (https://polyfork.dev/asset/porch-log-cabin-d2f3ef), CC BY 4.0
+Camp Notice Board by Polyfork (https://polyfork.dev/asset/camp-notice-board-c0be42), CC BY 4.0
+Split Log Bench by Polyfork (https://polyfork.dev/asset/split-log-bench-289780), CC BY 4.0
+Stone Ring Campfire by Polyfork (https://polyfork.dev/asset/stone-ring-campfire-8a0c6f), CC BY 4.0
+Alpine Chalet by Polyfork (https://polyfork.dev/asset/alpine-chalet-47d59e), CC BY 4.0
+Snow Laden Spruce by Polyfork (https://polyfork.dev/asset/snow-laden-spruce-36716e), CC BY 4.0
+Stone Well by Polyfork (https://polyfork.dev/asset/stone-well-b2dfcd), CC BY 4.0
+
+Public domain (CC0 1.0, credit not required, given with thanks)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Fireplace, Open Book by Quaternius (via https://poly.pizza)
+Telescope, Trophy by CreativeTrio (via https://poly.pizza)
+Skyboxes by Kenney (https://kenney.nl/assets/skyboxes), resized to 2048x1024
+
+Village kit
+-----------
+The Christmas Village models are by Polyfork (https://polyfork.dev), CC BY 4.0.
+Each model's credit line is in
+../polyfork/kit-christmas-village-fbc27a/CREDITS.txt

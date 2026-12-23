@@ -1,0 +1,12 @@
+# Cloudflare Pages response headers (static hosting only; the API sets its own).
+# index.html must always be revalidated so a new deploy is picked up; every
+# hashed file under /assets/ is named by content, so a stale copy cannot be
+# served for a new build, and Pages' default revalidating cache is kept for the
+# un-hashed models and audio (they are large, and 304s are cheap).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

@@ -1,0 +1,787 @@
+{
+  "zones": [
+    "skin",
+    "hair",
+    "eye",
+    "briefs",
+    "bra",
+    "boot",
+    "sole",
+    "mouth",
+    "bone",
+    "socket",
+    "rot",
+    "fang",
+    "stubble",
+    "clipped",
+    "shirt",
+    "check",
+    "cuff",
+    "button",
+    "denim",
+    "waistband",
+    "brass",
+    "straw",
+    "scrub",
+    "scrubTrim",
+    "coat",
+    "coatTrim",
+    "frame",
+    "lens",
+    "tube",
+    "chrome",
+    "steel",
+    "strap",
+    "apron",
+    "apronTie",
+    "tunic",
+    "belt",
+    "cap",
+    "capTrim",
+    "gown",
+    "gownTie",
+    "suit",
+    "suitTrim",
+    "reflect",
+    "vest",
+    "buckleMetal",
+    "pack",
+    "packTrim",
+    "packStrap",
+    "wrap",
+    "wrapTrim",
+    "fin",
+    "hatBand",
+    "crease",
+    "bascinet",
+    "coverall",
+    "do-maru",
+    "dress-coat",
+    "flight-helmet",
+    "football-helmet",
+    "carried-football-helmet",
+    "football",
+    "gridiron-jersey",
+    "full-beard",
+    "goatee",
+    "hard-hat",
+    "helmet",
+    "jaw-line",
+    "mantle",
+    "pants",
+    "pirate-hat",
+    "plate-armour",
+    "produce-basket",
+    "rain-hood",
+    "scarf",
+    "service-rifle",
+    "tool-case",
+    "tabard",
+    "mace",
+    "pick",
+    "work-gloves",
+    "undershirt",
+    "cargo",
+    "brow"
+  ],
+  "regions": [
+    "ears",
+    "feet",
+    "hair",
+    "legs",
+    "seat",
+    "sleeves",
+    "trunk",
+    "waist"
+  ],
+  "variants": {
+    "adult": {
+      "bones": [
+        { "name": "Hips", "parent": -1, "position": [0, 0.94992, 0] },
+        { "name": "Spine", "parent": 0, "position": [0, 0.1, 0] },
+        { "name": "Spine1", "parent": 1, "position": [0, 0.08332, 0] },
+        { "name": "Spine2", "parent": 2, "position": [0, 0.09448, 0] },
+        { "name": "Neck", "parent": 3, "position": [0, 0.19228, 0] },
+        { "name": "Head", "parent": 4, "position": [0, 0.1, 0] },
+        { "name": "LeftShoulder", "parent": 3, "position": [0.05, 0.115, 0] },
+        { "name": "LeftArm", "parent": 6, "position": [0.16275, 0, 0] },
+        { "name": "LeftForeArm", "parent": 7, "position": [0.255, 0, 0] },
+        { "name": "LeftHand", "parent": 8, "position": [0.225, 0, 0] },
+        { "name": "RightShoulder", "parent": 3, "position": [-0.05, 0.115, 0] },
+        { "name": "RightArm", "parent": 10, "position": [-0.16275, 0, 0] },
+        { "name": "RightForeArm", "parent": 11, "position": [-0.255, 0, 0] },
+        { "name": "RightHand", "parent": 12, "position": [-0.225, 0, 0] },
+        { "name": "LeftUpLeg", "parent": 0, "position": [0.104, -0.05, 0] },
+        { "name": "LeftLeg", "parent": 14, "position": [0, -0.43, 0] },
+        { "name": "LeftFoot", "parent": 15, "position": [0, -0.37992, 0] },
+        { "name": "LeftToeBase", "parent": 16, "position": [0, -0.015, 0.1] },
+        { "name": "RightUpLeg", "parent": 0, "position": [-0.104, -0.05, 0] },
+        { "name": "RightLeg", "parent": 18, "position": [0, -0.43, 0] },
+        { "name": "RightFoot", "parent": 19, "position": [0, -0.37992, 0] },
+        { "name": "RightToeBase", "parent": 20, "position": [0, -0.015, 0.1] },
+        { "name": "Face_Jaw", "parent": 5, "position": [0, 0.07567, -0.0552] },
+        {
+          "name": "Face_EyeL",
+          "parent": 5,
+          "position": [0.0507, 0.08397, 0.09764]
+        },
+        {
+          "name": "Face_EyeR",
+          "parent": 5,
+          "position": [-0.0507, 0.08397, 0.09764]
+        },
+        {
+          "name": "Face_LidL",
+          "parent": 5,
+          "position": [0.0507, 0.09617, 0.09764]
+        },
+        {
+          "name": "Face_LidR",
+          "parent": 5,
+          "position": [-0.0507, 0.09617, 0.09764]
+        },
+        {
+          "name": "Face_BrowL",
+          "parent": 5,
+          "position": [0.0507, 0.11038, 0.09764]
+        },
+        {
+          "name": "Face_BrowR",
+          "parent": 5,
+          "position": [-0.0507, 0.11038, 0.09764]
+        },
+        {
+          "name": "Face_MouthL",
+          "parent": 22,
+          "position": [0.01784, -0.07239, 0.15285]
+        },
+        {
+          "name": "Face_MouthR",
+          "parent": 22,
+          "position": [-0.01784, -0.07239, 0.15285]
+        }
+      ],
+      "height": 1.698
+    },
+    "adult-fem": {
+      "bones": [
+        { "name": "Hips", "parent": -1, "position": [0, 0.94992, 0] },
+        { "name": "Spine", "parent": 0, "position": [0, 0.1, 0] },
+        { "name": "Spine1", "parent": 1, "position": [0, 0.08332, 0] },
+        { "name": "Spine2", "parent": 2, "position": [0, 0.09448, 0] },
+        { "name": "Neck", "parent": 3, "position": [0, 0.19228, 0] },
+        { "name": "Head", "parent": 4, "position": [0, 0.1, 0] },
+        { "name": "LeftShoulder", "parent": 3, "position": [0.05, 0.115, 0] },
+        { "name": "LeftArm", "parent": 6, "position": [0.14275, 0, 0] },
+        { "name": "LeftForeArm", "parent": 7, "position": [0.255, 0, 0] },
+        { "name": "LeftHand", "parent": 8, "position": [0.225, 0, 0] },
+        { "name": "RightShoulder", "parent": 3, "position": [-0.05, 0.115, 0] },
+        { "name": "RightArm", "parent": 10, "position": [-0.14275, 0, 0] },
+        { "name": "RightForeArm", "parent": 11, "position": [-0.255, 0, 0] },
+        { "name": "RightHand", "parent": 12, "position": [-0.225, 0, 0] },
+        { "name": "LeftUpLeg", "parent": 0, "position": [0.104, -0.05, 0] },
+        { "name": "LeftLeg", "parent": 14, "position": [0, -0.43, 0] },
+        { "name": "LeftFoot", "parent": 15, "position": [0, -0.37992, 0] },
+        { "name": "LeftToeBase", "parent": 16, "position": [0, -0.015, 0.1] },
+        { "name": "RightUpLeg", "parent": 0, "position": [-0.104, -0.05, 0] },
+        { "name": "RightLeg", "parent": 18, "position": [0, -0.43, 0] },
+        { "name": "RightFoot", "parent": 19, "position": [0, -0.37992, 0] },
+        { "name": "RightToeBase", "parent": 20, "position": [0, -0.015, 0.1] },
+        { "name": "Face_Jaw", "parent": 5, "position": [0, 0.07567, -0.0552] },
+        {
+          "name": "Face_EyeL",
+          "parent": 5,
+          "position": [0.04766, 0.08397, 0.09764]
+        },
+        {
+          "name": "Face_EyeR",
+          "parent": 5,
+          "position": [-0.04766, 0.08397, 0.09764]
+        },
+        {
+          "name": "Face_LidL",
+          "parent": 5,
+          "position": [0.04766, 0.09617, 0.09764]
+        },
+        {
+          "name": "Face_LidR",
+          "parent": 5,
+          "position": [-0.04766, 0.09617, 0.09764]
+        },
+        {
+          "name": "Face_BrowL",
+          "parent": 5,
+          "position": [0.04766, 0.11038, 0.09764]
+        },
+        {
+          "name": "Face_BrowR",
+          "parent": 5,
+          "position": [-0.04766, 0.11038, 0.09764]
+        },
+        {
+          "name": "Face_MouthL",
+          "parent": 22,
+          "position": [0.01677, -0.07239, 0.15285]
+        },
+        {
+          "name": "Face_MouthR",
+          "parent": 22,
+          "position": [-0.01677, -0.07239, 0.15285]
+        }
+      ],
+      "height": 1.698
+    },
+    "child": {
+      "bones": [
+        { "name": "Hips", "parent": -1, "position": [0, 0.5405, 0] },
+        { "name": "Spine", "parent": 0, "position": [0, 0.06775, 0] },
+        { "name": "Spine1", "parent": 1, "position": [0, 0.0879, 0] },
+        { "name": "Spine2", "parent": 2, "position": [0, 0.09995, 0] },
+        { "name": "Neck", "parent": 3, "position": [0, 0.16591, 0] },
+        { "name": "Head", "parent": 4, "position": [0, 0.06775, 0] },
+        {
+          "name": "LeftShoulder",
+          "parent": 3,
+          "position": [0.03387, 0.07791, 0]
+        },
+        { "name": "LeftArm", "parent": 6, "position": [0.11026, 0, 0] },
+        { "name": "LeftForeArm", "parent": 7, "position": [0.17275, 0, 0] },
+        { "name": "LeftHand", "parent": 8, "position": [0.11016, 0, 0] },
+        {
+          "name": "RightShoulder",
+          "parent": 3,
+          "position": [-0.03387, 0.07791, 0]
+        },
+        { "name": "RightArm", "parent": 10, "position": [-0.11026, 0, 0] },
+        { "name": "RightForeArm", "parent": 11, "position": [-0.17275, 0, 0] },
+        { "name": "RightHand", "parent": 12, "position": [-0.11016, 0, 0] },
+        {
+          "name": "LeftUpLeg",
+          "parent": 0,
+          "position": [0.07046, -0.03387, 0]
+        },
+        { "name": "LeftLeg", "parent": 14, "position": [0, -0.29131, 0] },
+        { "name": "LeftFoot", "parent": 15, "position": [0, -0.15434, 0] },
+        {
+          "name": "LeftToeBase",
+          "parent": 16,
+          "position": [0, -0.01016, 0.06775]
+        },
+        {
+          "name": "RightUpLeg",
+          "parent": 0,
+          "position": [-0.07046, -0.03387, 0]
+        },
+        { "name": "RightLeg", "parent": 18, "position": [0, -0.29131, 0] },
+        { "name": "RightFoot", "parent": 19, "position": [0, -0.15434, 0] },
+        {
+          "name": "RightToeBase",
+          "parent": 20,
+          "position": [0, -0.01016, 0.06775]
+        },
+        { "name": "Face_Jaw", "parent": 5, "position": [0, 0.03511, -0.04616] },
+        {
+          "name": "Face_EyeL",
+          "parent": 5,
+          "position": [0.04239, 0.04204, 0.08164]
+        },
+        {
+          "name": "Face_EyeR",
+          "parent": 5,
+          "position": [-0.04239, 0.04204, 0.08164]
+        },
+        {
+          "name": "Face_LidL",
+          "parent": 5,
+          "position": [0.04239, 0.05225, 0.08164]
+        },
+        {
+          "name": "Face_LidR",
+          "parent": 5,
+          "position": [-0.04239, 0.05225, 0.08164]
+        },
+        {
+          "name": "Face_BrowL",
+          "parent": 5,
+          "position": [0.04239, 0.06413, 0.08164]
+        },
+        {
+          "name": "Face_BrowR",
+          "parent": 5,
+          "position": [-0.04239, 0.06413, 0.08164]
+        },
+        {
+          "name": "Face_MouthL",
+          "parent": 22,
+          "position": [0.01492, -0.06053, 0.1278]
+        },
+        {
+          "name": "Face_MouthR",
+          "parent": 22,
+          "position": [-0.01492, -0.06053, 0.1278]
+        }
+      ],
+      "height": 1.15
+    }
+  },
+  "items": {
+    "cropped-hair": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "side-part": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "buzz": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "bob": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "bun": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "ponytail": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "long-hair": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "afro": {
+      "slot": "hair",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "glasses": {
+      "slot": "eyes",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "aviators": {
+      "slot": "eyes",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "cateyes": {
+      "slot": "eyes",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "monocle": {
+      "slot": "eyes",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "full-beard": {
+      "slot": "face",
+      "covers": 0,
+      "fits": ["adult"],
+      "alt": false
+    },
+    "moustache": {
+      "slot": "face",
+      "covers": 0,
+      "fits": ["adult"],
+      "alt": false
+    },
+    "goatee": { "slot": "face", "covers": 0, "fits": ["adult"], "alt": false },
+    "stubble": { "slot": "face", "covers": 0, "fits": ["adult"], "alt": false },
+    "freckles": {
+      "slot": "face",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "blush": {
+      "slot": "face",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "beanie": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "cap": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "flat-cap": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "felt-hat": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "wide-brim": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "top-hat": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "toque": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "pirate-hat": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "bonnet": {
+      "slot": "hat",
+      "covers": 1,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "headscarf": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "headwrap": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "headset": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "t-shirt": {
+      "slot": "top",
+      "covers": 192,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "shirt": {
+      "slot": "top",
+      "covers": 192,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "workshirt": {
+      "slot": "top",
+      "covers": 64,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "tunic": {
+      "slot": "top",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "gown": {
+      "slot": "top",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "jumpsuit": {
+      "slot": "top",
+      "covers": -2147483432,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "jumper": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "hoodie": {
+      "slot": "coat",
+      "covers": -2147483408,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "coat": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "long-coat": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "frock-coat": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "dress-coat": {
+      "slot": "coat",
+      "covers": 32,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "tailcoat": {
+      "slot": "coat",
+      "covers": 32,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "waistcoat": {
+      "slot": "coat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "shell-jacket": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "robe": {
+      "slot": "coat",
+      "covers": -2147483616,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "apron": {
+      "slot": "coat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "long-skirt": {
+      "slot": "coat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "pants": {
+      "slot": "bottom",
+      "covers": 152,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "shorts": {
+      "slot": "bottom",
+      "covers": 16,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "pleated-skirt": {
+      "slot": "bottom",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "dungarees": {
+      "slot": "bottom",
+      "covers": 152,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "sneakers": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "ankle-boots": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "tall-boots": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "work-boots": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "chelsea-boots": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "low-shoes": {
+      "slot": "feet",
+      "covers": 2,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "slides": {
+      "slot": "feet",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "work-gloves": {
+      "slot": "hands",
+      "covers": -2147483648,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "wristwatch": {
+      "slot": "hands",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "bangles": {
+      "slot": "hands",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "belt": {
+      "slot": "belt",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "sash": {
+      "slot": "belt",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "backpack": {
+      "slot": "back",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "pack": {
+      "slot": "back",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "shoulder-bag": {
+      "slot": "back",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "tote-bag": {
+      "slot": "back",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "skis": {
+      "slot": "back",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "scarf": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "mantle": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "stole": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "pearls": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "lanyard": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "hoop-earrings": {
+      "slot": "neck",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": true
+    },
+    "santa-hat": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "earmuffs": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    },
+    "antlers": {
+      "slot": "hat",
+      "covers": 0,
+      "fits": ["adult", "adult-fem", "child"],
+      "alt": false
+    }
+  }
+}
