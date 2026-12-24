@@ -56,6 +56,57 @@ describe("eligibility policy", () => {
     expect(policy.check(email).eligible).toBe(false);
   });
 
+  describe("allowlist-exempt domains", () => {
+    const open = createEligibilityPolicy({
+      allowedDomains: ["college.edu", "other.org"],
+      allowlist: ["listed@other.org"],
+      allowlistExemptDomains: ["College.edu"],
+    });
+
+    it("admits any address on an exempt domain without an allowlist entry", () => {
+      expect(open.check("anyone@college.edu")).toEqual({ eligible: true });
+      expect(open.check(" NEW.Student@COLLEGE.EDU ")).toEqual({
+        eligible: true,
+      });
+    });
+
+    it("still needs the allowlist on every other allowed domain", () => {
+      expect(open.check("listed@other.org")).toEqual({ eligible: true });
+      expect(open.check("unlisted@other.org")).toEqual({
+        eligible: false,
+        reason: "not_on_allowlist",
+      });
+    });
+
+    it.each([
+      "x@sub.college.edu",
+      "x@college.edu.example.com",
+      "x@evilcollege.edu",
+      "x@gmail.com",
+      "college.edu",
+      "@college.edu",
+    ])("does not widen to look-alike %s", (email) => {
+      expect(open.check(email).eligible).toBe(false);
+    });
+
+    it("exempts nothing by default, and never a domain that is not allowed", () => {
+      const none = createEligibilityPolicy({
+        allowedDomains: ["college.edu"],
+        allowlist: [],
+      });
+      expect(none.check("anyone@college.edu").eligible).toBe(false);
+      const notAllowed = createEligibilityPolicy({
+        allowedDomains: ["college.edu"],
+        allowlist: [],
+        allowlistExemptDomains: ["other.org"],
+      });
+      expect(notAllowed.check("anyone@other.org")).toEqual({
+        eligible: false,
+        reason: "domain_not_allowed",
+      });
+    });
+  });
+
   describe("exact-address domain exception", () => {
     const withException = createEligibilityPolicy({
       allowedDomains: ["college.edu"],

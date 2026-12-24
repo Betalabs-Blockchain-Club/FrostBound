@@ -52,11 +52,20 @@ export function createEligibilityPolicy(options: {
   allowlist: readonly string[];
   /** Exact addresses that may skip the domain test (still need the allowlist). */
   domainExceptions?: readonly string[];
+  /**
+   * Domains whose verified addresses need no allowlist entry. Exact match only
+   * ("college.edu" never admits "sub.college.edu"), and the domain must also be
+   * in `allowedDomains`. Empty by default: every domain needs the allowlist.
+   */
+  allowlistExemptDomains?: readonly string[];
 }): EligibilityPolicy {
   const domains = new Set(
     options.allowedDomains.map((domain) => normalizeEmail(domain)),
   );
   const allowlist = new Set(options.allowlist.map(normalizeEmail));
+  const exemptDomains = new Set(
+    (options.allowlistExemptDomains ?? []).map(normalizeEmail),
+  );
   const exceptions = new Set(
     (options.domainExceptions ?? []).map(normalizeEmail),
   );
@@ -70,6 +79,7 @@ export function createEligibilityPolicy(options: {
       if (!domain) return { eligible: false, reason: "domain_not_allowed" };
       if (!domains.has(domain) && !exceptions.has(normalized))
         return { eligible: false, reason: "domain_not_allowed" };
+      if (exemptDomains.has(domain)) return { eligible: true };
       if (!allowlist.has(normalized))
         return { eligible: false, reason: "not_on_allowlist" };
       return { eligible: true };

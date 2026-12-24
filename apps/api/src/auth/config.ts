@@ -29,6 +29,21 @@ export function loadAuthServiceFromEnv(
   const allowlistPath = env.AUTH_ALLOWLIST_PATH?.trim();
   // Optional: exact addresses (for example one test Gmail account) that may skip
   // the domain test. They still have to be on the allowlist file.
+  // Optional: domains whose verified addresses need no allowlist entry (the
+  // domain must also be in AUTH_ALLOWED_EMAIL_DOMAINS). Exact names only.
+  const allowlistExemptDomains = (env.AUTH_ALLOWLIST_EXEMPT_DOMAINS ?? "")
+    .split(",")
+    .map((domain) => domain.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    allowlistExemptDomains.length > 5 ||
+    allowlistExemptDomains.some(
+      (domain) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain),
+    )
+  )
+    throw new AuthConfigError(
+      "AUTH_ALLOWLIST_EXEMPT_DOMAINS must be at most 5 exact domain names",
+    );
   const domainExceptions = (env.AUTH_DOMAIN_EXCEPTION_EMAILS ?? "")
     .split(",")
     .map((email) => email.trim().toLowerCase())
@@ -82,6 +97,7 @@ export function loadAuthServiceFromEnv(
       allowedDomains: domains,
       allowlist: parseAllowlist(text),
       domainExceptions,
+      allowlistExemptDomains,
     });
   let allowlistText: string;
   try {

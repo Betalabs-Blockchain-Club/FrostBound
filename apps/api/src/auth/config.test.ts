@@ -103,3 +103,49 @@ describe("AUTH_DOMAIN_EXCEPTION_EMAILS", () => {
     );
   });
 });
+
+describe("AUTH_ALLOWLIST_EXEMPT_DOMAINS", () => {
+  const base = {
+    AUTH_FIREBASE_PROJECT_ID: "project",
+    AUTH_ALLOWED_EMAIL_DOMAINS: "iiitkottayam.ac.in,gmail.com",
+    AUTH_ALLOWLIST_PATH: "list.txt",
+  };
+  const list = "tester@gmail.com\n";
+  const load = (extra: Record<string, string>) =>
+    loadAuthServiceFromEnv({ ...base, ...extra }, () => list)!;
+
+  it("lets every college address in, and nobody else, without an allowlist entry", () => {
+    const { eligibility } = load({
+      AUTH_ALLOWLIST_EXEMPT_DOMAINS: " IIITKottayam.ac.in ",
+    });
+    expect(eligibility.check("anyone.new@iiitkottayam.ac.in")).toEqual({
+      eligible: true,
+    });
+    expect(eligibility.check("Student@IIITKottayam.AC.IN")).toEqual({
+      eligible: true,
+    });
+    expect(eligibility.check("stranger@gmail.com")).toEqual({
+      eligible: false,
+      reason: "not_on_allowlist",
+    });
+    expect(eligibility.check("tester@gmail.com")).toEqual({ eligible: true });
+    expect(eligibility.check("x@sub.iiitkottayam.ac.in").eligible).toBe(false);
+  });
+
+  it("changes nothing when it is unset", () => {
+    const { eligibility } = load({});
+    expect(eligibility.check("anyone@iiitkottayam.ac.in")).toEqual({
+      eligible: false,
+      reason: "not_on_allowlist",
+    });
+  });
+
+  it.each(["*.ac.in", "iiitkottayam", "a@b.com", ".ac.in", "a b.com"])(
+    "refuses to start with the malformed value %s",
+    (value) => {
+      expect(() => load({ AUTH_ALLOWLIST_EXEMPT_DOMAINS: value })).toThrow(
+        /AUTH_ALLOWLIST_EXEMPT_DOMAINS/,
+      );
+    },
+  );
+});
