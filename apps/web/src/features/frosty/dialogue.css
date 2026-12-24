@@ -416,8 +416,10 @@
   text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
 }
 
-/* Illustrated: Frosty large beside the message. */
-@media (min-width: 761px) {
+/* Illustrated: Frosty beside the message, on wide screens and on every
+   landscape phone (stacked, the mascot would use up the little height). */
+@media (min-width: 761px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-fd--illustrated .fb-fd__text {
     display: grid;
     column-gap: 1.6rem;
@@ -585,15 +587,76 @@
     height: 100%;
   }
 
-  /* Every card: a short screen cannot spare the desktop's padding, and the
-     mascot (up to 14rem tall) is scaled by height, not width. */
+  /* One frame, scaled apart from the content. The rods shrink on a short
+     screen and the card's padding is exactly their height, so the ornaments
+     never sit on the text or the buttons. The card uses the whole safe width
+     and height; the text column scrolls only if it truly must. */
+  .fb-fd {
+    --fd-rod: 0.8rem;
+    --fd-rod-gap: 0.15rem;
+    --fd-frame: calc(var(--fd-rod) + var(--fd-rod-gap) + 0.2rem);
+    --fd-width: min(
+      calc(
+        100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - 2rem
+      ),
+      62rem
+    );
+    --fd-pad-x: clamp(1.2rem, 4vw, 2.2rem);
+    --fd-pb: 0.4rem;
+    top: var(--fb-fd-top, calc(var(--fb-hud-clear, 4.25rem) + 0.25rem));
+    bottom: var(--fb-fd-bottom, max(0.5rem, env(safe-area-inset-bottom)));
+  }
+
   .fb-fd .fb-fd__sheet {
-    padding-block: 0.6rem;
+    height: 100%;
+    padding-block: var(--fd-frame);
+  }
+
+  .fb-fd .fb-fd__sheet::before,
+  .fb-fd .fb-fd__sheet::after {
+    right: -0.5rem;
+    left: -0.5rem;
+    height: var(--fd-rod);
+  }
+
+  .fb-fd .fb-fd__sheet::before {
+    top: var(--fd-rod-gap);
+  }
+
+  .fb-fd .fb-fd__sheet::after {
+    bottom: var(--fd-rod-gap);
   }
 
   .fb-fd .fb-fd__text {
-    padding-top: 1.5rem;
-    padding-bottom: 0.9rem;
+    padding-top: 0.3rem;
+    padding-bottom: var(--fd-pb);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fb-fd .fb-fd__body {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .fb-fd .fb-fd__curl {
+    display: none;
+  }
+
+  /* Rows size to their content (not 1fr), so the message never runs into the
+     suggestions below it; the column scrolls if all of it truly cannot fit. */
+  .fb-fd--illustrated .fb-fd__text {
+    grid-template-rows: auto auto auto auto;
+    align-content: start;
+    row-gap: 0.25rem;
+  }
+
+  .fb-fd .fb-fd__rule {
+    margin-block: 0.1rem;
+  }
+
+  .fb-fd .fb-fd__flourish {
+    width: 1.6rem;
   }
 
   .fb-fd--illustrated .fb-fd__portrait {
@@ -612,26 +675,6 @@
   .fb-fd .fb-fd__body {
     font-size: 0.95rem;
     line-height: 1.35;
-  }
-
-  /* Trim the fixed parts (heading block and action row) so the text body
-     keeps some height of its own at 390px. */
-  .fb-fd--instructional .fb-fd__text {
-    padding-top: 1.5rem;
-    padding-bottom: 0.9rem;
-  }
-
-  /* The whole card scrolls as one column: the body keeps its natural height
-     (it would otherwise shrink to nothing between the heading and the
-     actions) and nothing spills past the card. */
-  .fb-fd--instructional .fb-fd__text {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .fb-fd--instructional .fb-fd__body {
-    flex: 0 0 auto;
-    overflow: visible;
   }
 
   .fb-fd--instructional .fb-fd__rule {

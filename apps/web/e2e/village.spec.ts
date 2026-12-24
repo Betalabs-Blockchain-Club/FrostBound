@@ -5946,6 +5946,38 @@ async function uiProblems(page: Page): Promise<string[]> {
       problems.push(
         `HUD controls differ in height (${[...new Set(hudHeights)].join(", ")})`,
       );
+    for (const card of document.querySelectorAll(".fb-fd")) {
+      const sheet = card.querySelector(".fb-fd__sheet");
+      const text = card.querySelector(".fb-fd__text");
+      if (!sheet || !text || !shown(card)) continue;
+      const rod = (which: "::before" | "::after") => {
+        const style = getComputedStyle(sheet, which);
+        return (
+          parseFloat(style.height) +
+          parseFloat(which === "::before" ? style.top : style.bottom)
+        );
+      };
+      const s = rect(sheet);
+      const x = rect(text);
+      if (x.top < s.top + rod("::before") - 1)
+        problems.push("a dialogue's content sits under its top rod");
+      if (x.bottom > s.bottom - rod("::after") + 1)
+        problems.push("a dialogue's content sits under its bottom rod");
+      if (text.scrollWidth > text.clientWidth + 1)
+        problems.push("a dialogue scrolls sideways");
+    }
+    const tools = document.querySelector(".fb-3d-hud__tools");
+    const banner = document.querySelector(".fb-banner");
+    if (tools && shown(tools)) {
+      const t = rect(tools);
+      const right = W - t.right;
+      if (right < 2 || right > 14)
+        problems.push(
+          `HUD tools are ${Math.round(right)}px from the right edge`,
+        );
+      if (banner && shown(banner) && t.top - rect(banner).bottom > 10)
+        problems.push("HUD tools sit too far below the banner");
+    }
     const stage = document.querySelector(".fb-progress");
     if (stage && shown(stage) && rect(stage).height > H * 0.3)
       problems.push(

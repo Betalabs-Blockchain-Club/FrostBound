@@ -260,3 +260,12 @@
     animation: none !important;
   }
 }
+
+/* With a panel open Frosty is one compact row between the HUD and the sheet.
+   The HUD sits closer to the top edge on a short landscape phone, so he is
+   lifted a little to leave its controls clear. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-3d-world[data-surface-open] .fb-frosty-launcher {
+    bottom: calc(var(--fb-sheet-height, 72%) + 1.25rem);
+  }
+}

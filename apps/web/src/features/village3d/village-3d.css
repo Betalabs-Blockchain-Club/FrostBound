@@ -1564,6 +1564,15 @@
   /* The Inventory sheet is as tall as its contents, up to the usual 72%. At
      390px that cap leaves little, so trim its chrome: one or two items then
      leave no empty parchment, as on larger screens. */
+  /* The HUD hugs the top and the right edge, but never goes under the
+     browser's or the system's own UI (notch, status bar, gesture area). */
+  .fb-3d-hud--top {
+    padding: max(0.25rem, env(safe-area-inset-top))
+      max(0.25rem, env(safe-area-inset-right)) 0
+      max(0.25rem, env(safe-area-inset-left));
+    row-gap: 0.25rem;
+  }
+
   /* One size for every HUD control, from the screen height: pills and circles
      (music, player, help) line up and stay a comfortable touch target. */
   .fb-3d-hud__tools,
