@@ -5903,7 +5903,7 @@ async function uiProblems(page: Page): Promise<string[]> {
     const problems: string[] = [];
     const containers = [
       ...document.querySelectorAll(
-        ".fb-surface, .fb-3d-feature-nav, .fb-3d-player-menu__panel, .fb-fd, .fb-pastime__panel, [role='dialog']",
+        ".fb-surface, .fb-3d-feature-nav, .fb-3d-player-menu__panel, .fb-fd, .fb-pastime__panel, .fb-wardrobe, [role='dialog']",
       ),
     ].filter(shown);
     for (const container of containers) {
@@ -5977,6 +5977,23 @@ async function uiProblems(page: Page): Promise<string[]> {
         );
       if (banner && shown(banner) && t.top - rect(banner).bottom > 10)
         problems.push("HUD tools sit too far below the banner");
+    }
+    for (const room of document.querySelectorAll(".fb-wardrobe")) {
+      if (!shown(room)) continue;
+      const frame = rect(room);
+      for (const child of room.querySelectorAll("*")) {
+        const box = rect(child);
+        if (
+          box.width > 0 &&
+          !child.closest(".fb-wardrobe__body, .fb-wardrobe__tabs") &&
+          (box.right > frame.right + 1 || box.left < frame.left - 1)
+        ) {
+          problems.push(
+            `the dressing room: ${name(child)} spills out sideways`,
+          );
+          break;
+        }
+      }
     }
     const stage = document.querySelector(".fb-progress");
     if (stage && shown(stage) && rect(stage).height > H * 0.3)

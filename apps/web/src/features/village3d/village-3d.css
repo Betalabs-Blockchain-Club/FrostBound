@@ -1573,11 +1573,34 @@
     row-gap: 0.25rem;
   }
 
+  /* One scale for the whole interface on a short landscape phone. Everything
+     is sized in rem, so lowering the root size shrinks popups, titles, boxes,
+     buttons and icons together and keeps their proportions (about 14px at
+     390px tall, 12.5px at the smallest phones, never below). */
+  :root {
+    font-size: clamp(12.5px, 3.55dvh, 14px);
+  }
+
+  /* The scale shrinks things, never below a thumb: every tappable thing in a
+     popup keeps at least 32 CSS px, whatever the root size. */
+  :is(
+      .fb-surface,
+      .fb-fd,
+      .fb-3d-feature-nav,
+      .fb-3d-player-menu__panel,
+      .fb-music__panel,
+      .fb-wardrobe
+    )
+    :is(button, summary, [role="button"]) {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
   /* One size for every HUD control, from the screen height: pills and circles
      (music, player, help) line up and stay a comfortable touch target. */
   .fb-3d-hud__tools,
   .fb-3d-help {
-    --fb-hud-control: clamp(2.25rem, 10dvh, 2.5rem);
+    --fb-hud-control: clamp(2.6rem, 10dvh, 2.85rem);
   }
 
   .fb-3d-account-summary > span,

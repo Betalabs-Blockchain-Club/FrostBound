@@ -266,6 +266,7 @@
    lifted a little to leave its controls clear. */
 @media (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-3d-world[data-surface-open] .fb-frosty-launcher {
-    bottom: calc(var(--fb-sheet-height, 72%) + 1.25rem);
+    /* Pixels, not rem: this clearance must not shrink with the root scale. */
+    bottom: calc(var(--fb-sheet-height, 72%) + 30px);
   }
 }

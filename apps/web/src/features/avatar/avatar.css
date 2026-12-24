@@ -192,3 +192,50 @@ body:has(.fb-wardrobe)
   :is(.fb-stage-switcher, .fb-3d-help, [class*="hotspot"], [class*="frosty"]) {
   display: none !important;
 }
+
+/* The dressing room on a short landscape phone: a narrow side panel inside
+   the safe area, its list scrolling on its own and its tabs in one row. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-wardrobe {
+    top: calc(var(--fb-hud-clear, 4rem) + 0.25rem);
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    left: auto;
+    width: min(21rem, 48dvw);
+    gap: 0.35rem;
+    padding: 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--fb-radius-lg);
+  }
+
+  .fb-wardrobe > * {
+    min-width: 0;
+  }
+
+  /* One scrolling row of tabs: stacked in rows they used the whole panel and
+     left the clothes list no height. */
+  .fb-wardrobe__tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .fb-wardrobe__tabs > * {
+    flex: none;
+  }
+
+  /* The panel scrolls as one column and the clothes list keeps a real height,
+     instead of being squeezed to nothing between the fixed parts. */
+  .fb-wardrobe__body {
+    min-height: 8rem;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .fb-wardrobe__footer {
+    flex: none;
+  }
+}
