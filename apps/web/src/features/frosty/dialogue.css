@@ -583,7 +583,35 @@
 @media (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-fd--instructional .fb-fd__sheet {
     height: 100%;
+  }
+
+  /* Every card: a short screen cannot spare the desktop's padding, and the
+     mascot (up to 14rem tall) is scaled by height, not width. */
+  .fb-fd .fb-fd__sheet {
     padding-block: 0.6rem;
+  }
+
+  .fb-fd .fb-fd__text {
+    padding-top: 1.5rem;
+    padding-bottom: 0.9rem;
+  }
+
+  .fb-fd--illustrated .fb-fd__portrait {
+    height: clamp(4.5rem, 24vh, 7rem);
+  }
+
+  .fb-fd .fb-fd__eyebrow {
+    font-size: 0.7rem;
+  }
+
+  .fb-fd .fb-fd__title {
+    font-size: 1.15rem;
+    line-height: 1.15;
+  }
+
+  .fb-fd .fb-fd__body {
+    font-size: 0.95rem;
+    line-height: 1.35;
   }
 
   /* Trim the fixed parts (heading block and action row) so the text body

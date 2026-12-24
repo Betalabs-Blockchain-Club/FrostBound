@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPhoneNow } from "../village3d/mobileLayout.js";
 import type {
   DailyQuest,
   DailyQuestBoard,
@@ -175,7 +176,8 @@ export function QuestBoard({
   const root = useRef<HTMLElement>(null);
   const { open, toggle } = useExclusivePanel("quests", {
     ref: root,
-    defaultOpen: typeof window !== "undefined" && window.innerWidth > 760,
+    defaultOpen:
+      typeof window !== "undefined" && window.innerWidth > 760 && !isPhoneNow(),
     keepOpen: Boolean(playing),
   });
 

@@ -4307,12 +4307,23 @@ async function readDecor(page: Page): Promise<DecorReading> {
   return page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>(
       ".fb-3d-world canvas",
-    )!;
+    );
     const perf = (
       window as unknown as {
         __fbPerf?: () => { calls: number; triangles: number };
       }
     ).__fbPerf?.();
+    // The scene remounts when the stage changes, so the canvas can be briefly
+    // absent. Answer "not ready yet", exactly as for an unset attribute, so a
+    // poll over this reading retries instead of throwing.
+    if (!canvas)
+      return {
+        progress: Number.NaN,
+        total: Number.NaN,
+        counts: {},
+        calls: perf?.calls ?? 0,
+        triangles: perf?.triangles ?? 0,
+      };
     return {
       progress: Number(canvas.dataset.decorProgress),
       total: Number(canvas.dataset.decor),
@@ -5853,4 +5864,159 @@ test.describe("tablets and desktops are unaffected", () => {
     await expect.poll(async () => (await walking(page)).forward).toBe(0);
     await context.close();
   });
+});
+
+// ---- Landscape phones: every menu and panel fits and stays reachable -------
+
+const PHONE_SIZES = [
+  { width: 667, height: 375 },
+  { width: 844, height: 390 },
+  { width: 932, height: 430 },
+] as const;
+
+/** What is wrong with the screen right now (empty when nothing is). */
+async function uiProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return (
+        box.width > 2 &&
+        box.height > 2 &&
+        element.checkVisibility({
+          visibilityProperty: true,
+          opacityProperty: true,
+        })
+      );
+    };
+    const rect = (element: Element) => element.getBoundingClientRect();
+    const name = (element: Element) =>
+      `${element.tagName.toLowerCase()}.${String((element as HTMLElement).className).split(" ")[0] ?? ""}`;
+    const inside = (b: DOMRect) =>
+      b.left >= -1 && b.top >= -1 && b.right <= W + 1 && b.bottom <= H + 1;
+    const hit = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right - 1 &&
+      a.right > b.left + 1 &&
+      a.top < b.bottom - 1 &&
+      a.bottom > b.top + 1;
+    const problems: string[] = [];
+    const containers = [
+      ...document.querySelectorAll(
+        ".fb-surface, .fb-3d-feature-nav, .fb-3d-player-menu__panel, .fb-fd, .fb-pastime__panel, [role='dialog']",
+      ),
+    ].filter(shown);
+    for (const container of containers) {
+      const box = rect(container);
+      if (!inside(box))
+        problems.push(
+          `${name(container)} outside the screen [${[box.left, box.top, box.right, box.bottom].map(Math.round)}]`,
+        );
+    }
+    for (const close of document.querySelectorAll(
+      ".fb-surface__close, [aria-label^='Close']",
+    ))
+      if (shown(close) && !inside(rect(close)))
+        problems.push(`${name(close)} (close) is off the screen`);
+    const small = [
+      ...document.querySelectorAll("button, summary, [role='button']"),
+    ].filter(
+      (element) =>
+        shown(element) &&
+        inside(rect(element)) &&
+        Math.min(rect(element).width, rect(element).height) < 30,
+    );
+    for (const element of small.slice(0, 4))
+      problems.push(
+        `${name(element)} is only ${Math.round(rect(element).width)}x${Math.round(rect(element).height)}`,
+      );
+    if (document.documentElement.scrollWidth > W + 1)
+      problems.push("the page scrolls sideways");
+    const world = document.querySelector<HTMLElement>(".fb-3d-world");
+    if (world && world.scrollTop > 0) problems.push("the world is scrolled");
+    const keepClear: [string, Element | null][] = [
+      ["joystick", document.querySelector(".fb-3d-joystick")],
+      ["Frosty launcher", document.querySelector(".fb-frosty-launcher")],
+      ["HUD tools", document.querySelector(".fb-3d-hud__tools")],
+    ];
+    for (const container of containers) {
+      const hangsFromTools = container.matches(
+        ".fb-3d-feature-nav, .fb-3d-player-menu__panel",
+      );
+      for (const [label, other] of keepClear)
+        if (
+          !(hangsFromTools && label === "HUD tools") &&
+          other &&
+          shown(other) &&
+          !container.contains(other) &&
+          hit(rect(container), rect(other))
+        )
+          problems.push(`${name(container)} covers the ${label}`);
+    }
+    return [...new Set(problems)];
+  });
+}
+
+async function phoneShot(page: Page, size: string, name: string) {
+  const dir = process.env.MOBILE_UI_SHOTS;
+  if (dir)
+    await page.screenshot({
+      path: `${dir}/${size}/${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`,
+    });
+}
+
+test.describe("landscape phones: menus and panels", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  for (const size of PHONE_SIZES) {
+    test(`${size.width} x ${size.height}: the guide, every place, the account menu and Frosty fit`, async ({
+      page,
+    }) => {
+      test.setTimeout(900_000);
+      const label = `${size.width}x${size.height}`;
+      const found: string[] = [];
+      const check = async (what: string) => {
+        await phoneShot(page, label, what);
+        for (const problem of await uiProblems(page))
+          found.push(`${what}: ${problem}`);
+      };
+      const open = async () => {
+        await page.setViewportSize(size);
+        await enterVillage(page);
+        await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+      };
+
+      await open();
+      await check("village");
+      await page.getByText("Village guide").click();
+      await expect(page.locator(".fb-3d-feature-nav")).toBeVisible();
+      await check("village-guide-menu");
+      const places = await page
+        .locator(".fb-3d-feature-nav button")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => (button.textContent ?? "").trim()),
+        );
+      expect(places.length).toBeGreaterThanOrEqual(21);
+
+      await page.keyboard.press("Escape");
+      await page.locator(".fb-3d-player-menu > summary").click();
+      await check("account-menu");
+
+      await open();
+      await page.locator(".fb-frosty-launcher").click();
+      await page.waitForTimeout(700);
+      await check("frosty-chat");
+
+      for (const [index, place] of places.entries()) {
+        await open();
+        await page.getByText("Village guide").click();
+        await page
+          .locator(".fb-3d-feature-nav button")
+          .nth(index)
+          .click({ timeout: 20_000 });
+        await page.waitForTimeout(1600);
+        await check(`place-${index + 1}-${place}`);
+      }
+      expect(found, `${label}\n${found.join("\n")}`).toEqual([]);
+    });
+  }
 });

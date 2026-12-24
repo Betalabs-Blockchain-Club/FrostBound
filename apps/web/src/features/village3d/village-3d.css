@@ -1544,13 +1544,24 @@
   }
 }
 
-/* A landscape phone is short: keep the open menus clear of Frosty's launcher
-   at the bottom right and the joystick at the bottom left. The banner stays
+/* A landscape phone is short: an open menu may use all the room below the
+   HUD (Frosty steps aside while one is open). The banner stays
    centred on its own row with the controls beneath, as at every narrow width. */
 @media (hover: none) and (pointer: coarse) and (max-height: 500px) {
   /* The Inventory sheet is as tall as its contents, up to the usual 72%. At
      390px that cap leaves little, so trim its chrome: one or two items then
      leave no empty parchment, as on larger screens. */
+  /* Frosty steps aside while a HUD menu is open (he would sit on top of it),
+     and the joystick while a card or panel is open (it cannot be used then). */
+  .fb-3d-world:has(.fb-3d-hud--top details[open]) .fb-frosty-launcher {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .fb-3d-world:has(.fb-fd, .fb-surface) .fb-3d-joystick {
+    visibility: hidden;
+  }
+
   .fb-surface.fb-surface--chest .fb-surface__header {
     padding-block: 0.25rem;
   }
@@ -1578,9 +1589,6 @@
 
   .fb-3d-feature-nav,
   .fb-3d-player-menu__panel {
-    max-height: calc(
-      100dvh - var(--fb-hud-clear) - var(--fb-frosty-reserve, 5.5rem) -
-        var(--fb-space-2)
-    );
+    max-height: calc(100dvh - var(--fb-hud-clear) - var(--fb-space-2));
   }
 }
