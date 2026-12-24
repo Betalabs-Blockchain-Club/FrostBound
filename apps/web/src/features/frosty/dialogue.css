@@ -643,6 +643,19 @@
     display: none;
   }
 
+  /* Suggestions and buttons wrap and stay small, so extra options flow onto
+     another row (the column scrolls) instead of running off the card. */
+  .fb-fd .fb-fd__secondary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.5rem;
+  }
+
+  .fb-fd .fb-fd__button {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
   /* Rows size to their content (not 1fr), so the message never runs into the
      suggestions below it; the column scrolls if all of it truly cannot fit. */
   .fb-fd--illustrated .fb-fd__text {

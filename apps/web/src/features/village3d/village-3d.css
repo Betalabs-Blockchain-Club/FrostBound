@@ -896,8 +896,8 @@
   bottom: calc(max(var(--fb-hud-edge), env(safe-area-inset-bottom)) + 3.25rem);
   left: max(var(--fb-space-3), env(safe-area-inset-left));
   display: grid;
-  width: 5.5rem;
-  height: 5.5rem;
+  width: clamp(6rem, 24dvh, 7rem);
+  height: clamp(6rem, 24dvh, 7rem);
   padding: 0;
   place-items: center;
   border: 1px solid rgb(200 150 79 / 0.55);
@@ -1644,14 +1644,34 @@
     padding-bottom: calc(var(--fb-space-2) + 0.25rem);
   }
 
+  /* The village guide lists every place in three columns, so all of them show
+     at once instead of a tall column that runs off the screen. */
+  .fb-3d-feature-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(
+      36rem,
+      calc(
+        100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem
+      )
+    );
+    min-width: 0;
+  }
+
+  .fb-3d-feature-nav button {
+    padding-inline: 0.4rem;
+    font-size: 0.78rem;
+    line-height: 1.15;
+  }
+
   /* Frosty steps aside while a HUD menu is open (he would sit on top of it),
-     and the joystick while a card or panel is open (it cannot be used then). */
+     and the joystick while a card, panel or HUD menu is open (it cannot be used then). */
   .fb-3d-world:has(.fb-3d-hud--top details[open]) .fb-frosty-launcher {
     opacity: 0;
     pointer-events: none;
   }
 
-  .fb-3d-world:has(.fb-fd, .fb-surface) .fb-3d-joystick {
+  .fb-3d-world:has(.fb-fd, .fb-surface, .fb-3d-hud--top details[open])
+    .fb-3d-joystick {
     visibility: hidden;
   }
 
