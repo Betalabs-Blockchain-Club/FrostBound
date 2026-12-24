@@ -255,3 +255,18 @@ body:has(.fb-pastime) .fb-stage-switcher {
   top: calc(var(--fb-hud-clear, 4.25rem) + 4rem);
   min-height: 2.4rem;
 }
+
+/* A landscape phone is only about 390px tall. A panel that overflows would
+   scroll the whole world, which skews the header-clearance measurement and
+   pushes the activity bar over the banner, so the panels scroll inside. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-pastime__panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fb-pastime--skating .fb-pastime__panel {
+    top: calc(var(--fb-hud-clear, 5rem) + 3.75rem);
+    max-height: calc(100% - var(--fb-hud-clear, 5rem) - 4.5rem);
+  }
+}

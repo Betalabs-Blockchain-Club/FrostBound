@@ -575,3 +575,47 @@
 .fb-fd--banner .fb-fd__body {
   overflow: visible;
 }
+
+/* On a short landscape phone the card is pinned top and bottom but its sheet
+   only had a max-height, so the text column grew from its content and spilled
+   past the card (scrolling the whole world). A definite height lets the text
+   body scroll inside the card, as it already does elsewhere. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-fd--instructional .fb-fd__sheet {
+    height: 100%;
+    padding-block: 0.6rem;
+  }
+
+  /* Trim the fixed parts (heading block and action row) so the text body
+     keeps some height of its own at 390px. */
+  .fb-fd--instructional .fb-fd__text {
+    padding-top: 1.5rem;
+    padding-bottom: 0.9rem;
+  }
+
+  /* The whole card scrolls as one column: the body keeps its natural height
+     (it would otherwise shrink to nothing between the heading and the
+     actions) and nothing spills past the card. */
+  .fb-fd--instructional .fb-fd__text {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fb-fd--instructional .fb-fd__body {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .fb-fd--instructional .fb-fd__rule {
+    margin-block: 0.15rem;
+  }
+
+  .fb-fd--instructional .fb-fd__actions {
+    gap: 0.35rem 0.6rem;
+    padding-top: 0.25rem;
+  }
+
+  .fb-fd--instructional .fb-fd__actions button {
+    min-height: 2.25rem;
+  }
+}

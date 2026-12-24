@@ -1,3 +1,4 @@
+import { isPhoneNow } from "./mobileLayout.js";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -60,9 +61,11 @@ export function detectTier(
     memory?: number | undefined;
     cores?: number | undefined;
     saveData?: boolean | undefined;
+    /** A phone, in either orientation (a landscape phone is wider than 760). */
+    phone?: boolean | undefined;
   } = readEnvironment(),
 ): GraphicsTier {
-  if (env.saveData || env.width <= 760) return "low";
+  if (env.saveData || env.phone || env.width <= 760) return "low";
   if ((env.memory ?? 8) <= 4 || (env.cores ?? 8) <= 4) return "medium";
   return "high";
 }
@@ -78,6 +81,7 @@ function readEnvironment() {
     memory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,
     saveData: nav.connection?.saveData,
+    phone: isPhoneNow(),
   };
 }
 

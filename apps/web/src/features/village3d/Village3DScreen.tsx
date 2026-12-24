@@ -181,6 +181,14 @@ import { ExteriorSlots } from "../cottage/ExteriorSlots.js";
 import InteriorScene from "../cottage/InteriorScene.js";
 import { cottageStore } from "../cottage/store.js";
 import { appearanceStore } from "../avatar/store.js";
+import { readJoystick } from "./joystick.js";
+import {
+  isPhoneNow,
+  releaseLandscapeLock,
+  requestLandscapeLock,
+  useMobileLayout,
+} from "./mobileLayout.js";
+import { RotateDeviceOverlay } from "./RotateDeviceOverlay.js";
 
 const DressingRoom = lazy(() => import("../avatar/DressingRoom.js"));
 
@@ -386,7 +394,8 @@ function OriginalScene({
   const targetShift = useRef(new Vector3());
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const { camera, size } = useThree();
-  const mobile = size.width <= 760;
+  // A phone is mobile in landscape too, where it is wider than 760 px.
+  const mobile = size.width <= 760 || isPhoneNow();
   const { profile } = useGraphics();
   const framing = villageFraming();
   const framedDistance = useRef(framing.distance);
@@ -774,7 +783,9 @@ function FocusedSurroundings({
   onAtmosphere: AtmosphereListener;
 }) {
   const { scene } = useGLTF(polyforkAssetUrl("terrain.glb"));
-  const mobile = useThree((state) => state.size.width <= 760);
+  // A phone is mobile in landscape too, where it is wider than 760 px.
+  const narrow = useThree((state) => state.size.width <= 760);
+  const mobile = narrow || isPhoneNow();
   const { profile } = useGraphics();
   const rim = useMemo(() => {
     const tile = scene.clone(true);
@@ -1224,52 +1235,99 @@ function TouchJoystick({
 }: {
   onChange: (x: number, y: number) => void;
 }) {
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [thumb, setThumb] = useState({ x: 0, y: 0 });
+  // The one finger that owns the stick; any other touch is ignored.
+  const active = useRef<number | null>(null);
 
   const update = useCallback(
     (event: PointerEvent<HTMLButtonElement>) => {
       const rect = event.currentTarget.getBoundingClientRect();
-      const radius = Math.max(1, rect.width * 0.34);
-      const dx = event.clientX - (rect.left + rect.width / 2);
-      const dy = event.clientY - (rect.top + rect.height / 2);
-      const length = Math.hypot(dx, dy);
-      const scale = length > radius ? radius / length : 1;
-      const x = (dx * scale) / radius;
-      const y = (dy * scale) / radius;
-      setOffset({ x, y });
-      onChange(x, y);
+      // The thumb is 45% of the base, so the travel that keeps it inside is
+      // 27.5% of the base on each side of the centre.
+      const radius = Math.max(1, rect.width * 0.275);
+      const reading = readJoystick(
+        event.clientX - (rect.left + rect.width / 2),
+        event.clientY - (rect.top + rect.height / 2),
+        radius,
+      );
+      setThumb({ x: reading.thumbX * radius, y: reading.thumbY * radius });
+      onChange(reading.x, reading.y);
     },
     [onChange],
   );
 
   const stop = useCallback(() => {
-    setOffset({ x: 0, y: 0 });
+    active.current = null;
+    setThumb({ x: 0, y: 0 });
     onChange(0, 0);
   }, [onChange]);
+
+  // A finger that vanishes without a pointer-up (focus lost, tab hidden, the
+  // phone rotated, the stick removed) must not leave the player walking.
+  useEffect(() => {
+    const release = () => {
+      if (active.current !== null) stop();
+    };
+    const hidden = () => {
+      if (document.hidden) release();
+    };
+    const portrait = window.matchMedia?.("(orientation: portrait)");
+    window.addEventListener("blur", release);
+    window.addEventListener("orientationchange", release);
+    document.addEventListener("visibilitychange", hidden);
+    portrait?.addEventListener("change", release);
+    return () => {
+      window.removeEventListener("blur", release);
+      window.removeEventListener("orientationchange", release);
+      document.removeEventListener("visibilitychange", hidden);
+      portrait?.removeEventListener("change", release);
+      onChange(0, 0);
+    };
+  }, [onChange, stop]);
+
+  const own = (event: PointerEvent<HTMLButtonElement>) =>
+    event.pointerId === active.current;
 
   return (
     <button
       type="button"
       className="fb-3d-joystick"
       aria-label="Touch movement control"
+      data-active={thumb.x !== 0 || thumb.y !== 0 ? "true" : undefined}
       onPointerDown={(event) => {
+        // Never let a stick touch reach the scene or its camera controls.
         event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        event.stopPropagation();
+        if (active.current !== null) return;
+        active.current = event.pointerId;
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          active.current = null;
+          return;
+        }
         update(event);
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId))
-          update(event);
+        if (!own(event)) return;
+        event.stopPropagation();
+        update(event);
       }}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onLostPointerCapture={stop}
+      onPointerUp={(event) => {
+        if (own(event)) stop();
+      }}
+      onPointerCancel={(event) => {
+        if (own(event)) stop();
+      }}
+      onLostPointerCapture={(event) => {
+        if (own(event)) stop();
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.preventDefault()}
     >
       <span
         className="fb-3d-joystick__thumb"
-        style={{
-          transform: `translate(${offset.x * 26}px, ${offset.y * 26}px)`,
-        }}
+        style={{ transform: `translate(${thumb.x}px, ${thumb.y}px)` }}
       />
     </button>
   );
@@ -1486,6 +1544,12 @@ export function Village3DScreen({
   });
   const containerRef = useRef<HTMLElement>(null);
   const joystick = useRef({ x: 0, y: 0 });
+  // A phone held upright cannot play: the rotate overlay covers the village,
+  // input is cleared and ignored, and rendering stops until it is turned.
+  const layout = useMobileLayout();
+  const rotateBlocked = layout.phone && layout.portrait;
+  const rotateBlockedRef = useRef(false);
+  rotateBlockedRef.current = rotateBlocked;
   const nearbyLocationId = useRef(locationState.nearbyLocationId);
   nearbyLocationId.current = locationState.nearbyLocationId;
   const hotspotElements = useRef<HotspotElements>({});
@@ -1745,14 +1809,17 @@ export function Village3DScreen({
   const updateCanvasInputs = useCallback(() => {
     const canvas = containerRef.current?.querySelector("canvas");
     if (!canvas) return;
+    // Each stick direction feeds its own channel (the scene subtracts
+    // backward from forward and left from right); the keys share them.
+    const { x, y } = joystick.current;
     canvas.dataset.moveForward = String(
-      Math.max(inputRef.current.forward, -joystick.current.y),
+      Math.max(inputRef.current.forward, -y, 0),
     );
-    canvas.dataset.moveBackward = String(inputRef.current.backward);
-    canvas.dataset.moveLeft = String(inputRef.current.left);
-    canvas.dataset.moveRight = String(
-      Math.max(inputRef.current.strafe, joystick.current.x),
+    canvas.dataset.moveBackward = String(
+      Math.max(inputRef.current.backward, y, 0),
     );
+    canvas.dataset.moveLeft = String(Math.max(inputRef.current.left, -x, 0));
+    canvas.dataset.moveRight = String(Math.max(inputRef.current.strafe, x, 0));
   }, []);
 
   const openLocation = useCallback(
@@ -1781,6 +1848,7 @@ export function Village3DScreen({
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent, pressed: boolean) => {
+      if (rotateBlockedRef.current) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -1833,6 +1901,26 @@ export function Village3DScreen({
     },
     [updateCanvasInputs],
   );
+
+  // Turning to portrait on a phone drops every held direction at once.
+  useEffect(() => {
+    if (!rotateBlocked) return;
+    inputRef.current = { forward: 0, strafe: 0, backward: 0, left: 0 };
+    joystick.current = { x: 0, y: 0 };
+    updateCanvasInputs();
+  }, [rotateBlocked, updateCanvasInputs]);
+
+  // Landscape is requested on the first touch (browsers require a gesture) and
+  // released on the way out. Refusals are normal: the overlay covers them.
+  useEffect(() => {
+    if (!layout.phone) return;
+    const ask = () => void requestLandscapeLock();
+    window.addEventListener("pointerdown", ask, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", ask);
+      releaseLandscapeLock();
+    };
+  }, [layout.phone]);
 
   const updateNearbyLocation = useCallback(
     (locationId: VillageLocationId | null) =>
@@ -1899,6 +1987,8 @@ export function Village3DScreen({
       <div
         ref={worldRef}
         className="fb-3d-world"
+        inert={rotateBlocked || undefined}
+        data-render-paused={rotateBlocked ? "true" : undefined}
         data-environment={activeKey}
         data-room-id={activeRoom ?? undefined}
         data-surface-open={surfaceOpen || lostPath ? "true" : undefined}
@@ -1935,6 +2025,7 @@ export function Village3DScreen({
       >
         <SceneErrorBoundary key={attempt} onRetry={retry}>
           <Canvas
+            frameloop={rotateBlocked ? "never" : "always"}
             shadows={graphics.profile.shadows ? "percentage" : false}
             dpr={graphics.profile.dpr}
             camera={{ fov: 42, near: 0.5, far: 600, position: [30, 22, 30] }}
@@ -2314,7 +2405,9 @@ export function Village3DScreen({
           </FeatureSurface>
         )}
 
-        {!activeEnvironment && <TouchJoystick onChange={moveTouch} />}
+        {layout.phone && !rotateBlocked && !activeEnvironment && (
+          <TouchJoystick onChange={moveTouch} />
+        )}
         <details className="fb-3d-help" data-menu>
           <summary aria-label="Controls help">?</summary>
           <div id="fb-3d-help" className="fb-3d-help__body">
@@ -2347,6 +2440,7 @@ export function Village3DScreen({
           </div>
         </details>
       </div>
+      {rotateBlocked && <RotateDeviceOverlay />}
     </section>
   );
 }

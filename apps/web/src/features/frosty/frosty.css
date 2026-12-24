@@ -98,7 +98,8 @@
   height: 3.9rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-frosty-launcher {
     /* Clear of the touch joystick's row and the quest list's corner. */
     bottom: 4rem;

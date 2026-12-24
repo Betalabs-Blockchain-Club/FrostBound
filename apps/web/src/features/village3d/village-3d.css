@@ -888,8 +888,113 @@
   padding-inline: var(--fb-space-3);
 }
 
+/* Rendered only on phones in landscape (see mobileLayout.ts). */
 .fb-3d-joystick {
-  display: none;
+  position: absolute;
+  z-index: 1;
+  /* Above the bottom-left help button, clear of the notch and home bar. */
+  bottom: calc(max(var(--fb-hud-edge), env(safe-area-inset-bottom)) + 3.25rem);
+  left: max(var(--fb-space-3), env(safe-area-inset-left));
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgb(200 150 79 / 0.55);
+  border-radius: 50%;
+  background: rgb(14 10 8 / 0.5);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fb-3d-joystick__thumb {
+  width: 45%;
+  height: 45%;
+  border: 1px solid rgb(255 243 220 / 0.7);
+  border-radius: 50%;
+  background: rgb(246 215 141 / 0.85);
+  box-shadow: 0 0 0.5rem rgb(246 215 141 / 0.35);
+  pointer-events: none;
+}
+
+.fb-3d-joystick[data-active="true"] {
+  background: rgb(14 10 8 / 0.62);
+}
+
+/* ---- Rotate-device overlay (phones held upright) ---------------------- */
+.fb-rotate {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  display: grid;
+  padding: max(1.5rem, env(safe-area-inset-top))
+    max(1.5rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom))
+    max(1.5rem, env(safe-area-inset-left));
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 30%, rgb(60 40 24 / 0.9), transparent 70%),
+    #0e0a08;
+  color: #fff3dc;
+  text-align: center;
+}
+
+.fb-rotate__card {
+  display: grid;
+  max-width: 20rem;
+  gap: 0.9rem;
+  justify-items: center;
+}
+
+.fb-rotate__icon {
+  width: 5rem;
+  height: 5rem;
+  fill: none;
+  stroke: #c8964f;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fb-rotate__phone {
+  transform-origin: 32px 28px;
+  animation: fb-rotate-turn 2.6s ease-in-out infinite;
+}
+
+.fb-rotate__title {
+  margin: 0;
+  color: #f6d78d;
+  font-family: var(--fb-font-display);
+  font-size: 1.35rem;
+}
+
+.fb-rotate__text {
+  margin: 0;
+  color: #e6cfa6;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+@keyframes fb-rotate-turn {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-rotate__phone {
+    transform: rotate(-90deg);
+    animation: none;
+  }
 }
 
 @keyframes fb-3d-spin {
@@ -1012,7 +1117,7 @@
  * body scrolls inside it, under the header and its close button. On phones it
  * is the usual bottom sheet, but only as tall as it needs.
  */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (not ((hover: none) and (pointer: coarse) and (max-height: 500px))) {
   .fb-surface.fb-surface--chest {
     width: min(36rem, 46%);
     bottom: auto;
@@ -1026,7 +1131,8 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-surface.fb-surface--chest {
     height: auto;
   }
@@ -1182,7 +1288,8 @@
 }
 
 /* ---- Mobile ---------------------------------------------------------- */
-@media (max-width: 760px) {
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-3d-hud--top {
     padding: var(--fb-space-2);
   }
@@ -1216,32 +1323,6 @@
 
   .fb-3d-approach {
     bottom: 8.75rem;
-  }
-
-  .fb-3d-joystick {
-    position: absolute;
-    z-index: 1;
-    bottom: 3.75rem;
-    left: var(--fb-space-3);
-    display: grid;
-    width: 6.5rem;
-    height: 6.5rem;
-    padding: 0;
-    place-items: center;
-    border: 1px solid rgb(255 255 255 / 0.32);
-    border-radius: 50%;
-    background: rgb(7 11 22 / 0.62);
-    touch-action: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .fb-3d-joystick__thumb {
-    width: 3rem;
-    height: 3rem;
-    border: 1px solid rgb(255 255 255 / 0.55);
-    border-radius: 50%;
-    background: rgb(246 215 141 / 0.75);
-    pointer-events: none;
   }
 
   /* One number shared by the sheet and Frosty, who waits just above it. */
@@ -1405,7 +1486,8 @@
   scrollbar-color: rgb(110 74 44 / 0.6) transparent;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   :is(.fb-surface--manuscript, .fb-surface--journal) {
     border-width: 20px;
     border-image-width: 20px;
@@ -1455,8 +1537,50 @@
   color: #fdf6e3;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
   .fb-surface.fb-surface--journal {
     width: auto;
+  }
+}
+
+/* A landscape phone is short: keep the open menus clear of Frosty's launcher
+   at the bottom right and the joystick at the bottom left. The banner stays
+   centred on its own row with the controls beneath, as at every narrow width. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  /* The Inventory sheet is as tall as its contents, up to the usual 72%. At
+     390px that cap leaves little, so trim its chrome: one or two items then
+     leave no empty parchment, as on larger screens. */
+  .fb-surface.fb-surface--chest .fb-surface__header {
+    padding-block: 0.25rem;
+  }
+
+  .fb-surface--chest .fb-surface__body {
+    padding-block: 0.375rem;
+  }
+
+  .fb-surface--chest .fb-surface__body {
+    flex: 0 1 auto;
+  }
+
+  .fb-surface--chest .fb-page {
+    gap: 0;
+  }
+
+  .fb-surface.fb-surface--chest .fb-surface__body .fb-item-card.fb-item-card {
+    gap: var(--fb-space-2);
+    padding: var(--fb-space-2);
+  }
+
+  .fb-surface--chest .fb-state {
+    padding-block: 1rem;
+  }
+
+  .fb-3d-feature-nav,
+  .fb-3d-player-menu__panel {
+    max-height: calc(
+      100dvh - var(--fb-hud-clear) - var(--fb-frosty-reserve, 5.5rem) -
+        var(--fb-space-2)
+    );
   }
 }

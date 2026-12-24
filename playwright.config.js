@@ -36,7 +36,8 @@ export default defineConfig({
     {
       name: "mobile-chromium",
       use: {
-        viewport: { width: 390, height: 844 },
+        // A phone is played sideways; upright it shows the rotate overlay.
+        viewport: { width: 844, height: 390 },
         isMobile: true,
         hasTouch: true,
       },

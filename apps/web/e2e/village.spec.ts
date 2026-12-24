@@ -1,6 +1,7 @@
 import {
   expect,
   test,
+  type CDPSession,
   type Locator,
   type Page,
   type Route,
@@ -393,6 +394,19 @@ async function mockServices(
   return missingAuthHeaders;
 }
 
+/**
+ * Phones are played sideways: upright they show the rotate overlay. In the
+ * touch-phone project an upright phone size is therefore used turned, so the
+ * same layout assertions still run there (the desktop project keeps testing
+ * the upright, narrow widths with a mouse).
+ */
+function phoneSized<T extends { width: number; height: number }>(size: T): T {
+  const touchPhone = test.info().project.name.startsWith("mobile");
+  return touchPhone && size.width < 600 && size.height > size.width
+    ? { ...size, width: size.height, height: size.width }
+    : size;
+}
+
 async function enterVillage(page: Page, path = "/", { tour = false } = {}) {
   const missingAuthHeaders = await mockServices(page, { tour });
   await page.goto(`/e2e/harness.html?path=${encodeURIComponent(path)}`);
@@ -654,7 +668,7 @@ test("a shop is entered only with its Browse the shop button, never by clicking 
     { width: 1024, height: 768 },
     { width: 390, height: 844 },
   ]) {
-    await page.setViewportSize(size);
+    await page.setViewportSize(phoneSized(size));
     await enterVillage(page);
     await page
       .locator('[data-location-id="candy-shop"]')
@@ -1516,9 +1530,9 @@ test("Frosty moves clear of an open panel, stays one unit, and returns when it c
     { width: 768, height: 1024 },
     { width: 390, height: 844 },
     { width: 360, height: 640 },
-  ]) {
+  ].map((s) => phoneSized(s))) {
     // The 3D world sizes itself once, so each size starts from a fresh load.
-    await page.setViewportSize(size);
+    await page.setViewportSize(phoneSized(size));
     await page.goto("/e2e/harness.html?path=%2Fvillage");
     await expect(launcher).toBeVisible({ timeout: 30_000 });
     const resting = await box(launcher);
@@ -1626,7 +1640,7 @@ test("the Inventory panel is compact, fits its contents, scrolls inside, and lis
       quantity: 1,
     }));
     for (const size of sizes) {
-      await page.setViewportSize(size);
+      await page.setViewportSize(phoneSized(size));
       await mockServices(page, { ownedItems });
       await page.goto("/e2e/harness.html?path=%2Fvillage");
       await page
@@ -2009,9 +2023,11 @@ test("the village HUD never overlaps, clips or hides a menu, at any size", async
 }, testInfo) => {
   test.setTimeout(400_000);
   // The 3D world sizes itself once, so each size and page starts from a load.
-  for (const size of HUD_SIZES) {
+  for (const size of HUD_SIZES.map((s) => phoneSized(s))) {
     for (const path of ["/", "/cottage"]) {
-      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.setViewportSize(
+        phoneSized({ width: size.width, height: size.height }),
+      );
       await enterVillage(page, path);
       const header = page.locator(".fb-3d-hud--top");
       const dock = page.locator(".fb-3d-hud-dock");
@@ -2606,8 +2622,10 @@ test("the admin workspace keeps a stable header and sidebar, scrolls its content
   test.setTimeout(600_000);
   await mockServices(page);
   await mockAdminApi(page, ["admin"]);
-  for (const size of ADMIN_SIZES) {
-    await page.setViewportSize({ width: size.width, height: size.height });
+  for (const size of ADMIN_SIZES.map((s) => phoneSized({ ...s }))) {
+    await page.setViewportSize(
+      phoneSized({ width: size.width, height: size.height }),
+    );
     const nav = await openAdmin(page, "/admin");
     for (const label of [
       "Overview",
@@ -3529,7 +3547,12 @@ test("the village and its HUD follow the window as it grows, shrinks and rotates
     [390, 844],
     [1440, 900],
   ] as const;
-  for (const [index, [width, height]] of sizes.entries()) {
+  for (const [index, [rawWidth, rawHeight]] of sizes.entries()) {
+    // An upright phone is turned in the touch-phone project (see phoneSized).
+    const { width, height } = phoneSized({
+      width: rawWidth,
+      height: rawHeight,
+    });
     await page.setViewportSize({ width, height });
     // Open and close a menu part-way through, so resizes happen with it open.
     if (index === 3) await page.locator(".fb-3d-player-menu > summary").click();
@@ -3648,7 +3671,7 @@ test("the centred banner stays centred, clear of the controls, and names each pl
     [360, 640],
     [1440, 900],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize(phoneSized({ width, height }));
     await page.waitForTimeout(300);
     if (process.env.SHOTS)
       await page.screenshot({
@@ -3672,7 +3695,7 @@ test("the centred banner stays centred, clear of the controls, and names each pl
     [390, 844],
     [1440, 900],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize(phoneSized({ width, height }));
     await page.waitForTimeout(300);
     const m = await check(`candy shop ${width}x${height}`);
     if (process.env.SHOTS)
@@ -3689,7 +3712,7 @@ test("the centred banner stays centred, clear of the controls, and names each pl
     [1440, 900],
     [390, 844],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize(phoneSized({ width, height }));
     await page.goto("/e2e/harness.html?path=%2Fcottage");
     await expect(page.locator(".fb-banner__title")).toBeVisible({
       timeout: 30_000,
@@ -5492,5 +5515,342 @@ test.describe("sign-in and sign-out transitions", () => {
       page.getByRole("button", { name: /continue with google/i }),
     ).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Winter Student");
+  });
+});
+
+// ---- Phones: landscape only, with a virtual joystick ---------------------
+
+const PHONE_UPRIGHT = { width: 390, height: 844 };
+const PHONE_SIDEWAYS = { width: 844, height: 390 };
+
+// One protocol session per page: Chrome tracks the touch state inside it.
+const touchSessions = new WeakMap<Page, Promise<CDPSession>>();
+
+async function touch(
+  page: Page,
+  type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+  points: { x: number; y: number; id: number }[],
+) {
+  if (!touchSessions.has(page))
+    touchSessions.set(page, page.context().newCDPSession(page));
+  const session = await touchSessions.get(page)!;
+  await session.send("Input.dispatchTouchEvent", {
+    type,
+    touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : points,
+  });
+}
+
+async function joystickCentre(page: Page) {
+  const box = await page.getByLabel("Touch movement control").boundingBox();
+  if (!box) throw new Error("The joystick is not on screen");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+}
+
+const walking = (page: Page) =>
+  page.locator(".fb-3d-world canvas").evaluate((canvas) => ({
+    forward: Number((canvas as HTMLCanvasElement).dataset.moveForward ?? 0),
+    backward: Number((canvas as HTMLCanvasElement).dataset.moveBackward ?? 0),
+    left: Number((canvas as HTMLCanvasElement).dataset.moveLeft ?? 0),
+    right: Number((canvas as HTMLCanvasElement).dataset.moveRight ?? 0),
+  }));
+
+/** Where a hotspot label is on screen; it moves as the player walks. */
+async function hotspotPosition(page: Page) {
+  const box = await page
+    .locator(".fb-3d-hotspot[data-location-id]")
+    .first()
+    .boundingBox();
+  return box ? { x: box.x, y: box.y } : null;
+}
+
+test.describe("phone held upright", () => {
+  test.use({ viewport: PHONE_UPRIGHT, isMobile: true, hasTouch: true });
+
+  test("shows the rotate overlay and blocks, clears and pauses play", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    const overlay = page.getByTestId("rotate-device");
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText("Turn your phone sideways");
+    await expect(page.getByRole("alert")).toContainText("landscape");
+    const world = page.locator(".fb-3d-world");
+    await expect(world).toHaveAttribute("data-render-paused", "true");
+    await expect(world).toHaveAttribute("inert", "");
+    await expect(page.getByLabel("Touch movement control")).toHaveCount(0);
+    // Keys do nothing while the overlay is up.
+    await page.keyboard.down("w");
+    await page.waitForTimeout(150);
+    expect((await walking(page)).forward).toBe(0);
+    await page.keyboard.up("w");
+  });
+
+  test("rotating restores play, rotating back pauses it, and it resumes again", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    await expect(page.getByTestId("rotate-device")).toBeVisible();
+
+    await page.setViewportSize(PHONE_SIDEWAYS);
+    await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+    await expect(page.locator(".fb-3d-world")).not.toHaveAttribute(
+      "data-render-paused",
+      "true",
+    );
+    await expect(page.getByLabel("Touch movement control")).toBeVisible();
+
+    await page.setViewportSize(PHONE_UPRIGHT);
+    await expect(page.getByTestId("rotate-device")).toBeVisible();
+    await expect(page.getByLabel("Touch movement control")).toHaveCount(0);
+
+    // Back to landscape: the scene renders again, so walking moves the world.
+    await page.setViewportSize(PHONE_SIDEWAYS);
+    await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+    const before = await hotspotPosition(page);
+    const { x, y } = await joystickCentre(page);
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x, y: y - 40, id: 0 }]);
+    await expect
+      .poll(
+        async () => {
+          const now = await hotspotPosition(page);
+          return Boolean(
+            before && now && Math.hypot(now.x - before.x, now.y - before.y) > 1,
+          );
+        },
+        { timeout: 45_000 },
+      )
+      .toBe(true);
+    await touch(page, "touchEnd", []);
+  });
+
+  test("drops a held direction when the phone is turned upright", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    await page.setViewportSize(PHONE_SIDEWAYS);
+    const { x, y } = await joystickCentre(page);
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x, y: y - 40, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).forward)
+      .toBeGreaterThan(0);
+    await page.setViewportSize(PHONE_UPRIGHT);
+    await expect(page.getByTestId("rotate-device")).toBeVisible();
+    await expect.poll(async () => (await walking(page)).forward).toBe(0);
+    await touch(page, "touchEnd", []);
+  });
+});
+
+test.describe("phone held sideways", () => {
+  test.use({ viewport: PHONE_SIDEWAYS, isMobile: true, hasTouch: true });
+
+  test("the joystick drives movement, normalises diagonals and recentres", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+    const { x, y } = await joystickCentre(page);
+
+    // Straight ahead.
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x, y: y - 60, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).forward)
+      .toBeCloseTo(1, 1);
+
+    // Far up-right: a diagonal is no stronger than a straight push.
+    await touch(page, "touchMove", [{ x: x + 70, y: y - 70, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).right)
+      .toBeGreaterThan(0.5);
+    const diagonal = await walking(page);
+    expect(Math.hypot(diagonal.forward, diagonal.right)).toBeLessThanOrEqual(
+      1.02,
+    );
+    expect(Math.hypot(diagonal.forward, diagonal.right)).toBeGreaterThan(0.95);
+
+    // Backward and left work too (they once read as zero).
+    await touch(page, "touchMove", [{ x, y: y + 60, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).backward)
+      .toBeCloseTo(1, 1);
+    expect((await walking(page)).forward).toBe(0);
+    await touch(page, "touchMove", [{ x: x - 60, y, id: 0 }]);
+    await expect.poll(async () => (await walking(page)).left).toBeCloseTo(1, 1);
+    expect((await walking(page)).right).toBe(0);
+    await touch(page, "touchMove", [{ x: x + 70, y: y - 70, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).right)
+      .toBeGreaterThan(0.5);
+
+    // The thumb follows the finger, then returns to the centre on release.
+    const thumb = page.locator(".fb-3d-joystick__thumb");
+    await expect(thumb).not.toHaveCSS("transform", "none");
+    await touch(page, "touchEnd", []);
+    await expect.poll(async () => (await walking(page)).forward).toBe(0);
+    expect((await walking(page)).right).toBe(0);
+    await expect(thumb).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  });
+
+  test("ignores a second finger and recentres when the touch is cancelled", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    const { x, y } = await joystickCentre(page);
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x, y: y - 50, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).forward)
+      .toBeGreaterThan(0.8);
+
+    // A second finger elsewhere does not take over or disturb the stick.
+    await touch(page, "touchStart", [
+      { x, y: y - 50, id: 0 },
+      { x: 600, y: 200, id: 1 },
+    ]);
+    await touch(page, "touchMove", [
+      { x, y: y - 50, id: 0 },
+      { x: 640, y: 160, id: 1 },
+    ]);
+    expect((await walking(page)).forward).toBeGreaterThan(0.8);
+    expect((await walking(page)).right).toBe(0);
+
+    // An interruption (call, system gesture) must not leave the player walking.
+    await touch(page, "touchCancel", []);
+    await expect.poll(async () => (await walking(page)).forward).toBe(0);
+  });
+
+  test("recentres when the window loses focus mid-drag", async ({ page }) => {
+    await enterVillage(page);
+    const { x, y } = await joystickCentre(page);
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x: x - 50, y, id: 0 }]);
+    await expect
+      .poll(async () => (await walking(page)).left)
+      .toBeGreaterThan(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect.poll(async () => (await walking(page)).left).toBe(0);
+    await touch(page, "touchEnd", []);
+  });
+
+  test("a stick touch does not click the scene or move the camera", async ({
+    page,
+  }) => {
+    await enterVillage(page);
+    const { x, y } = await joystickCentre(page);
+    const clicks: string[] = [];
+    await page.exposeFunction("recordClick", (target: string) =>
+      clicks.push(target),
+    );
+    await page.evaluate(() =>
+      document
+        .querySelector(".fb-3d-world")!
+        .addEventListener("click", (event) =>
+          (
+            window as unknown as { recordClick: (t: string) => void }
+          ).recordClick((event.target as HTMLElement).className),
+        ),
+    );
+    await touch(page, "touchStart", [{ x, y, id: 0 }]);
+    await touch(page, "touchMove", [{ x: x + 40, y, id: 0 }]);
+    await touch(page, "touchEnd", []);
+    await page.waitForTimeout(150);
+    expect(clicks).toEqual([]);
+  });
+});
+
+test.describe("landscape phone sizes", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  for (const size of [
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+    { width: 932, height: 430 },
+  ]) {
+    test(`${size.width} x ${size.height}: joystick is on screen, bottom-left and clear of the HUD`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await enterVillage(page);
+      await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+      const stick = await page
+        .getByLabel("Touch movement control")
+        .boundingBox();
+      expect(stick).not.toBeNull();
+      const { x, y, width, height } = stick!;
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(x + width).toBeLessThanOrEqual(size.width);
+      expect(y + height).toBeLessThanOrEqual(size.height);
+      expect(x + width / 2).toBeLessThan(size.width * 0.4);
+      expect(y + height / 2).toBeGreaterThan(size.height * 0.55);
+      const overlaps = (a: DOMRect | null, b: typeof stick) =>
+        Boolean(
+          a &&
+          b &&
+          a.left < b.x + b.width &&
+          a.right > b.x &&
+          a.top < b.y + b.height &&
+          a.bottom > b.y,
+        );
+      for (const selector of [
+        '[aria-label="Your village account"]',
+        ".fb-3d-help summary",
+      ]) {
+        const rect = await page
+          .locator(selector)
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().toJSON());
+        expect(overlaps(rect as DOMRect, stick), selector).toBe(false);
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe("tablets and desktops are unaffected", () => {
+  test("a tablet in either orientation has no overlay and no joystick", async ({
+    browser,
+  }) => {
+    for (const viewport of [
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+    ]) {
+      const context = await browser.newContext({
+        viewport,
+        isMobile: true,
+        hasTouch: true,
+      });
+      const page = await context.newPage();
+      await enterVillage(page);
+      await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+      await expect(page.getByLabel("Touch movement control")).toHaveCount(0);
+      await expect(page.locator(".fb-3d-world")).not.toHaveAttribute(
+        "data-render-paused",
+        "true",
+      );
+      await context.close();
+    }
+  });
+
+  test("a desktop keeps keyboard walking, without overlay or joystick", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+    });
+    const page = await context.newPage();
+    await enterVillage(page);
+    await expect(page.getByTestId("rotate-device")).toHaveCount(0);
+    await expect(page.getByLabel("Touch movement control")).toHaveCount(0);
+    await page.getByLabel("Village exploration controls").focus();
+    await page.keyboard.down("w");
+    await expect.poll(async () => (await walking(page)).forward).toBe(1);
+    await page.keyboard.up("w");
+    await expect.poll(async () => (await walking(page)).forward).toBe(0);
+    await context.close();
   });
 });
