@@ -203,3 +203,40 @@
     max-height: 55%;
   }
 }
+
+/* Keepsakes (the pairs game): solid, high-contrast tiles with large icons.
+   Tiles are disabled while two cards are turned up, and a disabled button must
+   not fade the whole board. */
+.fb-quest .fb-quest__grid button[data-card] {
+  border: 2px solid #e6c264;
+  border-radius: 0.6rem;
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  font-size: clamp(1.7rem, 7dvh, 2.6rem);
+  line-height: 1;
+  opacity: 1 !important;
+}
+
+.fb-quest .fb-quest__grid button[data-card="back"] {
+  background: linear-gradient(160deg, #9a2c38 0%, #5b1420 100%);
+  color: #ffe9a8;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+.fb-quest .fb-quest__grid button[data-card="face"] {
+  background: linear-gradient(160deg, #fff6df 0%, #ecd9a6 100%);
+  color: #3a2410;
+  text-shadow: none;
+}
+
+.fb-quest .fb-quest__grid button[data-card][data-found] {
+  border-color: #7fd08a;
+  box-shadow:
+    0 0 0 2px rgb(127 208 138 / 0.55),
+    0 2px 0 rgb(0 0 0 / 0.45);
+}
+
+.fb-quest .fb-quest__grid button[data-card]:not(:disabled):active {
+  transform: scale(0.96);
+}

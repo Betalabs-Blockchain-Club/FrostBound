@@ -210,6 +210,8 @@ function Pairs({ play, onSubmit }: Props<"pairs">) {
               key={i}
               type="button"
               aria-label={open ? face : `Card ${i + 1}, face down`}
+              data-card={open ? "face" : "back"}
+              data-found={found.has(i) ? "true" : undefined}
               disabled={open || spent || up.length === 2}
               onClick={() => setUp([...up, i])}
             >
