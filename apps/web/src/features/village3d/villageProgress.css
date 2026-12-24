@@ -110,3 +110,15 @@
     animation: none;
   }
 }
+
+/* A landscape phone is about 390px tall: the stage card stays small, scrolls
+   inside itself if it must, and never reaches the joystick below it. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-progress {
+    width: min(200px, 100%);
+    max-height: min(6.25rem, 24dvh);
+    padding: 4px 8px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

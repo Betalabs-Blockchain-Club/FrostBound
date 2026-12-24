@@ -951,25 +951,38 @@
 }
 
 .fb-rotate__icon {
-  width: 5rem;
-  height: 5rem;
+  width: clamp(5.5rem, 34vw, 8rem);
+  height: auto;
   fill: none;
   stroke: #c8964f;
-  stroke-width: 2.5;
+  stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.fb-rotate__arc,
+.fb-rotate__head {
+  stroke: #f6d78d;
+}
+
 .fb-rotate__phone {
-  transform-origin: 32px 28px;
-  animation: fb-rotate-turn 2.6s ease-in-out infinite;
+  fill: rgb(246 215 141 / 0.08);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fb-rotate-turn 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.fb-rotate__phone circle {
+  fill: #c8964f;
+  stroke: none;
 }
 
 .fb-rotate__title {
   margin: 0;
   color: #f6d78d;
   font-family: var(--fb-font-display);
-  font-size: 1.35rem;
+  font-size: clamp(1.1rem, 5.4vw, 1.4rem);
+  letter-spacing: 0.02em;
 }
 
 .fb-rotate__text {
@@ -1551,6 +1564,54 @@
   /* The Inventory sheet is as tall as its contents, up to the usual 72%. At
      390px that cap leaves little, so trim its chrome: one or two items then
      leave no empty parchment, as on larger screens. */
+  /* One size for every HUD control, from the screen height: pills and circles
+     (music, player, help) line up and stay a comfortable touch target. */
+  .fb-3d-hud__tools,
+  .fb-3d-help {
+    --fb-hud-control: clamp(2.25rem, 10dvh, 2.5rem);
+  }
+
+  .fb-3d-account-summary > span,
+  .fb-3d-account-summary > button,
+  .fb-3d-inworld-menu > summary,
+  .fb-music > summary,
+  .fb-3d-player-menu > summary {
+    box-sizing: border-box;
+    min-height: var(--fb-hud-control);
+    height: var(--fb-hud-control);
+  }
+
+  .fb-music > summary,
+  .fb-3d-player-menu > summary,
+  .fb-3d-help > summary {
+    display: grid;
+    width: var(--fb-hud-control);
+    min-width: var(--fb-hud-control);
+    height: var(--fb-hud-control);
+    min-height: var(--fb-hud-control);
+    padding: 0;
+    place-items: center;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  /* Sheets, cards and menus stay inside the notch and the home bar. */
+  .fb-surface {
+    right: env(safe-area-inset-right);
+    left: env(safe-area-inset-left);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .fb-3d-feature-nav,
+  .fb-3d-player-menu__panel {
+    max-width: calc(
+      100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem
+    );
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.5rem;
+    padding-bottom: calc(var(--fb-space-2) + 0.25rem);
+  }
+
   /* Frosty steps aside while a HUD menu is open (he would sit on top of it),
      and the joystick while a card or panel is open (it cannot be used then). */
   .fb-3d-world:has(.fb-3d-hud--top details[open]) .fb-frosty-launcher {

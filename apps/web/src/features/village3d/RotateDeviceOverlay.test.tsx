@@ -7,7 +7,7 @@ describe("rotate-device overlay", () => {
 
   it("is an announced alert that tells the player what to do", () => {
     expect(html).toContain('role="alert"');
-    expect(html).toContain("Turn your phone sideways");
+    expect(html).toContain("Use landscape mode");
     expect(html).toContain("landscape");
   });
 

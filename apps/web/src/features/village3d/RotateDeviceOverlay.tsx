@@ -8,27 +8,22 @@ export function RotateDeviceOverlay() {
       <div className="fb-rotate__card">
         <svg
           className="fb-rotate__icon"
-          viewBox="0 0 64 64"
+          viewBox="0 0 120 84"
           aria-hidden="true"
           focusable="false"
         >
-          <rect
-            className="fb-rotate__phone"
-            x="21"
-            y="8"
-            width="22"
-            height="40"
-            rx="4"
-          />
-          <path
-            className="fb-rotate__arrow"
-            d="M12 52c6 6 18 8 28 2m0 0-6-1m6 1 1-6"
-          />
+          <path className="fb-rotate__arc" d="M30 26C38 6 82 6 90 26" />
+          <path className="fb-rotate__head" d="M82 22l9 6 4-10" />
+          <g className="fb-rotate__phone">
+            <rect x="45" y="30" width="30" height="50" rx="6" />
+            <path d="M54 36h12" />
+            <circle cx="60" cy="74" r="1.6" />
+          </g>
         </svg>
-        <h2 className="fb-rotate__title">Turn your phone sideways</h2>
+        <h2 className="fb-rotate__title">Use landscape mode</h2>
         <p className="fb-rotate__text">
-          The village is best explored in landscape. Rotate your device to
-          continue; everything is waiting where you left it.
+          Rotate your phone to explore the village. Everything is waiting where
+          you left it.
         </p>
       </div>
     </div>

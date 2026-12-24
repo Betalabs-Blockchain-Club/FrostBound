@@ -5583,7 +5583,7 @@ test.describe("phone held upright", () => {
     await enterVillage(page);
     const overlay = page.getByTestId("rotate-device");
     await expect(overlay).toBeVisible();
-    await expect(overlay).toContainText("Turn your phone sideways");
+    await expect(overlay).toContainText("Use landscape mode");
     await expect(page.getByRole("alert")).toContainText("landscape");
     const world = page.locator(".fb-3d-world");
     await expect(world).toHaveAttribute("data-render-paused", "true");
@@ -5930,6 +5930,27 @@ async function uiProblems(page: Page): Promise<string[]> {
       problems.push(
         `${name(element)} is only ${Math.round(rect(element).width)}x${Math.round(rect(element).height)}`,
       );
+    const hudHeights = [
+      ...document.querySelectorAll(
+        ".fb-3d-hud__tools .fb-3d-gameplay-tools > *, .fb-3d-hud__tools summary",
+      ),
+    ]
+      .filter(
+        (element) => shown(element) && !element.closest(".fb-3d-feature-nav"),
+      )
+      .map((element) => Math.round(rect(element).height));
+    if (
+      hudHeights.length > 2 &&
+      Math.max(...hudHeights) - Math.min(...hudHeights) > 2
+    )
+      problems.push(
+        `HUD controls differ in height (${[...new Set(hudHeights)].join(", ")})`,
+      );
+    const stage = document.querySelector(".fb-progress");
+    if (stage && shown(stage) && rect(stage).height > H * 0.3)
+      problems.push(
+        `the stage card is ${Math.round(rect(stage).height)}px tall`,
+      );
     if (document.documentElement.scrollWidth > W + 1)
       problems.push("the page scrolls sideways");
     const world = document.querySelector<HTMLElement>(".fb-3d-world");
@@ -5985,6 +6006,20 @@ test.describe("landscape phones: menus and panels", () => {
         await expect(page.getByTestId("rotate-device")).toHaveCount(0);
       };
 
+      // Held upright, the phone shows only the rotate overlay.
+      await page.setViewportSize({ width: size.height, height: size.width });
+      await enterVillage(page);
+      await expect(page.getByTestId("rotate-device")).toBeVisible();
+      await phoneShot(page, label, "rotate-overlay-portrait");
+      const card = await page.locator(".fb-rotate__card").boundingBox();
+      if (
+        !card ||
+        card.x < 0 ||
+        card.y < 0 ||
+        card.x + card.width > size.height ||
+        card.y + card.height > size.width
+      )
+        found.push("rotate-overlay: the card is not fully on screen");
       await open();
       await check("village");
       await page.getByText("Village guide").click();
