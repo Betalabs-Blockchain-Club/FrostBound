@@ -24,36 +24,47 @@ describe("player levels", () => {
 });
 
 describe("community level", () => {
-  const village = (size: number, level: number, raised: number) =>
+  /** `ups` players each one level up (level 2), the rest at level 1. */
+  const village = (size: number, ups: number) =>
     communityStanding(
-      Array.from({ length: size }, (_, i) => (i < raised ? level : 1)),
+      Array.from({ length: size }, (_, i) => (i < ups ? 2 : 1)),
     );
 
-  it("adds up the players' levels", () => {
+  it("adds up the level-ups, and averages the real levels", () => {
     expect(communityStanding([1, 3, 5])).toMatchObject({
       eligiblePlayers: 3,
-      communityLevel: 9,
+      communityLevel: 6,
       averageLevel: 3,
     });
+    expect(communityStanding([1, 1, 1]).communityLevel).toBe(0);
     expect(communityStanding([])).toMatchObject({ stage: 1, averageLevel: 0 });
   });
 
+  it("has fixed targets whatever the size of the village", () => {
+    for (const size of [1, 10, 67, 500])
+      expect(village(size, 0).stageThresholds).toEqual([0, 30, 70, 130]);
+  });
+
   it("passes through all four stages in order", () => {
-    expect(village(20, 2, 9).stage).toBe(1);
-    expect(village(20, 2, 10).stage).toBe(2);
-    expect(village(20, 3, 12).stage).toBe(2);
-    expect(village(20, 3, 13).stage).toBe(3);
-    expect(village(20, 5, 11).stage).toBe(3);
-    expect(village(20, 5, 12)).toMatchObject({
+    expect(village(200, 29).stage).toBe(1);
+    expect(village(200, 30)).toMatchObject({ stage: 2, nextStageAt: 70 });
+    expect(village(200, 69).stage).toBe(2);
+    expect(village(200, 70).stage).toBe(3);
+    expect(village(200, 129).stage).toBe(3);
+    expect(village(200, 130)).toMatchObject({
       stage: 4,
       stageName: "Grand Celebration",
       nextStageAt: null,
     });
   });
 
-  it("asks more of a bigger village, and of a tiny one not too little", () => {
-    expect(village(10, 2, 5).stage).toBe(2);
-    expect(village(100, 2, 5).stage).toBe(1);
-    expect(village(1, 5, 1).stage).toBe(1);
+  it("never goes backwards when more villagers join", () => {
+    const before = village(20, 9);
+    for (const size of [21, 40, 67, 300]) {
+      const after = village(size, 9);
+      expect(after.communityLevel).toBe(before.communityLevel);
+      expect(after.nextStageAt).toBe(before.nextStageAt);
+      expect(after.stage).toBeGreaterThanOrEqual(before.stage);
+    }
   });
 });

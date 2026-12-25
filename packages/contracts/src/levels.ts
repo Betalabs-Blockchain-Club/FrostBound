@@ -32,54 +32,54 @@ export function playerLevel(lifetimeSpent: number): PlayerLevel {
 }
 
 /**
- * Stages are reached by the levels gained above Newcomer, per eligible player,
- * so a bigger village has to do more. Below `minimumPopulation` the village is
- * treated as that size, so a handful of people cannot race through it.
+ * Stages are reached by the level-ups the whole village has made: one for
+ * every time a player moves up a level. The targets are fixed numbers, so a
+ * new villager can only ever help: the village never goes backwards because
+ * people joined.
  */
 export const COMMUNITY_STAGE_RULES = {
-  minimumPopulation: 10,
   stages: [
-    { stage: 1, name: "Dormant", gainPerPlayer: 0 },
-    { stage: 2, name: "Awakening", gainPerPlayer: 0.5 },
-    { stage: 3, name: "Festive", gainPerPlayer: 1.25 },
-    { stage: 4, name: "Grand Celebration", gainPerPlayer: 2.25 },
+    { stage: 1, name: "Dormant", levelUps: 0 },
+    { stage: 2, name: "Awakening", levelUps: 30 },
+    { stage: 3, name: "Festive", levelUps: 70 },
+    { stage: 4, name: "Grand Celebration", levelUps: 130 },
   ],
 } as const;
 
 export interface CommunityStanding {
   eligiblePlayers: number;
-  /** The eligible players' levels added together. */
+  /** The village's level-ups: each player's level above Newcomer, added up. */
   communityLevel: number;
   averageLevel: number;
   stage: number;
   stageName: string;
-  /** Community level at which the next stage starts, for this population. */
+  /** Level-ups at which the next stage starts. */
   nextStageAt: number | null;
-  /** Community level at which each stage starts, for this population. */
+  /** Level-ups at which each stage starts. */
   stageThresholds: number[];
 }
 
 export function communityStanding(
   levels: readonly number[],
 ): CommunityStanding {
-  const { minimumPopulation, stages } = COMMUNITY_STAGE_RULES;
+  const { stages } = COMMUNITY_STAGE_RULES;
   const eligiblePlayers = levels.length;
-  const communityLevel = levels.reduce((sum, level) => sum + level, 0);
-  const population = Math.max(eligiblePlayers, minimumPopulation);
-  const stageThresholds = stages.map(
-    (s) => eligiblePlayers + Math.ceil(s.gainPerPlayer * population),
+  const levelUps = levels.reduce(
+    (sum, level) => sum + Math.max(0, level - 1),
+    0,
   );
+  const stageThresholds: number[] = stages.map((s) => s.levelUps);
   let index = 0;
-  while (
-    index + 1 < stages.length &&
-    communityLevel >= stageThresholds[index + 1]!
-  )
+  while (index + 1 < stages.length && levelUps >= stageThresholds[index + 1]!)
     index++;
   return {
     eligiblePlayers,
-    communityLevel,
+    communityLevel: levelUps,
     averageLevel: eligiblePlayers
-      ? Math.round((communityLevel / eligiblePlayers) * 100) / 100
+      ? Math.round(
+          (levels.reduce((sum, level) => sum + level, 0) / eligiblePlayers) *
+            100,
+        ) / 100
       : 0,
     stage: stages[index]!.stage,
     stageName: stages[index]!.name,

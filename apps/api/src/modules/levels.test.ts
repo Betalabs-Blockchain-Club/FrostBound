@@ -125,7 +125,7 @@ describe("levels from purchases", () => {
     expect(spent % 10).toBe(0);
     expect(await village()).toMatchObject({
       eligiblePlayers: 2,
-      communityLevel: now.level + 1,
+      communityLevel: now.level - 1,
     });
     const board = await call<{
       entries: { playerId: string; level: number; lifetimeSpent: number }[];
@@ -146,7 +146,7 @@ describe("levels from purchases", () => {
     );
     expect(await village()).toMatchObject({
       eligiblePlayers: 1,
-      communityLevel: 1,
+      communityLevel: 0,
     });
     await players.update(
       "player_alice",
@@ -203,7 +203,7 @@ describe("village stage", () => {
       undefined,
       undefined,
       async () =>
-        Array.from({ length: 10 }, (_, i) => ({
+        Array.from({ length: 200 }, (_, i) => ({
           playerId: `p${i}`,
           lifetimeSpent: spent.get(`p${i}`) ?? 0,
         })),
@@ -213,11 +213,14 @@ describe("village stage", () => {
     };
     const stage = async () => (await progression.getTreeState()).currentStage;
     expect(await stage()).toBe(1);
-    raise(5, 100);
+    // Every player at level 2 is one level-up, and the targets are 30/70/130.
+    raise(29, 100);
+    expect(await stage()).toBe(1);
+    raise(30, 100);
     expect(await stage()).toBe(2);
-    raise(7, 300);
+    raise(70, 100);
     expect(await stage()).toBe(3);
-    raise(6, 1300);
+    raise(130, 100);
     expect(await stage()).toBe(4);
     expect((await progression.getTreeState()).nextMilestone).toBeNull();
   });

@@ -108,7 +108,7 @@ export function TreePanel({
           </strong>
         </div>
         <div>
-          <span className="note">Community level</span>
+          <span className="note">Village level-ups</span>
           <strong className="fb-tabular">
             {treeState.communityLevel}
             {treeState.nextStageAt !== null && ` / ${treeState.nextStageAt}`}
@@ -150,7 +150,7 @@ export function TreePanel({
               <strong>{milestone.title}</strong> ({milestone.visualStateId})
             </span>
             <span className="fb-tabular">
-              Community level {milestone.thresholdPoints} ·{" "}
+              {milestone.thresholdPoints} level-ups ·{" "}
               {milestone.unlocked ? "Unlocked" : "Locked"}
             </span>
           </li>

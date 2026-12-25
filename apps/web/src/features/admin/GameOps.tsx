@@ -229,11 +229,11 @@ export function VillageSection(props: {
             on={!manual}
             label={manual ? "Manual override" : "Automatic progression"}
           />
-          . Community levels have earned stage {game.village.automaticStage} (
+          . Village level-ups have earned stage {game.village.automaticStage} (
           {STAGE_NAMES[game.village.automaticStage - 1]}).
         </p>
         <p>
-          Community level {game.village.communityLevel ?? "—"}
+          Village level-ups {game.village.communityLevel ?? "—"}
           {game.village.nextStageAt
             ? ` · next stage at ${game.village.nextStageAt}`
             : " · highest stage earned"}

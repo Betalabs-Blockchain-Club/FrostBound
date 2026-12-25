@@ -354,7 +354,7 @@ function OverviewSection(props: {
               </a>
             </li>
             <li className="fb-admin-stat">
-              <span className="fb-admin-stat__label">Community level</span>
+              <span className="fb-admin-stat__label">Village level-ups</span>
               <strong className="fb-admin-stat__value">
                 {village.communityLevel ?? "—"}
               </strong>

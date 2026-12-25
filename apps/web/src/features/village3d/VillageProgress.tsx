@@ -16,7 +16,7 @@ export interface Progress {
   level: number;
   complete: boolean;
   percent: number;
-  /** Community levels still needed; 0 when complete. */
+  /** Level-ups still needed; 0 when complete. */
   remaining: number;
   nextName: string | null;
   manual: boolean;
@@ -126,7 +126,7 @@ export function VillageProgress({ village }: { village: TreeState }) {
       {open && (
         <div className="fb-progress__detail">
           <p className="fb-progress__numbers">
-            Community level <b>{progress.level}</b>
+            Village level-ups <b>{progress.level}</b>
             {" · "}
             {progress.complete
               ? "Grand Celebration reached"
