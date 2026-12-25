@@ -49,4 +49,32 @@ describe("LeaderboardPanel (FB-20)", () => {
     expect(html).toContain("First Winter Spark");
     expect(html).toContain("Unlocked");
   });
+
+  it("gives every row a button that copies that player's ID, without printing the ID", () => {
+    const html = renderToStaticMarkup(
+      <LeaderboardPanel
+        snapshot={
+          {
+            generatedAt: "2026-12-25T00:00:00.000Z",
+            entries: [
+              {
+                rank: 1,
+                playerId: "player_secret_id_1",
+                displayNameOrAlias: "Ace",
+                avatarId: "avatar_01",
+                level: 1,
+                title: "Newcomer",
+                lifetimeSpent: 0,
+                achievementCount: 0,
+              },
+            ],
+          } as never
+        }
+        achievements={[]}
+      />,
+    );
+    expect(html).toContain("Player ID");
+    expect(html).toContain('aria-label="Copy Player ID of Ace"');
+    expect(html).not.toContain("player_secret_id_1");
+  });
 });

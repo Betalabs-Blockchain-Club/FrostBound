@@ -1,8 +1,32 @@
+import { useState } from "react";
 import { Snowflakes } from "../../components/ui/Snowflakes.js";
+import { copyText } from "../village3d/PlayerIdRow.js";
 import type {
   LeaderboardSnapshot,
   PlayerAchievement,
 } from "@frostbound/contracts";
+
+/** Copies one player's public Player ID, with a short confirmation. */
+function CopyPlayerId({ id, name }: { id: string; name: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <button
+      type="button"
+      className="fb-3d-playerid__copy"
+      aria-label={`Copy Player ID of ${name}`}
+      onClick={async () => {
+        setState((await copyText(id)) ? "copied" : "failed");
+        window.setTimeout(() => setState("idle"), 1800);
+      }}
+    >
+      {state === "copied"
+        ? "Copied!"
+        : state === "failed"
+          ? "Not copied"
+          : "Copy ID"}
+    </button>
+  );
+}
 
 export interface LeaderboardPanelProps {
   snapshot: LeaderboardSnapshot | null;
@@ -69,6 +93,7 @@ export function LeaderboardPanel({
               <th>Level</th>
               <th>Spent</th>
               <th>Badges</th>
+              <th>Player ID</th>
             </tr>
           </thead>
           <tbody>
@@ -83,6 +108,12 @@ export function LeaderboardPanel({
                   <Snowflakes amount={entry.lifetimeSpent} />
                 </td>
                 <td className="fb-tabular">{entry.achievementCount}</td>
+                <td>
+                  <CopyPlayerId
+                    id={entry.playerId}
+                    name={entry.displayNameOrAlias}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
