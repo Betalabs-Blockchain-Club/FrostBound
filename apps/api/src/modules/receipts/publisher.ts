@@ -122,6 +122,11 @@ export function signerFromKey(
   key: string,
   transport: Transport | string[],
 ): ReceiptSigner {
+  // Wallets export a key as 64 hex characters, with or without the 0x prefix,
+  // and a file may end in a newline. Only those are accepted: the check below
+  // stays strict.
+  const trimmed = key.trim();
+  key = /^[0-9a-fA-F]{64}$/.test(trimmed) ? `0x${trimmed}` : trimmed;
   if (!/^0x[0-9a-fA-F]{64}$/.test(key))
     throw new Error(
       "RECEIPT_PUBLISHER_SIGNER_SECRET_REF must resolve to 0x followed by 64 hex characters",

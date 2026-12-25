@@ -71,6 +71,40 @@ describe("age-encrypted publisher key", () => {
       );
   });
 
+  it("accepts a wallet's key without the 0x prefix, with or without a newline", () => {
+    for (const [name, text] of [
+      ["bare", DEV_KEY.slice(2)],
+      ["bare-newline", `${DEV_KEY.slice(2)}\n`],
+      ["bare-crlf", `${DEV_KEY.slice(2)}\r\n`],
+      ["prefixed-spaces", `  ${DEV_KEY}  \n`],
+    ] as const) {
+      const file = join(dir, `${name}.key.age`);
+      encrypt(text, recipient, file);
+      const setup = receiptsFromEnv(env(file), {} as never, identity);
+      expect(setup.publisher?.address, name).toBe(DEV_ADDRESS.toLowerCase());
+    }
+  });
+
+  it("still refuses a key of the wrong length or with other characters", () => {
+    for (const [name, text] of [
+      ["short", DEV_KEY.slice(2, 60)],
+      ["long", `${DEV_KEY.slice(2)}ab`],
+      ["not-hex", `${"zz".repeat(32)}`],
+      ["two-prefixes", `0x${DEV_KEY}`],
+    ] as const) {
+      const file = join(dir, `${name}.bad.age`);
+      encrypt(text, recipient, file);
+      let message = "";
+      try {
+        receiptsFromEnv(env(file), {} as never, identity);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message, name).toMatch(/0x followed by 64 hex/);
+      expect(message).not.toContain(text.slice(0, 12));
+    }
+  });
+
   it("stays off, and never touches the file, unless switched on", () => {
     const setup = receiptsFromEnv(
       {
