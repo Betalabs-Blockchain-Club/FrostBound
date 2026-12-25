@@ -370,7 +370,8 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       deps.databasePool,
       // Every eligible player once, with what they have spent.
       async () => {
-        const spent = await cottage.lifetimeSpending();
+        // Every Snowflake a player has spent, wherever they spent it.
+        const spent = activities.ledger.lifetimeSnowflakeSpending();
         const players = await deps.players?.listEligible?.();
         return players
           ? players.map((p) => ({

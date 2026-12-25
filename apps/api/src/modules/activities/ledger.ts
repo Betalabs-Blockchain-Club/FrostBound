@@ -179,6 +179,31 @@ export class ResourceLedgerService {
     return { items, nextCursor };
   }
 
+  /**
+   * What each player has spent in Snowflakes, over their whole history: every
+   * debit they made, less what was refunded to them. Corrections by staff are
+   * not spending, and earning never counts. This is what levels are built on.
+   */
+  lifetimeSnowflakeSpending(): Map<PlayerId, number> {
+    const totals = new Map<PlayerId, number>();
+    for (const entry of this.entries) {
+      if (entry.resource !== "snowflakes") continue;
+      let spent = 0;
+      if (entry.delta < 0 && entry.sourceType !== "admin_adjustment")
+        spent = -entry.delta;
+      else if (entry.delta > 0 && entry.sourceType === "purchase_refund")
+        spent = -entry.delta;
+      if (spent !== 0)
+        totals.set(
+          entry.playerId as PlayerId,
+          (totals.get(entry.playerId as PlayerId) ?? 0) + spent,
+        );
+    }
+    for (const [playerId, total] of totals)
+      if (total <= 0) totals.delete(playerId);
+    return totals;
+  }
+
   async credit(input: LedgerMutationInput): Promise<ResourceLedgerEntry[]> {
     if (this.pool) return this.mutatePersisted("credit", input);
 
