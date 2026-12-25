@@ -65,6 +65,29 @@ export class WishesService {
     }
   }
 
+  /** Every public wish, hidden ones too, for moderators. */
+  listAllPublicForStaff(): (PublicWish & {
+    playerId: PlayerId;
+    hidden: boolean;
+  })[] {
+    return this.wishes
+      .filter(
+        (wish) =>
+          wish.visibility === "public" ||
+          wish.visibility === "anonymous_public",
+      )
+      .slice()
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .map((wish) => ({
+        id: wish.id,
+        content: wish.content,
+        createdAt: wish.createdAt,
+        visibility: wish.visibility,
+        playerId: wish.ownerPlayerId,
+        hidden: this.hiddenPublicWishIds.has(wish.id),
+      })) as never;
+  }
+
   listPublicWishes(): PublicWish[] {
     return this.wishes
       .filter(

@@ -10,7 +10,36 @@ import type {
 } from "@frostbound/contracts";
 import { ApiRequestError, requestApi } from "../../lib/api.js";
 
+export interface ModerationWish {
+  id: string;
+  content: string;
+  createdAt: string;
+  playerId: string;
+  hidden: boolean;
+}
+
+export interface PlayerWarningNotice {
+  id: string;
+  message: string;
+  issuedAt: string;
+}
+
 export interface CommunityApi {
+  /** Staff: every public wish, hidden ones too, and who is locked. */
+  listWishesForModeration?(): Promise<{
+    items: ModerationWish[];
+    locked: { playerId: string; reason: string }[];
+  }>;
+  setWishHidden?(wishId: string, hidden: boolean): Promise<void>;
+  warnPlayer?(playerId: string, message: string): Promise<void>;
+  setMessagingLocked?(
+    playerId: string,
+    locked: boolean,
+    reason: string,
+  ): Promise<void>;
+  /** The player's own unread warnings. */
+  getMyWarnings?(): Promise<PlayerWarningNotice[]>;
+  acknowledgeWarning?(warningId: string): Promise<void>;
   getFeed(): Promise<CommunityFeedItem[]>;
   setSupported(wishId: string, supported: boolean): Promise<CommunityFeedItem>;
   reportWish(
@@ -111,6 +140,37 @@ export function createCommunityApi(options: {
         "/v1/admin/moderation/reports",
       );
       return result.items;
+    },
+    listWishesForModeration: () =>
+      call("/v1/admin/moderation/wishes") as Promise<{
+        items: ModerationWish[];
+        locked: { playerId: string; reason: string }[];
+      }>,
+    setWishHidden: async (wishId, hidden) => {
+      await call(
+        `/v1/admin/moderation/wishes/${encodeURIComponent(wishId)}/hidden`,
+        { method: "POST", body: JSON.stringify({ hidden }) },
+      );
+    },
+    warnPlayer: async (playerId, message) => {
+      await call(
+        `/v1/admin/moderation/players/${encodeURIComponent(playerId)}/warn`,
+        { method: "POST", body: JSON.stringify({ message }) },
+      );
+    },
+    setMessagingLocked: async (playerId, locked, reason) => {
+      await call(
+        `/v1/admin/moderation/players/${encodeURIComponent(playerId)}/${locked ? "lock" : "unlock"}`,
+        { method: "POST", body: JSON.stringify({ reason }) },
+      );
+    },
+    getMyWarnings: async () =>
+      (await call<{ items: PlayerWarningNotice[] }>("/v1/me/warnings")).items,
+    acknowledgeWarning: async (warningId) => {
+      await call(
+        `/v1/me/warnings/${encodeURIComponent(warningId)}/acknowledge`,
+        { method: "POST", body: "{}" },
+      );
     },
     async getAuditEvents() {
       const result = await call<{ items: AdminAuditEvent[] }>(

@@ -152,6 +152,23 @@ export class PostOfficeService {
     });
   }
 
+  /** A letter from the village moderators; not a player's note, so no limits. */
+  deliverModeratorLetter(
+    recipientPlayerId: PlayerId,
+    content: string,
+    now: Date,
+  ): void {
+    this.messages.push({
+      id: `note_${randomUUID()}`,
+      senderPlayerId: "village-moderators" as PlayerId,
+      recipientPlayerId,
+      content,
+      giftTokens: 0,
+      createdAt: now.toISOString(),
+      removed: false,
+    });
+  }
+
   listMessages(playerId: PlayerId): PostOfficeMessage[] {
     return this.messages
       .filter(

@@ -17,6 +17,7 @@ import {
 } from "./http/router.js";
 import {
   InMemorySessionResolver,
+  requireEligiblePlayer,
   type PlayerSessionResolver,
 } from "./middleware/auth.js";
 import { handleActivityRoutes } from "./modules/activities/routes.js";
@@ -65,6 +66,8 @@ import {
 } from "./modules/inventory/grants.js";
 import { handleVillageRoutes } from "./modules/village/routes.js";
 import { VillageStateService } from "./modules/village/service.js";
+import { handleModerationRoutes } from "./modules/moderation/routes.js";
+import { ModerationService } from "./modules/moderation/service.js";
 import { handleWishesRoutes } from "./modules/wishes/routes.js";
 import { WishesService } from "./modules/wishes/service.js";
 import {
@@ -120,6 +123,7 @@ export interface ApiServerDeps {
   cottage?: CottageService | undefined;
   diary?: DiaryService | undefined;
   wishes?: WishesService | undefined;
+  moderation?: ModerationService | undefined;
   community?: CommunityService | undefined;
   adminAudit?: AdminAuditService | undefined;
   postOffice?: PostOfficeService | undefined;
@@ -251,6 +255,13 @@ async function handlePlayerRoutes(
 
   return null;
 }
+
+/** The routes that send something a player wrote to other players. */
+const MESSAGING_PATHS = new Set([
+  "/v1/wishes",
+  "/v1/post-office/messages",
+  "/v1/secret-santa/messages",
+]);
 
 export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
   const hsts = (deps.env ?? process.env).NODE_ENV === "production";
@@ -397,6 +408,14 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       },
       adminAudit,
     );
+  const moderation =
+    deps.moderation ??
+    new ModerationService(
+      adminAudit,
+      deps.databasePool,
+      (playerId, content, now) =>
+        postOffice.deliverModeratorLetter(playerId, content, now),
+    );
   const secretSanta =
     deps.secretSanta ??
     new SecretSantaService({
@@ -512,6 +531,24 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
 
           // Gameplay routes.
           const ctx = { request, response, requestId, url };
+
+          // A locked player cannot send any note, wish or message.
+          if (request.method === "POST" && MESSAGING_PATHS.has(url.pathname)) {
+            const sender = await requireEligiblePlayer(request, auth);
+            moderation.assertCanMessage(sender.playerId);
+          }
+
+          if (
+            await handleModerationRoutes(ctx, {
+              moderation,
+              wishes,
+              audit: adminAudit,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
+          }
 
           if (handleFeatureRoutes(ctx, optionalFeatures)) {
             return;
@@ -765,6 +802,7 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       cottage.initialize(),
       diary.initialize(),
       wishes.initialize(),
+      deps.moderation ? Promise.resolve() : moderation.initialize(),
       inventoryGrants.initialize?.() ?? Promise.resolve(),
       receipts.initialize(),
       // Only the service built here: an injected one is its owner's to load.

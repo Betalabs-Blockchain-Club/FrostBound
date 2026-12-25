@@ -1,3 +1,4 @@
+import { WishModeration } from "./WishModeration.js";
 import { useEffect, useState, type ReactNode } from "react";
 import type {
   AdminAuditEvent,
@@ -107,6 +108,8 @@ export function ModerationSection(props: {
   gameHistory?: ReactNode;
   /** The Secret Santa reports queue, when that feature is on. */
   santaReports?: ReactNode;
+  /** Every public wish, with hide, warn and lock. */
+  wishTools?: ReactNode;
 }) {
   const [findReport, setFindReport] = useState("");
   const [findAudit, setFindAudit] = useState("");
@@ -278,6 +281,7 @@ export function ModerationSection(props: {
           </ol>
         )}
       </SectionCard>
+      {props.wishTools}
       {props.santaReports}
       {props.gameHistory && (
         <SectionCard
@@ -600,6 +604,7 @@ export function AdminScreen(props: {
           )
         }
         gameHistory={game ? <GameHistory game={game} /> : undefined}
+        wishTools={<WishModeration api={props.api} />}
         santaReports={
           props.optionalFeatures.secretSanta ? (
             <SecretSantaReports api={props.optionalApi} />
