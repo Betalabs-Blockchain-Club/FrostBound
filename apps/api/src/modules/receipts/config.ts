@@ -214,7 +214,13 @@ export function receiptsFromEnv(
       throw new Error(
         "RECEIPT_PUBLISHER_ADDRESS is required with an age-file key",
       );
-    const key = resolveSecret(ref, env, ageIdentity);
+    // The image has no home directory for its user, so the identity is a
+    // Secret File named by RECEIPT_AGE_IDENTITY_FILE; the default is for a laptop.
+    const key = resolveSecret(
+      ref,
+      env,
+      ageIdentity ?? (env.RECEIPT_AGE_IDENTITY_FILE?.trim() || undefined),
+    );
     if (!chain || !key)
       throw new Error(
         "The automatic publisher needs a read-only Amoy RPC and RECEIPT_PUBLISHER_SIGNER_SECRET_REF",
