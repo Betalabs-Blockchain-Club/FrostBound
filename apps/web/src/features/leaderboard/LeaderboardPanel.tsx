@@ -33,6 +33,8 @@ export interface LeaderboardPanelProps {
   achievements: readonly PlayerAchievement[];
   loading?: boolean;
   error?: string | null;
+  /** Player ID to email, sent by the server to staff only. */
+  emails?: Readonly<Record<string, string>> | undefined;
 }
 
 export function LeaderboardPanel({
@@ -40,6 +42,7 @@ export function LeaderboardPanel({
   achievements,
   loading = false,
   error = null,
+  emails,
 }: LeaderboardPanelProps) {
   if (loading) {
     return (
@@ -100,7 +103,14 @@ export function LeaderboardPanel({
             {snapshot.entries.map((entry) => (
               <tr key={entry.playerId}>
                 <td className="fb-tabular">#{entry.rank}</td>
-                <td>{entry.displayNameOrAlias}</td>
+                <td>
+                  {entry.displayNameOrAlias}
+                  {emails?.[entry.playerId] && (
+                    <small className="fb-leaderboard__email">
+                      {emails[entry.playerId]}
+                    </small>
+                  )}
+                </td>
                 <td className="fb-tabular">
                   {entry.level} · {entry.title}
                 </td>

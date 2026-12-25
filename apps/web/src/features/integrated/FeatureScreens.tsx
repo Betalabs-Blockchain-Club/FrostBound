@@ -114,6 +114,7 @@ export function LeaderboardScreen({
   const request = useAuthenticatedRequest(controller);
   const [snapshot, setSnapshot] = useState<LeaderboardSnapshot | null>(null);
   const [achievements, setAchievements] = useState<PlayerAchievement[]>([]);
+  const [emails, setEmails] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +128,15 @@ export function LeaderboardScreen({
         if (!active) return;
         setSnapshot(leaderboard);
         setAchievements(personal.achievements);
+        // Only staff are sent emails; everyone else just gets a refusal.
+        const ids = leaderboard.entries
+          .map((entry) => entry.playerId)
+          .join(",");
+        void request<{ emails: Record<string, string> }>(
+          `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids)}`,
+        )
+          .then((result) => active && setEmails(result.emails))
+          .catch(() => undefined);
       })
       .catch((cause: unknown) => {
         if (active) setError(errorText(cause));
@@ -148,6 +158,7 @@ export function LeaderboardScreen({
         achievements={achievements}
         loading={loading}
         error={error}
+        emails={emails}
       />
     </section>
   );

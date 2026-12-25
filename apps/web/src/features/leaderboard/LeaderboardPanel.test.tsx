@@ -77,4 +77,35 @@ describe("LeaderboardPanel (FB-20)", () => {
     expect(html).toContain('aria-label="Copy Player ID of Ace"');
     expect(html).not.toContain("player_secret_id_1");
   });
+
+  it("shows an email under the name only when staff are given them", () => {
+    const snapshot = {
+      generatedAt: "2026-12-25T00:00:00.000Z",
+      entries: [
+        {
+          rank: 1,
+          playerId: "player_one",
+          displayNameOrAlias: "Ace",
+          avatarId: "avatar_01",
+          level: 1,
+          title: "Newcomer",
+          lifetimeSpent: 0,
+          achievementCount: 0,
+        },
+      ],
+    } as never;
+    const without = renderToStaticMarkup(
+      <LeaderboardPanel snapshot={snapshot} achievements={[]} />,
+    );
+    expect(without).not.toContain("fb-leaderboard__email");
+    const withEmail = renderToStaticMarkup(
+      <LeaderboardPanel
+        snapshot={snapshot}
+        achievements={[]}
+        emails={{ player_one: "ace@example.test" }}
+      />,
+    );
+    expect(withEmail).toContain("ace@example.test");
+    expect(withEmail).toContain("fb-leaderboard__email");
+  });
 });

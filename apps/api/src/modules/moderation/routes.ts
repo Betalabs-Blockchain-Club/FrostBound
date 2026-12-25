@@ -21,6 +21,8 @@ export async function handleModerationRoutes(
     moderation: ModerationService;
     wishes: WishesService;
     audit: AdminAuditService;
+    /** A player's college email, for staff only. */
+    emailOf?: ((playerId: PlayerId) => Promise<string | undefined>) | undefined;
     auth: PlayerSessionResolver;
     now?: (() => Date) | undefined;
   },
@@ -59,6 +61,35 @@ export async function handleModerationRoutes(
       items: deps.wishes.listAllPublicForStaff(),
       locked: deps.moderation.listRestrictions(),
     });
+    return true;
+  }
+
+  if (method === "GET" && path === "/v1/admin/moderation/player-emails") {
+    const staff = await requireEligiblePlayer(request, deps.auth);
+    requireStaffRole(staff, MODERATOR_ROLES);
+    const ids = (url.searchParams.get("ids") ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .slice(0, 100);
+    const { result } = await deps.audit.audited(
+      {
+        actorId: staff.playerId,
+        action: "view_player_emails",
+        target: "leaderboard",
+        reason: `Looked up ${ids.length} player emails`,
+        timestamp: now().toISOString(),
+      },
+      async () => {
+        const emails: Record<string, string> = {};
+        for (const id of ids) {
+          const email = await deps.emailOf?.(id as PlayerId);
+          if (email) emails[id] = email;
+        }
+        return emails;
+      },
+    );
+    sendSuccess(response, requestId, { emails: result });
     return true;
   }
 

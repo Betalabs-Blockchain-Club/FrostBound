@@ -544,6 +544,8 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
               moderation,
               wishes,
               audit: adminAudit,
+              emailOf: async (id) =>
+                (await deps.players?.findById(id))?.collegeEmail,
               auth,
               now: deps.now,
             })

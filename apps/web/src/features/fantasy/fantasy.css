@@ -1173,3 +1173,12 @@
     font-size: 0.72rem;
   }
 }
+
+/* Staff only: the player's email, as small text under their name. */
+.fb-leaderboard__email {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.7em;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
