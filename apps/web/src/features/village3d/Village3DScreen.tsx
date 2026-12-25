@@ -147,6 +147,7 @@ import { guideEntries, type Destination } from "./destinations.js";
 import {
   GLOW,
   UNAVAILABLE_MESSAGE,
+  isLocationLocked,
   hotspotState,
   showsProp,
   type HotspotState,
@@ -1047,6 +1048,7 @@ export function VillageGameplayTools({
   onInventory,
   onOpen,
   isStaff,
+  isLocked,
 }: {
   spacesApi: PlayerSpacesApi;
   activitiesApi: ActivitiesApi;
@@ -1054,6 +1056,8 @@ export function VillageGameplayTools({
   onInventory: () => void;
   onOpen: (locationId: VillageLocationId) => void;
   isStaff?: boolean;
+  /** Places that cannot be entered yet are marked in the guide. */
+  isLocked?: (locationId: string) => boolean;
 }) {
   const [balances, setBalances] = useState<ResourceBalance[] | null>(null);
   const [inventory, setInventory] = useState<PlayerInventorySnapshot | null>(
@@ -1160,9 +1164,14 @@ export function VillageGameplayTools({
               type="button"
               key={destination.id}
               data-destination={destination.id}
+              {...(destination.hotspot && isLocked?.(destination.hotspot)
+                ? { "data-locked": "true", "aria-disabled": true }
+                : {})}
               onClick={() => travel(destination)}
             >
-              {destination.name}
+              {destination.hotspot && isLocked?.(destination.hotspot)
+                ? `🔒 ${destination.name}`
+                : destination.name}
             </button>
           ))}
         </nav>
@@ -1822,10 +1831,33 @@ export function Village3DScreen({
     canvas.dataset.moveRight = String(Math.max(inputRef.current.strafe, x, 0));
   }, []);
 
+  // Staff can enter everything; everyone else only what the village has built.
+  const isLocked = useCallback(
+    (locationId: string) => !isStaff && isLocationLocked(liveStage, locationId),
+    [isStaff, liveStage],
+  );
+  const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lockedNotice) return;
+    const timer = window.setTimeout(() => setLockedNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [lockedNotice]);
+  // A direct link to a place that is not open yet goes back to the village.
+  useEffect(() => {
+    const entered = VILLAGE_LOCATIONS.find(({ path }) => path === featurePath);
+    if (!entered || !isLocked(entered.id)) return;
+    setLockedNotice(entered.id);
+    onNavigate("/village");
+  }, [featurePath, isLocked, onNavigate]);
+
   const openLocation = useCallback(
     (locationId: VillageLocationId) => {
       const location = VILLAGE_LOCATIONS.find(({ id }) => id === locationId);
       if (!location) throw new Error(`Unknown village location: ${locationId}`);
+      if (isLocked(locationId)) {
+        setLockedNotice(locationId);
+        return;
+      }
       if (isFocusedLocation(locationId)) {
         locationSelectionRoute.current = location.path;
         dispatchLocation({ type: "select", locationId });
@@ -1834,7 +1866,7 @@ export function Village3DScreen({
       setVisited({ id: locationId, path: location.path });
       navigateToVillageLocation(locationId, onNavigate);
     },
-    [onNavigate],
+    [onNavigate, isLocked],
   );
   const selectLocation = openLocation;
   const openInventory = useCallback(() => {
@@ -2236,6 +2268,12 @@ export function Village3DScreen({
             Preview only · Stage {preview} · Back to Admin
           </button>
         )}
+        {lockedNotice && (
+          <p className="fb-3d-unavailable" role="status">
+            {UNAVAILABLE_MESSAGE[hotspotState(liveStage, lockedNotice)] ??
+              "This place is not open yet."}
+          </p>
+        )}
         {locationState.selectedLocationId &&
           UNAVAILABLE_MESSAGE[
             hotspotState(preview, locationState.selectedLocationId)
@@ -2279,6 +2317,7 @@ export function Village3DScreen({
                   onOpen={openLocation}
                   onInventory={openInventory}
                   isStaff={isStaff}
+                  isLocked={isLocked}
                 />
               )}
               <MusicMenu />

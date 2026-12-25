@@ -12,6 +12,7 @@ import {
   HOTSPOT_STAGES,
   allowsActivity,
   hotspotState,
+  isLocationLocked,
   type VillageStage,
 } from "./stages.js";
 
@@ -110,5 +111,33 @@ describe("village stages", () => {
     });
     expect(body.geometry).toBe(full);
     expect(full.getIndex()!.count / 3).toBe(whole);
+  });
+});
+
+describe("locked places", () => {
+  it("cannot be entered while a building is a site or shuttered", () => {
+    for (const id of [
+      "candy-shop",
+      "ornament-shop",
+      "tree-lot",
+      "lights-shop",
+      "hot-cocoa-stand",
+      "reindeer-stable",
+      "santas-workshop",
+      "santas-sack",
+    ]) {
+      expect(isLocationLocked(1, id), id).toBe(true);
+    }
+  });
+
+  it("open as the village grows, and nothing is locked without a stage", () => {
+    expect(isLocationLocked(2, "candy-shop")).toBe(false);
+    expect(isLocationLocked(2, "lights-shop")).toBe(true);
+    expect(isLocationLocked(3, "lights-shop")).toBe(false);
+    expect(isLocationLocked(4, "reindeer-stable")).toBe(false);
+    expect(isLocationLocked(1, "your-cottage")).toBe(false);
+    for (const { id } of VILLAGE_LOCATIONS) {
+      expect(isLocationLocked(null, id), id).toBe(false);
+    }
   });
 });

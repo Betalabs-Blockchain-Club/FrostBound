@@ -195,10 +195,18 @@ export function hotspotState(
   return HOTSPOT_STAGES[id]?.[stage - 1] ?? "open";
 }
 
+/** A place still under construction, or shuttered, cannot be entered yet. */
+export function isLocationLocked(
+  stage: VillageStage | null,
+  id: string,
+): boolean {
+  const state = hotspotState(stage, id);
+  return state === "site" || state === "closed";
+}
+
 export const UNAVAILABLE_MESSAGE: Partial<Record<HotspotState, string>> = {
-  site: "Not built yet. The village is still growing; you can use this feature meanwhile.",
-  closed:
-    "Closed for now. It opens as the village grows; you can use this feature meanwhile.",
+  site: "Not built yet. This place opens when the village grows.",
+  closed: "Closed for now. This place opens when the village grows.",
 };
 
 /** The first stage at which a close-up shows each thing around its building. */

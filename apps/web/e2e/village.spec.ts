@@ -3589,17 +3589,18 @@ test("the centred banner stays centred, clear of the controls, and names each pl
 }) => {
   test.setTimeout(240_000);
   await mockServices(page);
+  // The candy shop is built from stage 2, and this test walks into it.
   // Only this test shows the stage card: it needs a village with milestones.
   await page.route("**/v1/community/level", (route) =>
     route.fulfill({
       status: 200,
       json: response({
         eligiblePlayers: 1,
-        communityLevel: 1,
+        communityLevel: 6,
         averageLevel: 1,
         nextStageAt: 6,
         totalContributionsCount: 0,
-        currentStage: 1,
+        currentStage: 2,
         visualStateId: "seedling",
         milestones: [
           { stage: 1, thresholdPoints: 0 },
