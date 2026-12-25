@@ -9,9 +9,9 @@ import {
 } from "./locations.js";
 
 export interface Destination {
-  id: VillageLocationId | "moderation" | "chain";
+  id: VillageLocationId;
   name: string;
-  path: VillageLocationPath | "/admin" | "/admin/chain";
+  path: VillageLocationPath;
   /** A place has a hotspot on the map; a menu destination does not. */
   type: "place" | "menu";
   hotspot: VillageLocationId | null;
@@ -55,14 +55,6 @@ export const DESTINATIONS: readonly Destination[] = [
       hotspot: id,
     };
   }),
-  {
-    id: "chain",
-    name: "Chain",
-    path: "/admin/chain",
-    type: "menu",
-    hotspot: null,
-    staffOnly: true,
-  },
 ];
 
 export type MenuEntry = Destination;

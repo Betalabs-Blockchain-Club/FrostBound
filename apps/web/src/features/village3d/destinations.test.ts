@@ -13,7 +13,7 @@ describe("navigation audit", () => {
     );
     expect(
       DESTINATIONS.filter((entry) => entry.type === "menu").map((e) => e.id),
-    ).toEqual(["chain"]);
+    ).toEqual([]);
   });
 
   it("has no repeated destination, name or address", () => {
@@ -54,7 +54,7 @@ describe("navigation audit", () => {
         .sort(),
     ).toEqual(VILLAGE_LOCATIONS.map((location) => location.id).sort());
     expect(guideEntries({ isStaff: true })).toHaveLength(
-      VILLAGE_LOCATIONS.length + 1,
+      VILLAGE_LOCATIONS.length,
     );
   });
 
