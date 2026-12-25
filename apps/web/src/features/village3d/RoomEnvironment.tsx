@@ -594,6 +594,9 @@ function paperBackground(
   context.strokeRect(7, 7, width - 14, height - 14);
 }
 
+/** Where a name starts on the Hall of Fame board, after the rank. */
+const NAME_LEFT = 190;
+
 /** The Hall of Fame standings painted onto the hall's notice board. */
 function LeaderboardBoard({
   snapshot,
@@ -626,21 +629,27 @@ function LeaderboardBoard({
       }
       entries.forEach((entry, index) => {
         const y = 200 + index * 88;
+        const standing = `Level ${entry.level} · ${entry.title}`;
+        // The standing is smaller and measured first: the name gets only the
+        // room it leaves, so the two never run into each other.
+        context.font = "38px Georgia, serif";
+        const standingWidth = context.measureText(standing).width;
+        const nameRoom = Math.max(
+          140,
+          width - 70 - standingWidth - 30 - NAME_LEFT,
+        );
         context.textAlign = "left";
         context.fillStyle = index === 0 ? "#a0661a" : "#3b2414";
-        context.font = `${index === 0 ? "bold " : ""}56px Georgia, serif`;
+        context.font = `${index === 0 ? "bold " : ""}52px Georgia, serif`;
         context.fillText(`#${entry.rank}`, 60, y);
         context.fillText(
-          truncate(context, entry.displayNameOrAlias, 520),
-          190,
+          truncate(context, entry.displayNameOrAlias, nameRoom),
+          NAME_LEFT,
           y,
         );
         context.textAlign = "right";
-        context.fillText(
-          `Level ${entry.level} · ${entry.title}`,
-          width - 70,
-          y,
-        );
+        context.font = `${index === 0 ? "bold " : ""}38px Georgia, serif`;
+        context.fillText(standing, width - 70, y);
       });
     },
     1024,
