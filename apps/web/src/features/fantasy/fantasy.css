@@ -1139,3 +1139,37 @@
   height: 1.15rem;
   accent-color: #0b4a70;
 }
+
+/* The Hall of Fame "Copy ID" button: a small pill that sizes to its words
+   ("Copy ID", "Copied!", "Not copied") instead of the square icon button. */
+.fb-copy-id,
+.fb-surface .fb-copy-id {
+  box-sizing: border-box;
+  min-width: 5.25rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #d9b05a;
+  border-radius: 0.5rem;
+  background: rgb(246 215 141 / 0.14);
+  color: #fff3dc;
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fb-copy-id:hover,
+.fb-copy-id:focus-visible {
+  background: rgb(246 215 141 / 0.28);
+}
+
+@media (max-width: 760px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .fb-copy-id,
+  .fb-surface .fb-copy-id {
+    min-width: 4.4rem;
+    padding-inline: 0.35rem;
+    font-size: 0.72rem;
+  }
+}

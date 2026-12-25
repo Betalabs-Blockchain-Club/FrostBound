@@ -12,7 +12,7 @@ function CopyPlayerId({ id, name }: { id: string; name: string }) {
   return (
     <button
       type="button"
-      className="fb-3d-playerid__copy"
+      className="fb-copy-id"
       aria-label={`Copy Player ID of ${name}`}
       onClick={async () => {
         setState((await copyText(id)) ? "copied" : "failed");
