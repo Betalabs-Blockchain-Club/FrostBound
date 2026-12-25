@@ -45,6 +45,8 @@ export type StandingsProvider = () => Promise<Standing[]>;
 
 export class ProgressionService {
   private totalContributionsCount = 0;
+  /** The most level-ups the village has had; progress never falls below it. */
+  private peakLevelUps = 0;
   private readonly contributionsByKey = new Map<
     string,
     TreeContributionResult
@@ -99,6 +101,16 @@ export class ProgressionService {
     this.totalContributionsCount = Number(
       tree.rows[0]?.total_contributions_count ?? 0,
     );
+    try {
+      const peak = await this.pool.query<{ peak_level_ups: string }>(
+        "SELECT peak_level_ups FROM tree_state WHERE singleton = true",
+      );
+      this.peakLevelUps = Number(peak.rows[0]?.peak_level_ups ?? 0);
+    } catch (error) {
+      // Migration 0016 not applied yet: the peak is kept in memory only.
+      if ((error as { code?: string }).code !== "42703") throw error;
+      console.warn("tree_state.peak_level_ups missing: apply migration 0016");
+    }
     this.contributionsByKey.clear();
     for (const row of contributions.rows) {
       this.contributionsByKey.set(
@@ -176,10 +188,30 @@ export class ProgressionService {
   /** An administrator's chosen stage, when there is one. */
   stageOverride: () => number | null = () => null;
 
+  private async savePeak(peak: number): Promise<void> {
+    try {
+      await this.pool?.query(
+        `UPDATE tree_state
+         SET peak_level_ups = GREATEST(peak_level_ups, $1)
+         WHERE singleton = true`,
+        [peak],
+      );
+    } catch {
+      console.warn("The village's best progress could not be saved");
+    }
+  }
+
   async getTreeState(): Promise<TreeState> {
-    const standing = communityStanding(
-      (await this.standings()).map((s) => playerLevel(s.lifetimeSpent).level),
+    const levels = (await this.standings()).map(
+      (s) => playerLevel(s.lifetimeSpent).level,
     );
+    // Remember the best the village has done: refunds and leavers cannot undo it.
+    const reachedNow = communityStanding(levels).communityLevel;
+    if (reachedNow > this.peakLevelUps) {
+      this.peakLevelUps = reachedNow;
+      void this.savePeak(reachedNow);
+    }
+    const standing = communityStanding(levels, this.peakLevelUps);
     const chosen = this.stageOverride();
     const shown = (chosen ?? standing.stage) as typeof standing.stage;
     const milestones: TreeMilestone[] = TREE_MILESTONE_RULES.map(

@@ -146,7 +146,8 @@ describe("levels from purchases", () => {
     );
     expect(await village()).toMatchObject({
       eligiblePlayers: 1,
-      communityLevel: 0,
+      // The village keeps what it reached, though a player has gone.
+      communityLevel: before.communityLevel,
     });
     await players.update(
       "player_alice",
@@ -223,5 +224,41 @@ describe("village stage", () => {
     raise(130, 100);
     expect(await stage()).toBe(4);
     expect((await progression.getTreeState()).nextMilestone).toBeNull();
+  });
+
+  it("keeps the stage when players are refunded or leave", async () => {
+    const spent = new Map<string, number>();
+    let players = 200;
+    const progression = new ProgressionService(
+      new ActivityService(),
+      undefined,
+      undefined,
+      undefined,
+      async () =>
+        Array.from({ length: players }, (_, i) => ({
+          playerId: `p${i}`,
+          lifetimeSpent: spent.get(`p${i}`) ?? 0,
+        })),
+    );
+    for (let i = 0; i < 40; i++) spent.set(`p${i}`, 100);
+    const state = async () => progression.getTreeState();
+    expect((await state()).currentStage).toBe(2);
+    expect((await state()).communityLevel).toBe(40);
+    // Refunds: everyone's spending goes away.
+    spent.clear();
+    expect(await state()).toMatchObject({
+      currentStage: 2,
+      communityLevel: 40,
+    });
+    // The players leave.
+    players = 5;
+    expect(await state()).toMatchObject({
+      currentStage: 2,
+      communityLevel: 40,
+    });
+    // New progress still counts once it passes the old best.
+    players = 200;
+    for (let i = 0; i < 45; i++) spent.set(`p${i}`, 100);
+    expect((await state()).communityLevel).toBe(45);
   });
 });

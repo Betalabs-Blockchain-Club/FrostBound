@@ -58,6 +58,14 @@ describe("community level", () => {
     });
   });
 
+  it("never falls below the best the village has reached", () => {
+    const peak = village(50, 40).communityLevel;
+    const after = communityStanding([1, 1, 2], peak);
+    expect(after).toMatchObject({ communityLevel: 40, stage: 2 });
+    expect(communityStanding([], 70).stage).toBe(3);
+    expect(communityStanding([3, 3], 0).communityLevel).toBe(4);
+  });
+
   it("never goes backwards when more villagers join", () => {
     const before = village(20, 9);
     for (const size of [21, 40, 67, 300]) {

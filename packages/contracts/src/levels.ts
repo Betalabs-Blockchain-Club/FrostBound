@@ -59,14 +59,19 @@ export interface CommunityStanding {
   stageThresholds: number[];
 }
 
+/**
+ * `reached` is the most level-ups the village has ever had. The village never
+ * goes below it, so a refund or a villager leaving cannot take progress back.
+ */
 export function communityStanding(
   levels: readonly number[],
+  reached = 0,
 ): CommunityStanding {
   const { stages } = COMMUNITY_STAGE_RULES;
   const eligiblePlayers = levels.length;
-  const levelUps = levels.reduce(
-    (sum, level) => sum + Math.max(0, level - 1),
-    0,
+  const levelUps = Math.max(
+    reached,
+    levels.reduce((sum, level) => sum + Math.max(0, level - 1), 0),
   );
   const stageThresholds: number[] = stages.map((s) => s.levelUps);
   let index = 0;
