@@ -7,7 +7,7 @@
  * only when PURCHASE_RECEIPT_PUBLISHER_ENABLED is "true".
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { accessSync, constants, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isAddress } from "viem";
@@ -44,24 +44,55 @@ export const DEFAULT_AGE_IDENTITY = join(
   "age-identity.txt",
 );
 
+const PREFIX = "The publisher key could not be decrypted";
+
 /**
  * Decrypts an age file with the local identity and returns the plaintext from
  * memory only: age writes to a pipe, nothing touches the disk, and the
- * identity is never read by this process. Any failure gives one fixed message,
- * so neither the plaintext nor age's own output can leak.
+ * identity is never read by this process. A failure names only its category
+ * (never a path, age's own output or any key material), so the log says what
+ * to fix without leaking anything.
  */
 export function decryptAgeFile(path: string, identityPath: string): string {
+  for (const [what, file] of [
+    ["the encrypted key file", path],
+    ["the age identity file", identityPath],
+  ] as const) {
+    try {
+      accessSync(file, constants.R_OK);
+    } catch (error) {
+      const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+      throw new Error(
+        `${PREFIX}: ${what} ${missing ? "does not exist" : "is not readable by this process"}`,
+      );
+    }
+  }
   try {
     return execFileSync("age", ["-d", "-i", identityPath, path], {
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["ignore", "pipe", "pipe"],
       timeout: 10_000,
       maxBuffer: 64 * 1024,
       encoding: "utf8",
     }).trim();
-  } catch {
-    throw new Error(
-      "The publisher key could not be decrypted: check the age-file path, that age is installed and the age identity",
-    );
+  } catch (error) {
+    const failure = error as NodeJS.ErrnoException & {
+      stderr?: string | Buffer;
+      status?: number | null;
+    };
+    const output = String(failure.stderr ?? "");
+    const reason =
+      failure.code === "ENOENT"
+        ? "the age program is not installed"
+        : failure.code === "ETIMEDOUT"
+          ? "age timed out"
+          : /no identity matched/i.test(output)
+            ? "the identity does not match the key file"
+            : /header|armor|parse|malformed|unexpected|invalid|truncated/i.test(
+                  output,
+                )
+              ? "the key file or identity is not a valid age file"
+              : `age failed (status ${failure.status ?? "unknown"})`;
+    throw new Error(`${PREFIX}: ${reason}`);
   }
 }
 

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -105,6 +106,43 @@ describe("age-encrypted publisher key", () => {
     expect(() =>
       receiptsFromEnv(env(file), {} as never, join(dir, "no-identity.txt")),
     ).toThrow(/could not be decrypted/);
+  });
+
+  it("says which part is wrong, without paths, output or key material", () => {
+    const message = (file: string, id: string) => {
+      try {
+        receiptsFromEnv(env(file), {} as never, id);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "";
+    };
+    const good = join(dir, "reason.key.age");
+    encrypt(DEV_KEY, recipient, good);
+    expect(message(join(dir, "none.age"), identity)).toMatch(
+      /encrypted key file does not exist/,
+    );
+    expect(message(good, join(dir, "none.txt"))).toMatch(
+      /identity file does not exist/,
+    );
+    expect(message(good, wrongIdentity)).toMatch(/identity does not match/);
+    const junk = join(dir, "junk.age");
+    writeFileSync(junk, "not an age file at all\n");
+    expect(message(junk, identity)).toMatch(/not a valid age file/);
+    const locked = join(dir, "locked-reason.age");
+    encrypt(DEV_KEY, recipient, locked);
+    chmodSync(locked, 0o000);
+    // A superuser can read anything, so this case only holds for other users.
+    if (process.getuid?.() !== 0)
+      expect(message(locked, identity)).toMatch(/not readable/);
+    chmodSync(locked, 0o600);
+    for (const text of [
+      message(junk, identity),
+      message(good, wrongIdentity),
+    ]) {
+      expect(text).not.toContain(dir);
+      expect(text).not.toContain(DEV_KEY.slice(2));
+    }
   });
 
   it("refuses a malformed key without echoing it", () => {
