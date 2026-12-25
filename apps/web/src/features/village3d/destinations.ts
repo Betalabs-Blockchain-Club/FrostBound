@@ -56,14 +56,6 @@ export const DESTINATIONS: readonly Destination[] = [
     };
   }),
   {
-    id: "moderation",
-    name: "Admin",
-    path: "/admin",
-    type: "menu",
-    hotspot: null,
-    staffOnly: true,
-  },
-  {
     id: "chain",
     name: "Chain",
     path: "/admin/chain",
