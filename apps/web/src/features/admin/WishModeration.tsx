@@ -5,6 +5,7 @@ import type { CommunityApi, ModerationWish } from "../community/api.js";
 export function WishModeration({ api }: { api: CommunityApi }) {
   const [wishes, setWishes] = useState<ModerationWish[] | null>(null);
   const [locked, setLocked] = useState<Set<string>>(new Set());
+  const [emails, setEmails] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -13,6 +14,11 @@ export function WishModeration({ api }: { api: CommunityApi }) {
       const result = await api.listWishesForModeration?.();
       if (!result) return;
       setWishes(result.items);
+      const authors = [...new Set(result.items.map((wish) => wish.playerId))];
+      void api
+        .playerEmails?.(authors.slice(0, 100))
+        .then((known) => setEmails((before) => ({ ...before, ...known })))
+        .catch(() => undefined);
       setLocked(new Set(result.locked.map((entry) => entry.playerId)));
       setError(null);
     } catch {
@@ -47,7 +53,10 @@ export function WishModeration({ api }: { api: CommunityApi }) {
           <li key={wish.id} data-hidden={wish.hidden || undefined}>
             <p>{wish.content}</p>
             <small>
-              {wish.playerId} · {new Date(wish.createdAt).toLocaleString()}
+              {wish.playerId}
+              {emails[wish.playerId]
+                ? ` · ${emails[wish.playerId]}`
+                : ""} · {new Date(wish.createdAt).toLocaleString()}
               {wish.hidden ? " · hidden" : ""}
               {locked.has(wish.playerId) ? " · messaging locked" : ""}
             </small>

@@ -30,6 +30,8 @@ export interface CommunityApi {
     items: ModerationWish[];
     locked: { playerId: string; reason: string }[];
   }>;
+  /** Staff: player ID to college email, for the given players. */
+  playerEmails?(ids: readonly string[]): Promise<Record<string, string>>;
   setWishHidden?(wishId: string, hidden: boolean): Promise<void>;
   warnPlayer?(playerId: string, message: string): Promise<void>;
   setMessagingLocked?(
@@ -146,6 +148,13 @@ export function createCommunityApi(options: {
         items: ModerationWish[];
         locked: { playerId: string; reason: string }[];
       }>,
+    playerEmails: async (ids) => {
+      if (ids.length === 0) return {};
+      const result = (await call(
+        `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids.join(","))}`,
+      )) as { emails: Record<string, string> };
+      return result.emails;
+    },
     setWishHidden: async (wishId, hidden) => {
       await call(
         `/v1/admin/moderation/wishes/${encodeURIComponent(wishId)}/hidden`,
