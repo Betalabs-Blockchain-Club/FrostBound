@@ -7,7 +7,10 @@ import type {
   TreeState,
 } from "@frostbound/contracts";
 import type { SessionController } from "../../session/sessionController.js";
-import { createAuthenticatedApiRequest } from "../../lib/api.js";
+import {
+  ApiRequestError,
+  createAuthenticatedApiRequest,
+} from "../../lib/api.js";
 import { createActivitiesApi } from "../activities/api.js";
 import { LeaderboardPanel } from "../leaderboard/LeaderboardPanel.js";
 import { ObservatoryPanel } from "../observatory/ObservatoryPanel.js";
@@ -115,6 +118,7 @@ export function LeaderboardScreen({
   const [snapshot, setSnapshot] = useState<LeaderboardSnapshot | null>(null);
   const [achievements, setAchievements] = useState<PlayerAchievement[]>([]);
   const [emails, setEmails] = useState<Record<string, string>>({});
+  const [emailNote, setEmailNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +135,20 @@ export function LeaderboardScreen({
           if (isActive())
             setEmails((known) => ({ ...known, ...result.emails }));
         })
-        .catch(() => undefined);
+        .catch((cause: unknown) => {
+          // Regular players are refused on purpose; only a real fault is shown.
+          if (
+            !isActive() ||
+            (cause instanceof ApiRequestError &&
+              ["STAFF_ROLE_REQUIRED", "UNAUTHENTICATED"].includes(cause.code))
+          )
+            return;
+          setEmailNote(
+            cause instanceof ApiRequestError
+              ? `Player emails could not be loaded (${cause.code}).`
+              : "Player emails could not be loaded.",
+          );
+        });
     },
     [request],
   );
@@ -191,6 +208,7 @@ export function LeaderboardScreen({
         loading={loading}
         error={error}
         emails={emails}
+        emailNote={emailNote}
         onMore={showMore}
         loadingMore={loadingMore}
       />

@@ -36,6 +36,8 @@ export interface LeaderboardPanelProps {
   /** Player ID to email, sent by the server to staff only. */
   emails?: Readonly<Record<string, string>> | undefined;
   /** Loads the next page; the button shows only while players remain. */
+  /** Staff only: why the emails are missing, when something went wrong. */
+  emailNote?: string | null | undefined;
   onMore?: (() => void) | undefined;
   loadingMore?: boolean | undefined;
 }
@@ -46,6 +48,7 @@ export function LeaderboardPanel({
   loading = false,
   error = null,
   emails,
+  emailNote,
   onMore,
   loadingMore = false,
 }: LeaderboardPanelProps) {
@@ -134,6 +137,7 @@ export function LeaderboardPanel({
           </tbody>
         </table>
       )}
+      {emailNote && <p className="note">{emailNote}</p>}
       {snapshot && snapshot.total !== undefined && (
         <p className="note fb-leaderboard__count">
           Showing {snapshot.entries.length} of {snapshot.total} players

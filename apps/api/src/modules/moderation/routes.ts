@@ -72,23 +72,20 @@ export async function handleModerationRoutes(
       .map((id) => id.trim())
       .filter(Boolean)
       .slice(0, 100);
-    const { result } = await deps.audit.audited(
-      {
-        actorId: staff.playerId,
-        action: "view_player_emails",
-        target: "leaderboard",
-        reason: `Looked up ${ids.length} player emails`,
-        timestamp: now().toISOString(),
-      },
-      async () => {
-        const emails: Record<string, string> = {};
-        for (const id of ids) {
-          const email = await deps.emailOf?.(id as PlayerId);
-          if (email) emails[id] = email;
-        }
-        return emails;
-      },
-    );
+    // Recorded for the audit trail, but a slow or missing audit store must
+    // never stop an administrator from reading the list.
+    deps.audit.record({
+      actorId: staff.playerId,
+      action: "view_player_emails",
+      target: "leaderboard",
+      reason: `Looked up ${ids.length} player emails`,
+      timestamp: now().toISOString(),
+    });
+    const result: Record<string, string> = {};
+    for (const id of ids) {
+      const email = await deps.emailOf?.(id as PlayerId);
+      if (email) result[id] = email;
+    }
     sendSuccess(response, requestId, { emails: result });
     return true;
   }
