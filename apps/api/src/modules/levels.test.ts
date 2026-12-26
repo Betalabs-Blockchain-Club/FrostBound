@@ -195,6 +195,22 @@ describe("levels from purchases", () => {
   });
 });
 
+describe("staff see player emails", () => {
+  it("gives an admin the email of each player and refuses a player", async () => {
+    const ask =
+      "/v1/admin/moderation/player-emails?ids=player_alice,player_bob";
+    const admin = await call<{ emails: Record<string, string> }>("admin", ask);
+    expect(admin.status).toBe(200);
+    expect(admin.data.emails).toEqual({
+      player_alice: "alice@college.test",
+      player_bob: "bob@college.test",
+    });
+    const mod = await call<{ emails: Record<string, string> }>("mod", ask);
+    expect(mod.status).toBe(200);
+    expect((await call("alice", ask)).status).toBe(403);
+  });
+});
+
 describe("leaderboard pages", () => {
   it("pages through every player, with global ranks and a total", async () => {
     const progression = new ProgressionService(
