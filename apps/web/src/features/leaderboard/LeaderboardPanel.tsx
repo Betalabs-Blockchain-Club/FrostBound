@@ -35,6 +35,9 @@ export interface LeaderboardPanelProps {
   error?: string | null;
   /** Player ID to email, sent by the server to staff only. */
   emails?: Readonly<Record<string, string>> | undefined;
+  /** Loads the next page; the button shows only while players remain. */
+  onMore?: (() => void) | undefined;
+  loadingMore?: boolean | undefined;
 }
 
 export function LeaderboardPanel({
@@ -43,6 +46,8 @@ export function LeaderboardPanel({
   loading = false,
   error = null,
   emails,
+  onMore,
+  loadingMore = false,
 }: LeaderboardPanelProps) {
   if (loading) {
     return (
@@ -128,6 +133,24 @@ export function LeaderboardPanel({
             ))}
           </tbody>
         </table>
+      )}
+      {snapshot && snapshot.total !== undefined && (
+        <p className="note fb-leaderboard__count">
+          Showing {snapshot.entries.length} of {snapshot.total} players
+          {onMore && snapshot.entries.length < snapshot.total && (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="fb-copy-id"
+                disabled={loadingMore}
+                onClick={onMore}
+              >
+                {loadingMore ? "Loading…" : "Show more"}
+              </button>
+            </>
+          )}
+        </p>
       )}
 
       <h3>Achievements</h3>

@@ -116,27 +116,37 @@ export function LeaderboardScreen({
   const [achievements, setAchievements] = useState<PlayerAchievement[]>([]);
   const [emails, setEmails] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Only staff are sent emails; everyone else just gets a refusal.
+  const loadEmails = useCallback(
+    (entries: LeaderboardSnapshot["entries"], isActive: () => boolean) => {
+      const ids = entries.map((entry) => entry.playerId).join(",");
+      if (!ids) return;
+      void request<{ emails: Record<string, string> }>(
+        `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids)}`,
+      )
+        .then((result) => {
+          if (isActive())
+            setEmails((known) => ({ ...known, ...result.emails }));
+        })
+        .catch(() => undefined);
+    },
+    [request],
+  );
 
   useEffect(() => {
     let active = true;
     void Promise.all([
-      request<LeaderboardSnapshot>("/v1/leaderboards?limit=25"),
+      request<LeaderboardSnapshot>("/v1/leaderboards?limit=50"),
       request<{ achievements: PlayerAchievement[] }>("/v1/achievements/me"),
     ])
       .then(([leaderboard, personal]) => {
         if (!active) return;
         setSnapshot(leaderboard);
         setAchievements(personal.achievements);
-        // Only staff are sent emails; everyone else just gets a refusal.
-        const ids = leaderboard.entries
-          .map((entry) => entry.playerId)
-          .join(",");
-        void request<{ emails: Record<string, string> }>(
-          `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids)}`,
-        )
-          .then((result) => active && setEmails(result.emails))
-          .catch(() => undefined);
+        loadEmails(leaderboard.entries, () => active);
       })
       .catch((cause: unknown) => {
         if (active) setError(errorText(cause));
@@ -147,7 +157,29 @@ export function LeaderboardScreen({
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, loadEmails]);
+
+  const showMore = () => {
+    if (!snapshot || loadingMore) return;
+    setLoadingMore(true);
+    void request<LeaderboardSnapshot>(
+      `/v1/leaderboards?limit=50&offset=${snapshot.entries.length}`,
+    )
+      .then((page) => {
+        setSnapshot((current) =>
+          current
+            ? {
+                ...current,
+                ...(page.total === undefined ? {} : { total: page.total }),
+                entries: [...current.entries, ...page.entries],
+              }
+            : page,
+        );
+        loadEmails(page.entries, () => true);
+      })
+      .catch((cause: unknown) => setError(errorText(cause)))
+      .finally(() => setLoadingMore(false));
+  };
 
   return (
     <section className="fb-page">
@@ -159,6 +191,8 @@ export function LeaderboardScreen({
         loading={loading}
         error={error}
         emails={emails}
+        onMore={showMore}
+        loadingMore={loadingMore}
       />
     </section>
   );

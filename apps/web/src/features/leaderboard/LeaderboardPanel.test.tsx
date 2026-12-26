@@ -108,4 +108,41 @@ describe("LeaderboardPanel (FB-20)", () => {
     expect(withEmail).toContain("ace@example.test");
     expect(withEmail).toContain("fb-leaderboard__email");
   });
+
+  it("says how many players are shown and offers more only while some remain", () => {
+    const entry = (n: number) => ({
+      rank: n,
+      playerId: `player_${n}`,
+      displayNameOrAlias: `Villager ${n}`,
+      avatarId: "avatar_01",
+      level: 1,
+      title: "Newcomer",
+      lifetimeSpent: 0,
+      achievementCount: 0,
+    });
+    const snapshot = (total: number) =>
+      ({
+        generatedAt: "2026-12-26T00:00:00.000Z",
+        entries: [entry(1), entry(2)],
+        total,
+      }) as never;
+    const partial = renderToStaticMarkup(
+      <LeaderboardPanel
+        snapshot={snapshot(5)}
+        achievements={[]}
+        onMore={() => undefined}
+      />,
+    );
+    expect(partial).toContain("Showing 2 of 5 players");
+    expect(partial).toContain("Show more");
+    const complete = renderToStaticMarkup(
+      <LeaderboardPanel
+        snapshot={snapshot(2)}
+        achievements={[]}
+        onMore={() => undefined}
+      />,
+    );
+    expect(complete).toContain("Showing 2 of 2 players");
+    expect(complete).not.toContain("Show more");
+  });
 });

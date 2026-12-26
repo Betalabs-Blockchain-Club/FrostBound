@@ -195,6 +195,40 @@ describe("levels from purchases", () => {
   });
 });
 
+describe("leaderboard pages", () => {
+  it("pages through every player, with global ranks and a total", async () => {
+    const progression = new ProgressionService(
+      new ActivityService(),
+      undefined,
+      undefined,
+      undefined,
+      async () =>
+        Array.from({ length: 7 }, (_, i) => ({
+          playerId: `p${i}`,
+          lifetimeSpent: (7 - i) * 10,
+        })),
+    );
+    const first = await progression.getLeaderboard(3);
+    expect(first).toMatchObject({ total: 7, offset: 0 });
+    expect(first.entries.map((e) => e.rank)).toEqual([1, 2, 3]);
+    const second = await progression.getLeaderboard(3, new Date(), 3);
+    expect(second.entries.map((e) => e.rank)).toEqual([4, 5, 6]);
+    expect(second.offset).toBe(3);
+    const last = await progression.getLeaderboard(3, new Date(), 6);
+    expect(last.entries.map((e) => e.rank)).toEqual([7]);
+    const seen = [...first.entries, ...second.entries, ...last.entries];
+    expect(new Set(seen.map((e) => e.playerId)).size).toBe(7);
+    // A bad offset starts from the top; the page size is still capped.
+    expect((await progression.getLeaderboard(3, new Date(), -4)).offset).toBe(
+      0,
+    );
+    expect((await progression.getLeaderboard(3, new Date(), 1.5)).offset).toBe(
+      0,
+    );
+    expect((await progression.getLeaderboard(9999)).entries).toHaveLength(7);
+  });
+});
+
 describe("village stage", () => {
   it("moves through all four stages as players spend", async () => {
     const spent = new Map<string, number>();

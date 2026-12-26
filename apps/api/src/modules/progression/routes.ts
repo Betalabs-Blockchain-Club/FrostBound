@@ -57,7 +57,12 @@ export async function handleProgressionRoutes(
 
   if (method === "GET" && url.pathname === "/v1/leaderboards") {
     const limit = Number(url.searchParams.get("limit") ?? 25);
-    const data = await deps.progression.getLeaderboard(limit, now);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const data = await deps.progression.getLeaderboard(
+      Number.isFinite(limit) ? limit : 25,
+      now,
+      Number.isFinite(offset) ? Math.trunc(offset) : 0,
+    );
     sendSuccess(response, requestId, data);
     return true;
   }

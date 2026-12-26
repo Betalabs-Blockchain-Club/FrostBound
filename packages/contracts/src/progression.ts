@@ -86,6 +86,10 @@ export interface LeaderboardSnapshot {
   scoringRule: string;
   tieBreakRule: string;
   entries: readonly LeaderboardEntry[];
+  /** Every eligible player, however many entries this page holds. */
+  total?: number;
+  /** How many players come before the first entry. */
+  offset?: number;
 }
 
 export function isTreeEligibleResource(

@@ -379,8 +379,10 @@ export class ProgressionService {
   async getLeaderboard(
     limit = 25,
     now: Date = new Date(),
+    offset = 0,
   ): Promise<LeaderboardSnapshot> {
     const boundedLimit = Math.min(Math.max(1, limit), 100);
+    const start = Number.isInteger(offset) && offset > 0 ? offset : 0;
     const rows = (await this.standings()).map((standing) => ({
       ...standing,
       ...playerLevel(standing.lifetimeSpent),
@@ -395,11 +397,11 @@ export class ProgressionService {
         a.playerId.localeCompare(b.playerId),
     );
     const entries: LeaderboardEntry[] = rows
-      .slice(0, boundedLimit)
+      .slice(start, start + boundedLimit)
       .map((row, index) => {
         const profile = this.resolvePublicProfile(row.playerId);
         return sanitizeLeaderboardEntry({
-          rank: index + 1,
+          rank: start + index + 1,
           playerId: row.playerId,
           displayNameOrAlias:
             row.displayName ??
@@ -419,6 +421,8 @@ export class ProgressionService {
       tieBreakRule:
         "By level, then lifetime Snowflakes spent, then achievements.",
       entries,
+      total: rows.length,
+      offset: start,
     };
   }
 
