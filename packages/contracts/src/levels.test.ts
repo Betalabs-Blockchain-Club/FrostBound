@@ -42,16 +42,16 @@ describe("community level", () => {
 
   it("has fixed targets whatever the size of the village", () => {
     for (const size of [1, 10, 67, 500])
-      expect(village(size, 0).stageThresholds).toEqual([0, 30, 70, 130]);
+      expect(village(size, 0).stageThresholds).toEqual([0, 15, 35, 65]);
   });
 
   it("passes through all four stages in order", () => {
-    expect(village(200, 29).stage).toBe(1);
-    expect(village(200, 30)).toMatchObject({ stage: 2, nextStageAt: 70 });
-    expect(village(200, 69).stage).toBe(2);
-    expect(village(200, 70).stage).toBe(3);
-    expect(village(200, 129).stage).toBe(3);
-    expect(village(200, 130)).toMatchObject({
+    expect(village(200, 14).stage).toBe(1);
+    expect(village(200, 15)).toMatchObject({ stage: 2, nextStageAt: 35 });
+    expect(village(200, 34).stage).toBe(2);
+    expect(village(200, 35).stage).toBe(3);
+    expect(village(200, 64).stage).toBe(3);
+    expect(village(200, 65)).toMatchObject({
       stage: 4,
       stageName: "Grand Celebration",
       nextStageAt: null,
@@ -59,10 +59,10 @@ describe("community level", () => {
   });
 
   it("never falls below the best the village has reached", () => {
-    const peak = village(50, 40).communityLevel;
+    const peak = village(50, 20).communityLevel;
     const after = communityStanding([1, 1, 2], peak);
-    expect(after).toMatchObject({ communityLevel: 40, stage: 2 });
-    expect(communityStanding([], 70).stage).toBe(3);
+    expect(after).toMatchObject({ communityLevel: 20, stage: 2 });
+    expect(communityStanding([], 35).stage).toBe(3);
     expect(communityStanding([3, 3], 0).communityLevel).toBe(4);
   });
 

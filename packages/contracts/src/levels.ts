@@ -40,9 +40,9 @@ export function playerLevel(lifetimeSpent: number): PlayerLevel {
 export const COMMUNITY_STAGE_RULES = {
   stages: [
     { stage: 1, name: "Dormant", levelUps: 0 },
-    { stage: 2, name: "Awakening", levelUps: 30 },
-    { stage: 3, name: "Festive", levelUps: 70 },
-    { stage: 4, name: "Grand Celebration", levelUps: 130 },
+    { stage: 2, name: "Awakening", levelUps: 15 },
+    { stage: 3, name: "Festive", levelUps: 35 },
+    { stage: 4, name: "Grand Celebration", levelUps: 65 },
   ],
 } as const;
 

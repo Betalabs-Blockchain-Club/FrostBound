@@ -264,14 +264,14 @@ describe("village stage", () => {
     };
     const stage = async () => (await progression.getTreeState()).currentStage;
     expect(await stage()).toBe(1);
-    // Every player at level 2 is one level-up, and the targets are 30/70/130.
-    raise(29, 100);
+    // Every player at level 2 is one level-up, and the targets are 15/35/65.
+    raise(14, 100);
     expect(await stage()).toBe(1);
-    raise(30, 100);
+    raise(15, 100);
     expect(await stage()).toBe(2);
-    raise(70, 100);
+    raise(35, 100);
     expect(await stage()).toBe(3);
-    raise(130, 100);
+    raise(65, 100);
     expect(await stage()).toBe(4);
     expect((await progression.getTreeState()).nextMilestone).toBeNull();
   });
@@ -290,25 +290,25 @@ describe("village stage", () => {
           lifetimeSpent: spent.get(`p${i}`) ?? 0,
         })),
     );
-    for (let i = 0; i < 40; i++) spent.set(`p${i}`, 100);
+    for (let i = 0; i < 20; i++) spent.set(`p${i}`, 100);
     const state = async () => progression.getTreeState();
     expect((await state()).currentStage).toBe(2);
-    expect((await state()).communityLevel).toBe(40);
+    expect((await state()).communityLevel).toBe(20);
     // Refunds: everyone's spending goes away.
     spent.clear();
     expect(await state()).toMatchObject({
       currentStage: 2,
-      communityLevel: 40,
+      communityLevel: 20,
     });
     // The players leave.
     players = 5;
     expect(await state()).toMatchObject({
       currentStage: 2,
-      communityLevel: 40,
+      communityLevel: 20,
     });
     // New progress still counts once it passes the old best.
     players = 200;
-    for (let i = 0; i < 45; i++) spent.set(`p${i}`, 100);
-    expect((await state()).communityLevel).toBe(45);
+    for (let i = 0; i < 25; i++) spent.set(`p${i}`, 100);
+    expect((await state()).communityLevel).toBe(25);
   });
 });
