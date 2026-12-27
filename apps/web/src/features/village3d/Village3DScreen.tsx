@@ -88,6 +88,7 @@ import {
 import { Villagers } from "./npc/Villagers.js";
 import { FrostyActor, FROSTY_URL, FROSTY_SPOT } from "../frosty/FrostyActor.js";
 import { FrostyGuide } from "../frosty/FrostyGuide.js";
+import { FrostyMailButton } from "../frosty/FrostyNews.js";
 import { useFrosty } from "../frosty/useFrosty.js";
 import {
   Atmosphere,
@@ -2320,6 +2321,7 @@ export function Village3DScreen({
                   isLocked={isLocked}
                 />
               )}
+              <FrostyMailButton playerId={playerId} onNavigate={onNavigate} />
               <MusicMenu />
               <details className="fb-3d-player-menu" data-menu>
                 <summary aria-label={`Player menu for ${playerName}`}>

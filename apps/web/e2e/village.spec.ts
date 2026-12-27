@@ -7,6 +7,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { COTTAGE_MANIFEST, DEFAULT_APPEARANCE } from "@frostbound/contracts";
+import { WHATS_NEW } from "../src/features/frosty/whatsNew.js";
 
 const response = (data: unknown) => ({ data, requestId: "e2e" });
 
@@ -15,6 +16,8 @@ interface MockOptions {
   ownedItems?: { itemId: string; quantity: number }[];
   /** Behave as a first login, so Frosty's welcome tour appears. */
   tour?: boolean;
+  /** Behave as a player who has not yet read Frosty's latest note. */
+  news?: boolean;
 }
 
 const hex = (digit: string, length = 64) => `0x${digit.repeat(length)}`;
@@ -58,12 +61,25 @@ const PURCHASES = {
 
 async function mockServices(
   page: Page,
-  { apiFailure = false, ownedItems = [], tour = false }: MockOptions = {},
+  {
+    apiFailure = false,
+    ownedItems = [],
+    tour = false,
+    news = false,
+  }: MockOptions = {},
 ) {
   if (!tour) {
     // A returning player: the welcome tour stays out of the way.
     await page.addInitScript(() =>
       localStorage.setItem("frostbound.frosty.v1.student_e2e", "completed"),
+    );
+  }
+  if (!news) {
+    // Already read, so Frosty's greeting stays out of the way too.
+    await page.addInitScript(
+      (version) =>
+        localStorage.setItem("frostbound.frosty.news.v1.student_e2e", version),
+      WHATS_NEW.version,
     );
   }
   let santaJoined = false;
@@ -407,8 +423,12 @@ function phoneSized<T extends { width: number; height: number }>(size: T): T {
     : size;
 }
 
-async function enterVillage(page: Page, path = "/", { tour = false } = {}) {
-  const missingAuthHeaders = await mockServices(page, { tour });
+async function enterVillage(
+  page: Page,
+  path = "/",
+  { tour = false, news = false } = {},
+) {
+  const missingAuthHeaders = await mockServices(page, { tour, news });
   await page.goto(`/e2e/harness.html?path=${encodeURIComponent(path)}`);
   await expect(
     page.getByRole("heading", { name: "Winter Village" }),
@@ -1834,6 +1854,30 @@ test("menus close on outside press, toggle and Escape, but not inside", async ({
     await page.mouse.click(8, 400);
     await expect(menu, `${selector} outside`).not.toHaveAttribute("open");
   }
+});
+
+test("Frosty greets a returning player once per update, with a mail button", async ({
+  page,
+}) => {
+  await enterVillage(page, "/", { news: true });
+  const greeting = page.getByRole("dialog", { name: "Frosty says hello!" });
+  await expect(greeting).toBeVisible();
+  await expect(greeting).toContainText("Hello, Winter Student!");
+  await expect(greeting).toContainText(WHATS_NEW.title);
+  const mail = page.getByRole("button", { name: /Letter from Frosty/ });
+  await expect(mail).toBeVisible();
+  await expect(mail).toHaveAccessibleName(/unread/);
+  await greeting.getByRole("button", { name: "Thank you, Frosty!" }).click();
+  await expect(greeting).toBeHidden();
+  await expect(mail).not.toHaveAccessibleName(/unread/);
+  // Read once: it is remembered, so the next visit stays quiet.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        localStorage.getItem("frostbound.frosty.news.v1.student_e2e"),
+      ),
+    )
+    .toBe(WHATS_NEW.version);
 });
 
 test("Frosty welcomes a new player once and can restart the tour", async ({
@@ -5439,6 +5483,11 @@ test.describe("sign-in and sign-out transitions", () => {
     // The second player is a returning one too: no welcome tour in the way.
     await page.addInitScript(() =>
       localStorage.setItem("frostbound.frosty.v1.second_e2e", "completed"),
+    );
+    await page.addInitScript(
+      (version) =>
+        localStorage.setItem("frostbound.frosty.news.v1.second_e2e", version),
+      WHATS_NEW.version,
     );
     // The second account answers as a different player.
     await page.route("**/v1/me", async (route) => {

@@ -11,6 +11,7 @@ import {
   LoadingState,
 } from "../../components/ui/States.js";
 import type { OptionalFeatureApi } from "./api.js";
+import { FrostyLetter } from "../frosty/FrostyNews.js";
 import { cottageStore } from "../cottage/store.js";
 
 function messageOf(error: unknown): string {
@@ -143,6 +144,7 @@ export function PostOfficeScreen(props: {
           the server.
         </p>
       </header>
+      <FrostyLetter playerId={props.playerId} />
       {notice && (
         <p role="status" className="fb-notice">
           {notice}
