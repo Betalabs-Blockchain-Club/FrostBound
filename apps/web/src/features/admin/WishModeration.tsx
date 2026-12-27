@@ -16,7 +16,7 @@ export function WishModeration({ api }: { api: CommunityApi }) {
       setWishes(result.items);
       const authors = [...new Set(result.items.map((wish) => wish.playerId))];
       void api
-        .playerEmails?.(authors.slice(0, 100))
+        .playerEmails?.(authors)
         .then((known) => setEmails((before) => ({ ...before, ...known })))
         .catch(() => undefined);
       setLocked(new Set(result.locked.map((entry) => entry.playerId)));

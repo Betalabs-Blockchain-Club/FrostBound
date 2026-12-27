@@ -27,6 +27,9 @@ function errorText(error: unknown): string {
     : "The request could not be completed.";
 }
 
+/** Players per email lookup: 20 IDs keep the address well under the limit. */
+const EMAIL_BATCH = 20;
+
 function useAuthenticatedRequest(controller: SessionController) {
   return useMemo(
     () =>
@@ -126,29 +129,32 @@ export function LeaderboardScreen({
   // Only staff are sent emails; everyone else just gets a refusal.
   const loadEmails = useCallback(
     (entries: LeaderboardSnapshot["entries"], isActive: () => boolean) => {
-      const ids = entries.map((entry) => entry.playerId).join(",");
-      if (!ids) return;
-      void request<{ emails: Record<string, string> }>(
-        `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids)}`,
-      )
-        .then((result) => {
-          if (isActive())
-            setEmails((known) => ({ ...known, ...result.emails }));
-        })
-        .catch((cause: unknown) => {
-          // Regular players are refused on purpose; only a real fault is shown.
-          if (
-            !isActive() ||
-            (cause instanceof ApiRequestError &&
-              ["STAFF_ROLE_REQUIRED", "UNAUTHENTICATED"].includes(cause.code))
-          )
-            return;
-          setEmailNote(
-            cause instanceof ApiRequestError
-              ? `Player emails could not be loaded (${cause.code}).`
-              : "Player emails could not be loaded.",
-          );
-        });
+      // The server refuses addresses over 2,048 characters, so ask in batches.
+      const all = entries.map((entry) => entry.playerId);
+      for (let start = 0; start < all.length; start += EMAIL_BATCH) {
+        const ids = all.slice(start, start + EMAIL_BATCH).join(",");
+        void request<{ emails: Record<string, string> }>(
+          `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids)}`,
+        )
+          .then((result) => {
+            if (isActive())
+              setEmails((known) => ({ ...known, ...result.emails }));
+          })
+          .catch((cause: unknown) => {
+            // Regular players are refused on purpose; only a real fault shows.
+            if (
+              !isActive() ||
+              (cause instanceof ApiRequestError &&
+                ["STAFF_ROLE_REQUIRED", "UNAUTHENTICATED"].includes(cause.code))
+            )
+              return;
+            setEmailNote(
+              cause instanceof ApiRequestError
+                ? `Player emails could not be loaded (${cause.code}).`
+                : "Player emails could not be loaded.",
+            );
+          });
+      }
     },
     [request],
   );

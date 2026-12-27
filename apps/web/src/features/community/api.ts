@@ -149,11 +149,16 @@ export function createCommunityApi(options: {
         locked: { playerId: string; reason: string }[];
       }>,
     playerEmails: async (ids) => {
-      if (ids.length === 0) return {};
-      const result = (await call(
-        `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(ids.join(","))}`,
-      )) as { emails: Record<string, string> };
-      return result.emails;
+      // The server refuses addresses over 2,048 characters: ask in batches.
+      const emails: Record<string, string> = {};
+      for (let start = 0; start < ids.length; start += 20) {
+        const batch = ids.slice(start, start + 20).join(",");
+        const result = (await call(
+          `/v1/admin/moderation/player-emails?ids=${encodeURIComponent(batch)}`,
+        )) as { emails: Record<string, string> };
+        Object.assign(emails, result.emails);
+      }
+      return emails;
     },
     setWishHidden: async (wishId, hidden) => {
       await call(
