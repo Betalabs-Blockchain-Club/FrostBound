@@ -6,6 +6,8 @@ import {
   type ResourceBalance,
 } from "@frostbound/contracts";
 import { requestApi } from "../../lib/api.js";
+import { requestHumanToken } from "../../lib/humanCheck.js";
+import { signalHeaders } from "../../lib/humanSignals.js";
 import { createPlayTickets } from "../../lib/playTickets.js";
 
 /** `GET /v1/activities` response (FB-18). */
@@ -30,6 +32,8 @@ export interface ActivitiesApi {
   ): Promise<ActivityCompletionResult>;
   /** Tells the server a card was opened, so its reward can be claimed. */
   openCard?(activityId: string): Promise<void>;
+  /** Reports a hidden control being touched. */
+  tripwire?(): Promise<void>;
 }
 
 /**
@@ -56,15 +60,21 @@ export function createActivitiesApi(options: {
     return result.data;
   }
 
-  const tickets = createPlayTickets((kind, id) =>
-    call("/v1/play/start", {
-      method: "POST",
-      body: JSON.stringify({ kind, id }),
-    }),
+  const tickets = createPlayTickets(
+    (kind, id, headers) =>
+      call("/v1/play/start", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ kind, id }),
+      }),
+    { signals: signalHeaders, humanToken: requestHumanToken },
   );
 
   return {
     openCard: (activityId) => tickets.open("activity", activityId),
+    tripwire: async () => {
+      await call("/v1/play/tripwire", { method: "POST", body: "{}" });
+    },
     listActivities: () => call<ActivityList>("/v1/activities"),
     getTodayQuests: () => call<TodayQuests>("/v1/quests/today"),
     completeActivity: (activityId, idempotencyKey) =>

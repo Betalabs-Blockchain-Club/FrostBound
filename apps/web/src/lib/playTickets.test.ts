@@ -68,4 +68,50 @@ describe("play tickets", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(await caught).toBe("REWARDS_ON_HOLD");
   });
+
+  it("sends what the browser reports with the request and the claim", async () => {
+    const start = vi.fn(async () => ({ ticket: "t1", minSeconds: 0 }));
+    const tickets = createPlayTickets(start, {
+      signals: () => ({ "x-play-signals": "webdriver" }),
+    });
+    await tickets.open("activity", "act_a");
+    expect(start).toHaveBeenCalledWith("activity", "act_a", {
+      "x-play-signals": "webdriver",
+    });
+    const pending = tickets.claim("activity", "act_a", async (h) => h);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await pending).toEqual({
+      "x-play-signals": "webdriver",
+      "x-play-ticket": "t1",
+    });
+  });
+
+  it("gets a human-check token when the server asks, and tries again", async () => {
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiRequestError("check", "HUMAN_CHECK_REQUIRED", "r"),
+      )
+      .mockResolvedValueOnce({ ticket: "t9", minSeconds: 0 });
+    const humanToken = vi.fn(async () => "turnstile-token");
+    const tickets = createPlayTickets(start, { humanToken });
+    await tickets.open("daily_quest", "daily.a-b");
+    expect(humanToken).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenLastCalledWith("daily_quest", "daily.a-b", {
+      "x-human-token": "turnstile-token",
+    });
+  });
+
+  it("gives up quietly when no human-check token can be had", async () => {
+    const start = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiRequestError("check", "HUMAN_CHECK_REQUIRED", "r"),
+      );
+    const tickets = createPlayTickets(start, {
+      humanToken: async () => undefined,
+    });
+    await tickets.open("activity", "act_a");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
 });

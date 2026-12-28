@@ -1,10 +1,19 @@
 import { ApiRequestError } from "./api.js";
+import { startBehaviourWatch } from "./humanSignals.js";
 
 type Kind = "activity" | "daily_quest";
 type Start = (
   kind: Kind,
   id: string,
+  headers: Record<string, string>,
 ) => Promise<{ ticket: string; minSeconds: number }>;
+
+interface Options {
+  /** Extra request headers, such as what the browser reports about itself. */
+  signals?: () => Record<string, string>;
+  /** A fresh human-check token, when the server asks for one. */
+  humanToken?: () => Promise<string | undefined>;
+}
 
 const RETRY_CODES = ["PLAY_TICKET_EXPIRED", "PLAY_TICKET_USED"];
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -15,13 +24,30 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
  * time has passed and sends it. If there is none (an older server, or the
  * request failed) the claim just goes without, and the server decides.
  */
-export function createPlayTickets(start: Start) {
+export function createPlayTickets(start: Start, options: Options = {}) {
+  startBehaviourWatch();
   const held = new Map<string, { ticket: string; readyAt: number }>();
   const key = (kind: Kind, id: string) => `${kind}:${id}`;
 
   async function open(kind: Kind, id: string): Promise<void> {
     try {
-      const { ticket, minSeconds } = await start(kind, id);
+      const signals = options.signals?.() ?? {};
+      let given;
+      try {
+        given = await start(kind, id, signals);
+      } catch (error) {
+        // The server wants proof of a person first (Cloudflare Turnstile).
+        if (
+          !(error instanceof ApiRequestError) ||
+          error.code !== "HUMAN_CHECK_REQUIRED" ||
+          !options.humanToken
+        )
+          throw error;
+        const token = await options.humanToken();
+        if (!token) return;
+        given = await start(kind, id, { ...signals, "x-human-token": token });
+      }
+      const { ticket, minSeconds } = given;
       if (typeof ticket !== "string" || !Number.isFinite(minSeconds)) return;
       held.set(key(kind, id), {
         ticket,
@@ -50,7 +76,10 @@ export function createPlayTickets(start: Start) {
   ): Promise<T> {
     const attempt = async () => {
       const ticket = await take(kind, id);
-      return run(ticket ? { "x-play-ticket": ticket } : {});
+      return run({
+        ...(options.signals?.() ?? {}),
+        ...(ticket ? { "x-play-ticket": ticket } : {}),
+      });
     };
     try {
       return await attempt();

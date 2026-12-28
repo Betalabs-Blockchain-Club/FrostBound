@@ -18,6 +18,35 @@ import { ApiRouteError } from "../../http/router.js";
 export type PlayKind = "activity" | "daily_quest";
 export const PLAY_KINDS: readonly PlayKind[] = ["activity", "daily_quest"];
 
+/**
+ * What the website reports about the browser. A "hard" signal is something a
+ * normal browser never sets (a webdriver flag, a headless build, a test tool's
+ * globals), so the claim is refused. A "soft" one (no pointer movement before
+ * a click, every click dead-centre, synthetic events) only adds a strike.
+ */
+export const HARD_SIGNALS = new Set([
+  "webdriver",
+  "headless_ua",
+  "automation_globals",
+  "zero_screen",
+]);
+export const SOFT_SIGNALS = new Set([
+  "untrusted_event",
+  "no_pointer_movement",
+  "centered_clicks",
+]);
+
+export function parseSignals(header: string | string[] | undefined): string[] {
+  const raw = Array.isArray(header) ? header[0] : header;
+  if (!raw) return [];
+  return raw
+    .slice(0, 300)
+    .split(",")
+    .map((code) => code.trim())
+    .filter((code) => /^[a-z_]{1,32}$/.test(code))
+    .slice(0, 12);
+}
+
 export interface RewardHold {
   playerId: string;
   reason: string;
@@ -51,6 +80,7 @@ export class PlayProofService {
   private readonly used = new Map<string, number>();
   private readonly strikes = new Map<string, number[]>();
   private readonly holds = new Map<string, RewardHold>();
+  private readonly humanPass = new Map<string, number>();
 
   constructor(private readonly options: PlayProofOptions = {}) {
     this.secret = options.secret || randomBytes(32).toString("hex");
@@ -95,6 +125,37 @@ export class PlayProofService {
     return createHmac("sha256", this.secret)
       .update(`${playerId}|${kind}|${targetId}|${nonce}|${issuedAt}`)
       .digest("hex");
+  }
+
+  /**
+   * Applies what the browser reported. A hard signal refuses the request and
+   * counts a strike; soft ones only count strikes.
+   */
+  applySignals(playerId: string, signals: readonly string[], now: Date): void {
+    this.assertNotOnHold(playerId);
+    const hard = signals.find((code) => HARD_SIGNALS.has(code));
+    if (hard) throw this.strike(playerId, now, "AUTOMATION_SUSPECTED", hard);
+    for (const code of signals)
+      if (SOFT_SIGNALS.has(code)) this.strike(playerId, now, code, code);
+    this.assertNotOnHold(playerId);
+  }
+
+  /** A hidden control was touched: no person can reach it. Pause at once. */
+  trip(playerId: string, now: Date): void {
+    this.hold(playerId, 1, "touched a hidden control", now);
+  }
+
+  /** The player passed the human check; it holds for a while. */
+  grantHumanPass(playerId: string, now: Date, ms = 30 * 60 * 1000): void {
+    this.humanPass.set(playerId, now.getTime() + ms);
+  }
+
+  hasHumanPass(playerId: string, now: Date): boolean {
+    const until = this.humanPass.get(playerId);
+    if (until === undefined) return false;
+    if (until > now.getTime()) return true;
+    this.humanPass.delete(playerId);
+    return false;
   }
 
   /** Hands out a ticket when a card is opened. */
@@ -187,17 +248,24 @@ export class PlayProofService {
       );
   }
 
-  private strike(playerId: string, now: Date, code: string): ApiRouteError {
+  private strike(
+    playerId: string,
+    now: Date,
+    code: string,
+    detail: string = code,
+  ): ApiRouteError {
     const cutoff = now.getTime() - this.strikeWindowMs;
     const recent = (this.strikes.get(playerId) ?? []).filter((t) => t > cutoff);
     recent.push(now.getTime());
     this.strikes.set(playerId, recent);
     if (recent.length >= this.strikeLimit)
-      this.hold(playerId, recent.length, code, now);
+      this.hold(playerId, recent.length, detail, now);
     return new ApiRouteError(
       409,
       code,
-      "That reward could not be confirmed. Play the card, then claim it.",
+      code === "AUTOMATION_SUSPECTED"
+        ? "This browser looks automated, so rewards are not available from it."
+        : "That reward could not be confirmed. Play the card, then claim it.",
     );
   }
 
@@ -210,7 +278,10 @@ export class PlayProofService {
     if (this.holds.has(playerId)) return;
     const hold: RewardHold = {
       playerId,
-      reason: `${strikes} rejected reward claims in a few minutes (last: ${code})`,
+      reason:
+        strikes > 1
+          ? `${strikes} rejected or automated-looking claims in a few minutes (last: ${code})`
+          : `Automation suspected: ${code}`,
       strikes,
       flaggedAt: now.toISOString(),
     };

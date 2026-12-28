@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPhoneNow } from "../village3d/mobileLayout.js";
+import { Honeypot } from "./Honeypot.js";
 import type {
   DailyQuest,
   DailyQuestBoard,
@@ -48,6 +49,7 @@ function Story({
   if (!story || !story.remainingActivityIds.length) return null;
   return (
     <section className="fb-quest__story" aria-label="Story quest">
+      <Honeypot onTrip={() => void api.tripwire?.().catch(() => undefined)} />
       <h3>Story · {story.quest.title}</h3>
       {story.quest.requiredActivityIds.map((id) => (
         <button
@@ -216,6 +218,9 @@ export function QuestBoard({
           )}
           {!board && !error && <p>Fetching today's quests…</p>}
           {board?.shortage && <p>{board.shortage}</p>}
+          <Honeypot
+            onTrip={() => void api.tripwire?.().catch(() => undefined)}
+          />
           <ul>
             {board?.quests.map((quest) => (
               <li key={quest.id}>

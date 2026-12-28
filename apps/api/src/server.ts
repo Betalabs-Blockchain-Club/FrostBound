@@ -85,7 +85,9 @@ import type { PlayerRepository } from "./players/repository.js";
 import {
   checkPlayProof,
   handlePlayProofRoutes,
+  type HumanCheck,
 } from "./modules/playproof/routes.js";
+import { turnstileCheck } from "./modules/playproof/turnstile.js";
 import { PlayProofService } from "./modules/playproof/service.js";
 import type { Pool } from "pg";
 import {
@@ -131,6 +133,8 @@ export interface ApiServerDeps {
   moderation?: ModerationService | undefined;
   /** Proof of play. Injecting one switches enforcement on. */
   playProof?: PlayProofService | undefined;
+  /** The human check. Without one, it is built from TURNSTILE_SECRET_KEY. */
+  humanCheck?: HumanCheck | undefined;
   community?: CommunityService | undefined;
   adminAudit?: AdminAuditService | undefined;
   postOffice?: PostOfficeService | undefined;
@@ -159,7 +163,7 @@ function applyCors(
   response.setHeader("vary", "Origin");
   response.setHeader(
     "access-control-allow-headers",
-    "authorization, content-type, x-request-id, x-play-ticket",
+    "authorization, content-type, x-request-id, x-play-ticket, x-play-signals, x-human-token",
   );
   response.setHeader(
     "access-control-allow-methods",
@@ -424,6 +428,12 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       pool: deps.databasePool,
       secret: deps.env?.PLAY_PROOF_SECRET,
     });
+  // Cloudflare Turnstile, only when its secret key is configured.
+  const humanCheck: HumanCheck | undefined =
+    deps.humanCheck ??
+    (deps.env?.TURNSTILE_SECRET_KEY
+      ? turnstileCheck(deps.env.TURNSTILE_SECRET_KEY)
+      : undefined);
   const enforcePlayProof =
     deps.playProof !== undefined || deps.env?.PLAY_PROOF_ENFORCE === "true";
   const moderation =
@@ -567,6 +577,7 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
               playProof,
               audit: adminAudit,
               auth,
+              humanCheck,
               now: deps.now,
             })
           ) {

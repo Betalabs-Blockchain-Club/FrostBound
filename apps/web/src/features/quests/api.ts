@@ -4,6 +4,8 @@ import type {
   QuestLocality,
 } from "@frostbound/contracts";
 import { requestApi } from "../../lib/api.js";
+import { requestHumanToken } from "../../lib/humanCheck.js";
+import { signalHeaders } from "../../lib/humanSignals.js";
 import { createPlayTickets } from "../../lib/playTickets.js";
 
 export interface QuestApi {
@@ -12,6 +14,8 @@ export interface QuestApi {
   complete(questId: string, answer: unknown): Promise<QuestCompletionResult>;
   /** Tells the server a quest was opened, so its reward can be claimed. */
   openCard?(questId: string): Promise<void>;
+  /** Reports a hidden control being touched. */
+  tripwire?(): Promise<void>;
 }
 
 export function createQuestApi(options: {
@@ -22,15 +26,24 @@ export function createQuestApi(options: {
     headers.set("Authorization", `Bearer ${await options.getToken()}`);
     return (await requestApi<T>(path, { ...init, headers })).data;
   };
-  const tickets = createPlayTickets((kind, id) =>
-    call("/v1/play/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, id }),
-    }),
+  const tickets = createPlayTickets(
+    (kind, id, headers) =>
+      call("/v1/play/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ kind, id }),
+      }),
+    { signals: signalHeaders, humanToken: requestHumanToken },
   );
   return {
     openCard: (questId) => tickets.open("daily_quest", questId),
+    tripwire: async () => {
+      await call("/v1/play/tripwire", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+    },
     // The board sits over the 3D view, so an unreadable answer is an error
     // here rather than a crash there.
     board: async (locality) => {

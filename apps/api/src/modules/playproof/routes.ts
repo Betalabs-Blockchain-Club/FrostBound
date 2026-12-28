@@ -11,7 +11,17 @@ import {
   type PlayerSessionResolver,
 } from "../../middleware/auth.js";
 import type { AdminAuditService } from "../admin/audit.js";
-import { PLAY_KINDS, type PlayKind, type PlayProofService } from "./service.js";
+import {
+  PLAY_KINDS,
+  parseSignals,
+  type PlayKind,
+  type PlayProofService,
+} from "./service.js";
+
+/** Checks a human-check token with the provider (Cloudflare Turnstile). */
+export interface HumanCheck {
+  verify(token: string): Promise<boolean>;
+}
 
 const MODERATOR_ROLES = ["admin", "moderator"] as const;
 const ACTIVITY_COMPLETE = /^\/v1\/activities\/([a-z0-9_]+)\/complete$/;
@@ -38,12 +48,18 @@ export async function checkPlayProof(
   if (!target) return;
   const player = await requireEligiblePlayer(request, deps.auth);
   const header = request.headers["x-play-ticket"];
+  const at = deps.now?.() ?? new Date();
+  deps.playProof.applySignals(
+    player.playerId,
+    parseSignals(request.headers["x-play-signals"]),
+    at,
+  );
   deps.playProof.check(
     player.playerId,
     activity ? "activity" : "daily_quest",
     target[1]!,
     Array.isArray(header) ? header[0] : header,
-    deps.now?.() ?? new Date(),
+    at,
   );
 }
 
@@ -53,6 +69,8 @@ export async function handlePlayProofRoutes(
     playProof: PlayProofService;
     audit: AdminAuditService;
     auth: PlayerSessionResolver;
+    /** When set, a ticket also needs a passed human check (Turnstile). */
+    humanCheck?: HumanCheck | undefined;
     now?: (() => Date) | undefined;
   },
 ): Promise<boolean> {
@@ -60,8 +78,36 @@ export async function handlePlayProofRoutes(
   const method = request.method ?? "GET";
   const now = () => deps.now?.() ?? new Date();
 
+  // A hidden control that no person can reach. The answer is always the same,
+  // so a script learns nothing from it.
+  if (method === "POST" && url.pathname === "/v1/play/tripwire") {
+    const player = await requireEligiblePlayer(request, deps.auth);
+    deps.playProof.trip(player.playerId, now());
+    sendSuccess(response, requestId, { ok: true });
+    return true;
+  }
+
   if (method === "POST" && url.pathname === "/v1/play/start") {
     const player = await requireEligiblePlayer(request, deps.auth);
+    deps.playProof.applySignals(
+      player.playerId,
+      parseSignals(request.headers["x-play-signals"]),
+      now(),
+    );
+    if (
+      deps.humanCheck &&
+      !deps.playProof.hasHumanPass(player.playerId, now())
+    ) {
+      const given = request.headers["x-human-token"];
+      const token = Array.isArray(given) ? given[0] : given;
+      if (!token || !(await deps.humanCheck.verify(token.slice(0, 2048))))
+        throw new ApiRouteError(
+          403,
+          "HUMAN_CHECK_REQUIRED",
+          "Please confirm you are a person, then try again.",
+        );
+      deps.playProof.grantHumanPass(player.playerId, now());
+    }
     const body = (await readJsonBody(request)) as {
       kind?: unknown;
       id?: unknown;
