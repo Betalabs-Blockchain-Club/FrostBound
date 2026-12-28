@@ -70,3 +70,44 @@
     padding: 0 0.5rem;
   }
 }
+
+/* The village level-up pop-up: a few small pictures, very little text. */
+.fb-stage-new {
+  margin: 0.4rem 0 0.3rem;
+  text-align: center;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+.fb-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-stage-grid li {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0.4rem 0.25rem;
+  border: 1px solid rgb(120 80 30 / 0.45);
+  border-radius: 0.4rem;
+  background: rgb(120 80 30 / 0.12);
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.15;
+}
+.fb-stage-grid svg {
+  width: 3rem;
+  height: 3rem;
+}
+@media (max-height: 520px) {
+  .fb-stage-grid {
+    grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+  }
+  .fb-stage-grid svg {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+}

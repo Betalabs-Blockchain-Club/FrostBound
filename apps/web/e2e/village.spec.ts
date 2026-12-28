@@ -18,6 +18,8 @@ interface MockOptions {
   tour?: boolean;
   /** Behave as a player who has not yet read Frosty's latest note. */
   news?: boolean;
+  /** Behave as a player not yet told about the village's current stage. */
+  stageNews?: boolean;
 }
 
 const hex = (digit: string, length = 64) => `0x${digit.repeat(length)}`;
@@ -66,8 +68,15 @@ async function mockServices(
     ownedItems = [],
     tour = false,
     news = false,
+    stageNews = false,
   }: MockOptions = {},
 ) {
+  if (!stageNews) {
+    // Already told, so the village level-up pop-up stays out of the way.
+    await page.addInitScript(() =>
+      localStorage.setItem("frostbound.village.stage.seen.v1.student_e2e", "4"),
+    );
+  }
   if (!tour) {
     // A returning player: the welcome tour stays out of the way.
     await page.addInitScript(() =>
@@ -426,9 +435,13 @@ function phoneSized<T extends { width: number; height: number }>(size: T): T {
 async function enterVillage(
   page: Page,
   path = "/",
-  { tour = false, news = false } = {},
+  { tour = false, news = false, stageNews = false } = {},
 ) {
-  const missingAuthHeaders = await mockServices(page, { tour, news });
+  const missingAuthHeaders = await mockServices(page, {
+    tour,
+    news,
+    stageNews,
+  });
   await page.goto(`/e2e/harness.html?path=${encodeURIComponent(path)}`);
   await expect(
     page.getByRole("heading", { name: "Winter Village" }),
@@ -1878,6 +1891,45 @@ test("Frosty greets a returning player once per update, with a mail button", asy
       ),
     )
     .toBe(WHATS_NEW.version);
+});
+
+test("a village level-up pops up once, with a picture of what opened", async ({
+  page,
+}, testInfo) => {
+  await mockServices(page, { stageNews: true });
+  // Registered after the shared mocks, so that it is the one that answers.
+  await page.route("**/v1/community/level", (route) =>
+    route.fulfill({
+      status: 200,
+      json: response({ currentStage: 2, communityLevel: 3200 }),
+    }),
+  );
+  await page.goto(`/e2e/harness.html?path=${encodeURIComponent("/")}`);
+  const popup = page.getByRole("dialog", {
+    name: "The village reached Awakening!",
+  });
+  await expect(popup).toBeVisible();
+  await expect(popup).toContainText("Candy Shop");
+  await expect(popup).toContainText("Reindeer Stable");
+  // It must fit the screen whole, with its button reachable.
+  const box = (await popup.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height + 1);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width + 1);
+  if (process.env.STAGE_SHOT)
+    await page.screenshot({
+      path: `${process.env.STAGE_SHOT}-${testInfo.project.name}.png`,
+    });
+  await popup.getByRole("button", { name: "Let's explore!" }).click();
+  await expect(popup).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        localStorage.getItem("frostbound.village.stage.seen.v1.student_e2e"),
+      ),
+    )
+    .toBe("2");
 });
 
 test("Frosty welcomes a new player once and can restart the tour", async ({
@@ -5488,6 +5540,9 @@ test.describe("sign-in and sign-out transitions", () => {
       (version) =>
         localStorage.setItem("frostbound.frosty.news.v1.second_e2e", version),
       WHATS_NEW.version,
+    );
+    await page.addInitScript(() =>
+      localStorage.setItem("frostbound.village.stage.seen.v1.second_e2e", "4"),
     );
     // The second account answers as a different player.
     await page.route("**/v1/me", async (route) => {

@@ -1,5 +1,6 @@
 import { WarningNotice } from "../community/WarningNotice.js";
 import { FrostyGreeting } from "../frosty/FrostyNews.js";
+import { VillageStageGreeting } from "../frosty/VillageStageGreeting.js";
 import { CommunitySummary, LevelCard } from "../levels/LevelCards.js";
 import { Announcements } from "./Announcements.js";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -511,6 +512,10 @@ export function AuthenticatedApp(props: {
           playerId={props.me.player.id}
           playerName={props.me.player.displayName}
           onOpenLetter={() => navigate("/post-office")}
+        />
+        <VillageStageGreeting
+          controller={props.controller}
+          playerId={props.me.player.id}
         />
         <Suspense fallback={<LoadingState label="Preparing the 3D village…" />}>
           <Village3DScreen
