@@ -378,5 +378,6 @@ export * from "./quests.js";
 export * from "./questBank.js";
 export * from "./avatar.js";
 export * from "./levels.js";
+export * from "./premiumItems.js";
 export * from "./admin.js";
 export * from "./checkout.js";

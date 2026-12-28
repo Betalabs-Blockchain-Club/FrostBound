@@ -214,3 +214,7 @@ body:has(.fb-shop) .fb-stage-switcher {
   width: 5.5rem;
   height: 5.5rem;
 }
+
+.fb-shop__level {
+  font-weight: 600;
+}

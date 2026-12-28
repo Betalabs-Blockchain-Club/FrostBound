@@ -40,6 +40,8 @@ export interface ItemCatalogueEntry {
   available: boolean;
   acquisition: "free" | "market";
   snowflakePrice?: number;
+  /** The player level needed to buy it; open to all when absent. */
+  requiredLevel?: number;
   modelAssetId?: CottageDecorationModelId;
 }
 

@@ -614,6 +614,11 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
         : catalogueItem(body.itemId);
       if (s.items[item.id])
         fail(409, "ALREADY_OWNED", "You already own this item");
+      const needed = Number(
+        (item as { requiredLevel?: number }).requiredLevel ?? 0,
+      );
+      if (needed > 1 && playerLevel(lifetimeSpent(s)).level < needed)
+        fail(403, "LEVEL_TOO_LOW", `Reach level ${needed} to buy this`);
       spend(s, "snowflakes", item.snowflakePrice);
       s.lifetimeSpent = lifetimeSpent(s) + item.snowflakePrice;
       s.items[item.id] = (s.items[item.id] ?? 0) + 1;

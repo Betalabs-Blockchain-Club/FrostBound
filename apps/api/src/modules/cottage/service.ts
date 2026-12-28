@@ -53,6 +53,9 @@ export class CottageService {
     private readonly receipts?: PurchaseReceiptRecorder,
   ) {}
 
+  /** The player's level, for items that open at a higher one. */
+  levelOf: (playerId: PlayerId) => Promise<number> = async () => 1;
+
   get recordsReceipts(): boolean {
     return Boolean(this.pool && this.receipts);
   }
@@ -512,6 +515,15 @@ export class CottageService {
           .listCatalogue()
           .find((candidate) => candidate.id === itemId);
     const price = item?.snowflakePrice;
+    const needed =
+      item && "requiredLevel" in item ? Number(item.requiredLevel) : 0;
+    if (needed > 1 && (await this.levelOf(playerId)) < needed) {
+      throw new ApiRouteError(
+        403,
+        "LEVEL_TOO_LOW",
+        `Reach level ${needed} to buy this`,
+      );
+    }
     if (!item || !item.available || price === undefined) {
       throw new ApiRouteError(
         404,

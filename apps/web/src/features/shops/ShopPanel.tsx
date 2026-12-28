@@ -26,6 +26,8 @@ interface Stock {
   items: ItemCatalogueEntry[];
   owned: Set<ItemId>;
   money: number;
+  /** The player's level, for items that open at a higher one. */
+  level: number;
 }
 
 const BOX_COLOURS = ["#b3314a", "#2f6b4f", "#2b3a67", "#e8b84a"];
@@ -63,11 +65,13 @@ export function ShopPanel({
   };
 
   const load = useCallback(async () => {
-    const [items, inventory] = await Promise.all([
+    const [items, inventory, mine] = await Promise.all([
       api.getCatalogue(),
       api.getInventory(),
+      api.getLevel().catch(() => null),
     ]);
     setStock({
+      level: mine?.level ?? 1,
       items,
       owned: new Set(inventory.ownedItems.map((item) => item.itemId)),
       money:
@@ -192,6 +196,17 @@ export function ShopPanel({
                 <Snowflakes amount={item.snowflakePrice ?? 0} />
               </strong>{" "}
               · {stock.owned.has(item.id) ? "Owned" : "Not owned"}
+              {(item.requiredLevel ?? 0) > 1 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span className="fb-shop__level">
+                    {stock.level >= item.requiredLevel!
+                      ? `Level ${item.requiredLevel}`
+                      : `🔒 Level ${item.requiredLevel}`}
+                  </span>
+                </>
+              )}
             </p>
             <div className="fb-shop__row">
               <button
@@ -200,15 +215,18 @@ export function ShopPanel({
                 disabled={
                   busy ||
                   stock.owned.has(item.id) ||
+                  stock.level < (item.requiredLevel ?? 1) ||
                   stock.money < (item.snowflakePrice ?? 0)
                 }
                 onClick={() => void buy([item.id])}
               >
                 {stock.owned.has(item.id)
                   ? "Owned"
-                  : stock.money < (item.snowflakePrice ?? 0)
-                    ? "Not enough Snowflakes"
-                    : "Buy"}
+                  : stock.level < (item.requiredLevel ?? 1)
+                    ? `Reach level ${item.requiredLevel}`
+                    : stock.money < (item.snowflakePrice ?? 0)
+                      ? "Not enough Snowflakes"
+                      : "Buy"}
               </button>
               {shop.id === "tree-lot" && (
                 <button

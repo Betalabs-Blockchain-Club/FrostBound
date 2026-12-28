@@ -3,6 +3,7 @@
  * the server's catalogue; this only says which shop shows an item and how it
  * looks. The same look is used on the shelf, in the preview and for its picture.
  */
+import { PREMIUM_ITEMS } from "@frostbound/contracts";
 import { COTTAGE_LOOKS } from "../cottage/itemLooks.js";
 
 export type ShopId =
@@ -137,6 +138,12 @@ const furnishing = (id: string): [string, Look] => {
 export const SHOP_PRODUCTS = Object.fromEntries(
   Object.entries(CORE_PRODUCTS).map(([shop, products]) => [
     shop,
-    [...products, ...FURNISHINGS[shop as ShopId].split(" ").map(furnishing)],
+    [
+      ...products,
+      ...FURNISHINGS[shop as ShopId].split(" ").map(furnishing),
+      ...PREMIUM_ITEMS.filter((item) => item.shop === shop).map((item) =>
+        furnishing(item.id),
+      ),
+    ],
   ]),
 ) as unknown as Record<ShopId, readonly [string, Look][]>;

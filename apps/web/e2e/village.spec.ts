@@ -935,6 +935,48 @@ test("a new Level 1 player can open every implemented place and shop by direct U
   expect(pageErrors).toEqual([]);
 });
 
+test("a level-locked shop item says what level it needs and cannot be bought early", async ({
+  page,
+}, testInfo) => {
+  await mockServices(page);
+  await page.route("**/v1/item-catalogue", (route) =>
+    route.fulfill({
+      status: 200,
+      json: response({
+        items: [
+          {
+            id: "candy_cane_arch",
+            name: "Candy Cane Arch",
+            description: "A grand striped arch to walk beneath.",
+            category: "lighting",
+            assetId: "item_candy_cane_arch",
+            compatibleAnchorIds: ["cottage_garden"],
+            available: true,
+            acquisition: "market",
+            snowflakePrice: 250,
+            requiredLevel: 5,
+          },
+        ],
+      }),
+    }),
+  );
+  await page.goto(
+    `/e2e/harness.html?path=${encodeURIComponent("/shops/lights-shop")}`,
+  );
+  await page
+    .getByRole("button", { name: "Browse the shop" })
+    .first()
+    .click({ timeout: 60_000 });
+  const buy = page.getByRole("button", { name: "Reach level 5" });
+  await expect(buy).toBeVisible({ timeout: 60_000 });
+  await expect(buy).toBeDisabled();
+  await expect(page.getByText("🔒 Level 5").first()).toBeVisible();
+  if (process.env.SHOP_SHOT)
+    await page.screenshot({
+      path: `${process.env.SHOP_SHOT}-${testInfo.project.name}.png`,
+    });
+});
+
 /* ---- The hot chocolate mini-game --------------------------------------- */
 
 async function openCocoa(page: Page) {

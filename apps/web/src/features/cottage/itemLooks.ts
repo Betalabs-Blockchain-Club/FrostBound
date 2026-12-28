@@ -1,3 +1,5 @@
+import { PREMIUM_ITEMS } from "@frostbound/contracts";
+
 /** How each cottage product looks: a licensed kit model, or one built here. */
 export type CottageLook =
   { file: string } | { external: string } | { built: string };
@@ -37,3 +39,7 @@ export const COTTAGE_LOOKS: Record<string, CottageLook> = {
   garland_lamp_post: { file: "garland-lamp-post.glb" },
   lawn_bauble: { file: "giant-lawn-ornament-ball.glb" },
 };
+
+// Stock that opens at higher levels: one licensed kit model each.
+for (const item of PREMIUM_ITEMS)
+  COTTAGE_LOOKS[item.id] = { file: `${item.model}.glb` };

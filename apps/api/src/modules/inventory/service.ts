@@ -23,6 +23,7 @@ export class InventoryService {
       available: item.enabled,
       acquisition: "market",
       snowflakePrice: item.snowflakePrice,
+      ...(item.requiredLevel ? { requiredLevel: item.requiredLevel } : {}),
       ...(item.modelAssetId ? { modelAssetId: item.modelAssetId } : {}),
     }));
   }

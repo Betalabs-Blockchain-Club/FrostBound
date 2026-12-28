@@ -479,6 +479,8 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
   };
   const optionalFeatures = { ...configured };
   progression.stageOverride = () => game.get().stage?.stage ?? null;
+  cottage.levelOf = async (playerId) =>
+    (await progression.getPlayerLevel(playerId)).level;
   market.adjust = (item) => game.item(item);
   activities.catalogue.overrides = () => game.get();
   // The Observatory reads the receipt publisher's own records, never the

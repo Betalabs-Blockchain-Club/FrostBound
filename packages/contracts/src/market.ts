@@ -19,6 +19,8 @@ export interface MarketCatalogueItem extends CatalogueItem {
   modelAssetId?: CottageDecorationModelId;
   scope: "cottage" | "common_tree" | "eligible_location";
   snowflakePrice: number;
+  /** The player level needed to buy it; open to all when absent. */
+  requiredLevel?: number;
   priceWei: string;
   leaderboardPoints: 0;
   limitedStock: false;

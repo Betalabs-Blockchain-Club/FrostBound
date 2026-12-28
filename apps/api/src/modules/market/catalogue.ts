@@ -1,5 +1,6 @@
 import {
   COTTAGE_MANIFEST,
+  PREMIUM_ITEMS,
   shopPrice,
   snowflakesToWei,
   type MarketCatalogueItem,
@@ -478,6 +479,23 @@ const FURNISHINGS: readonly MarketCatalogueItem[] = COTTAGE_PRODUCTS.map(
   }),
 );
 
+/* Stock that opens at higher player levels; the server holds the level lock. */
+const PREMIUM: readonly MarketCatalogueItem[] = PREMIUM_ITEMS.map((item) => ({
+  id: item.id,
+  name: item.name,
+  description: item.description,
+  category: item.category,
+  assetId: `item_${item.id}`,
+  scope: "cottage",
+  compatibleAnchorIds: [],
+  snowflakePrice: item.price,
+  requiredLevel: item.level,
+  priceWei: snowflakesToWei(item.price),
+  enabled: true,
+  leaderboardPoints: 0,
+  limitedStock: false,
+}));
+
 /** Slots added with the walkable cottage, which older lists do not name. */
 const NEW_YARD_SLOTS = ["cottage_porch", "cottage_garden", "cottage_entrance"];
 const slotsFor = (item: MarketCatalogueItem, only?: readonly string[]) =>
@@ -500,7 +518,7 @@ export const AUTHORITATIVE_MARKET_CATALOGUE: readonly MarketCatalogueItem[] = [
         : slotsFor(item)),
     ],
   })),
-  ...FURNISHINGS.map((item) => ({
+  ...[...FURNISHINGS, ...PREMIUM].map((item) => ({
     ...item,
     compatibleAnchorIds: slotsFor(item),
   })),
