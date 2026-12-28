@@ -46,7 +46,15 @@
 }
 
 .fb-quest__body {
-  overflow: auto;
+  /* Six quests will not all fit: the list scrolls inside the panel. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fb-amber-300) transparent;
   width: 100%;
   margin-top: 0.35rem;
   padding: 0.5rem;
@@ -201,6 +209,12 @@
     bottom: 12.5rem;
     width: min(20rem, calc(100% - 1.5rem));
     max-height: 55%;
+  }
+
+  /* Tighter cards on a phone so more of the six show at once. */
+  .fb-quest__body li > button {
+    min-height: 0;
+    padding: 0.3rem 0.55rem;
   }
 }
 

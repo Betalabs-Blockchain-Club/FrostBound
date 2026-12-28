@@ -116,7 +116,7 @@ export interface QuestCompletionResult {
   alreadyCompleted: boolean;
 }
 
-export const DAILY_QUEST_COUNT = 3;
+export const DAILY_QUEST_COUNT = 6;
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -344,7 +344,7 @@ const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 /**
- * Three quests from this locality only. Repeats are pushed back rather than
+ * Six quests from this locality only. Repeats are pushed back rather than
  * banned, so a small pool still fills the day.
  */
 export function chooseDailyQuests(

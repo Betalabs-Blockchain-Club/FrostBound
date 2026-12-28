@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import {
+  DAILY_QUEST_COUNT,
   emptyGameSettings,
   QUEST_BANK,
   type GameAuditRecord,
@@ -166,7 +167,7 @@ export class GameSettingsService {
   /** How many quests a place offers each day. */
   dailyCount(locality: string): number {
     const rule = this.settings.rotation[locality];
-    if (!rule) return 3;
+    if (!rule) return DAILY_QUEST_COUNT;
     return rule.enabled ? rule.count : 0;
   }
 

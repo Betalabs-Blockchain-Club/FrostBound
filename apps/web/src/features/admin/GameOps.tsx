@@ -304,7 +304,7 @@ export function GameplaySection(props: { game: GameOverview; save: Save }) {
   const { game, save } = props;
   const [place, setPlace] = useState<string>(QUEST_LOCALITIES[0]);
   const [find, setFind] = useState("");
-  const rotation = game.settings.rotation[place] ?? { enabled: true, count: 3 };
+  const rotation = game.settings.rotation[place] ?? { enabled: true, count: 6 };
   const allQuests = game.quests.find((q) => q.locality === place)?.quests ?? [];
   const needle = find.trim().toLowerCase();
   const quests = needle
@@ -377,7 +377,7 @@ export function GameplaySection(props: { game: GameOverview; save: Save }) {
               type="number"
               name="count"
               min={0}
-              max={3}
+              max={6}
               defaultValue={rotation.count}
             />
           </label>

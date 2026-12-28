@@ -16,6 +16,16 @@ export interface QuestRepository {
     date: string,
     questIds: string[],
   ): Promise<string[]>;
+  /**
+   * Adds quests to a day already assigned (when a place starts offering more),
+   * keeping those already given, and returns the whole day.
+   */
+  extend(
+    playerId: string,
+    locality: QuestLocality,
+    date: string,
+    questIds: string[],
+  ): Promise<string[]>;
   /** False when this quest was already completed on this day. */
   complete(row: {
     playerId: string;
@@ -58,6 +68,19 @@ export class MemoryQuestRepository implements QuestRepository {
     const key = `${playerId}|${locality}|${date}`;
     if (!this.assignments.has(key)) this.assignments.set(key, questIds);
     return this.assignments.get(key)!;
+  }
+
+  async extend(
+    playerId: string,
+    locality: QuestLocality,
+    date: string,
+    questIds: string[],
+  ) {
+    const key = `${playerId}|${locality}|${date}`;
+    const kept = this.assignments.get(key) ?? [];
+    const merged = [...kept, ...questIds.filter((id) => !kept.includes(id))];
+    this.assignments.set(key, merged);
+    return merged;
   }
 
   async complete(row: Parameters<QuestRepository["complete"]>[0]) {
@@ -126,6 +149,25 @@ export class PostgresQuestRepository implements QuestRepository {
       [playerId, locality, date, JSON.stringify(questIds)],
     );
     return (await this.assigned(playerId, locality, date)) ?? questIds;
+  }
+
+  async extend(
+    playerId: string,
+    locality: QuestLocality,
+    date: string,
+    questIds: string[],
+  ) {
+    const kept = (await this.assigned(playerId, locality, date)) ?? [];
+    const merged = [...kept, ...questIds.filter((id) => !kept.includes(id))];
+    if (merged.length === kept.length) return kept;
+    // Only while the day still holds what was read, so two visits can't clash.
+    await this.pool.query(
+      `UPDATE daily_quest_assignments SET quest_ids = $4::jsonb
+       WHERE player_id = $1 AND locality = $2 AND bucket_date = $3
+         AND quest_ids = $5::jsonb`,
+      [playerId, locality, date, JSON.stringify(merged), JSON.stringify(kept)],
+    );
+    return (await this.assigned(playerId, locality, date)) ?? merged;
   }
 
   async complete(row: Parameters<QuestRepository["complete"]>[0]) {

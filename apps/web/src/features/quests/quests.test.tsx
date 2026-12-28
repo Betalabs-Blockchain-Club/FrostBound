@@ -58,12 +58,10 @@ describe("demo daily quests", () => {
   it("keeps one locality's quests out of every other", async () => {
     for (const locality of QUEST_LOCALITIES) {
       const { data } = await get(`/v1/quests/daily/${locality}`);
-      expect(data.quests).toHaveLength(3);
-      expect(data.quests.map((q) => q.id.split(".")[0])).toEqual([
-        locality,
-        locality,
-        locality,
-      ]);
+      expect(data.quests).toHaveLength(6);
+      expect(data.quests.map((q) => q.id.split(".")[0])).toEqual(
+        Array(6).fill(locality),
+      );
       const again = await get(`/v1/quests/daily/${locality}`);
       expect(again.data.quests).toEqual(data.quests);
     }

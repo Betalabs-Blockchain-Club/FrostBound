@@ -1990,7 +1990,7 @@ test("Frosty's chat answers suggestions and gives directions", async ({
   }
   await talk.click();
   await chat.getByRole("button", { name: "Where are the quests?" }).click();
-  await expect(chat).toContainText("Visit a place: each has three quests");
+  await expect(chat).toContainText("Visit a place: each has six quests");
 
   await page.keyboard.press("Escape");
   await expect(chat).toHaveCount(0);
@@ -2564,7 +2564,7 @@ test("admin settings save with a reason, show unsaved changes and cancel, and as
   await count.fill("2");
   await expect(ops.getByText("Unsaved changes").first()).toBeVisible();
   await ops.getByRole("button", { name: "Cancel" }).first().click();
-  await expect(count).toHaveValue("3");
+  await expect(count).toHaveValue("6");
   await count.fill("2");
   await ops.getByRole("button", { name: "Save rotation" }).click();
   await expect(

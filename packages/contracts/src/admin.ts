@@ -162,8 +162,8 @@ export function checkGameChange(
     )
       return "unknown locality";
   }
-  if (section === "rotation" && !whole(v.count, 0, 3))
-    return "count must be 0-3";
+  if (section === "rotation" && !whole(v.count, 0, 6))
+    return "count must be 0-6";
   if (section === "story") {
     if (
       !optionalText("chapter", 60) ||

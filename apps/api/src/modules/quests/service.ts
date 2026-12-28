@@ -33,8 +33,17 @@ export class DailyQuestService {
   /** Today's quests, chosen on the first visit and kept until midnight IST. */
   private async today(playerId: string, locality: QuestLocality, date: string) {
     const stored = await this.repository.assigned(playerId, locality, date);
-    if (stored) return stored;
+    if (stored && stored.length >= this.dailyCount(locality)) return stored;
     const history = await this.repository.history(playerId, locality);
+    if (stored) {
+      // A place that now offers more: keep the quests already given today and
+      // add the rest, so nobody loses progress when the count is raised.
+      const wider = chooseDailyQuests(this.source(), locality, playerId, date, {
+        ...history,
+        assigned: history.assigned.filter((day) => day.date !== date),
+      });
+      return this.repository.extend(playerId, locality, date, wider);
+    }
     return this.repository.assign(
       playerId,
       locality,

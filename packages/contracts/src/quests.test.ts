@@ -175,9 +175,10 @@ describe("the daily pick", () => {
     );
   });
 
-  it("offers three of the locality's own, varied, without recent repeats", () => {
+  it("offers six of the locality's own, varied, and never a copy of yesterday", () => {
     for (const locality of QUEST_LOCALITIES) {
       const history: QuestHistory = { assigned: [], completed: [] };
+      const offered = new Set<string>();
       for (let n = 0; n < 14; n++) {
         const ids = chooseDailyQuests(
           QUEST_BANK,
@@ -187,14 +188,30 @@ describe("the daily pick", () => {
           history,
         );
         const picked = ids.map((id) => QUEST_BANK.find((q) => q.id === id)!);
-        expect(new Set(ids).size).toBe(3);
+        expect(new Set(ids).size).toBe(6);
         expect(picked.every((q) => q.locality === locality)).toBe(true);
-        expect(new Set(picked.map((q) => q.play.game)).size).toBe(3);
+        const kinds = new Set(
+          QUEST_BANK.filter((q) => q.locality === locality).map(
+            (q) => q.play.game,
+          ),
+        ).size;
+        expect(
+          new Set(picked.map((q) => q.play.game)).size,
+        ).toBeGreaterThanOrEqual(Math.min(3, kinds));
         const yesterday = history.assigned.at(-1)?.questIds ?? [];
-        expect(ids.filter((id) => yesterday.includes(id))).toEqual([]);
+        // Ten quests a place and six a day: some repeats are unavoidable (two
+        // at the least), but the day is never simply yesterday's again.
+        expect(ids.filter((id) => yesterday.includes(id)).length).toBeLessThan(
+          6,
+        );
+        for (const id of ids) offered.add(id);
         history.assigned.push({ date: day(n), questIds: ids });
         history.completed.push({ date: day(n), questId: ids[0]! });
       }
+      // The whole pool comes round over a fortnight.
+      expect(offered.size).toBe(
+        QUEST_BANK.filter((q) => q.locality === locality).length,
+      );
     }
   });
 

@@ -60,12 +60,12 @@ describe("game settings", () => {
       undefined,
       () => new Date("2026-12-14T00:00:00Z"),
     );
-    expect(game.dailyCount("bakery")).toBe(3);
+    expect(game.dailyCount("bakery")).toBe(6);
     await game.change(
       "a",
       "rotation",
       "bakery",
-      { enabled: false, count: 3 },
+      { enabled: false, count: 6 },
       "x",
     );
     expect(game.dailyCount("bakery")).toBe(0);

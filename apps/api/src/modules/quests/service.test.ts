@@ -53,11 +53,11 @@ async function playable(service: DailyQuestService) {
 }
 
 describe("DailyQuestService", () => {
-  it("gives each player three of the locality's own, stable all day", async () => {
+  it("gives each player six of the locality's own, stable all day", async () => {
     const { service } = setup();
     for (const locality of QUEST_LOCALITIES) {
       const first = await service.board("p1", locality, NOON);
-      expect(first.quests).toHaveLength(3);
+      expect(first.quests).toHaveLength(6);
       expect(first.quests.every((q) => q.locality === locality)).toBe(true);
       expect(first.shortage).toBeNull();
       const late = new Date("2026-12-13T18:29:00Z");
@@ -75,6 +75,30 @@ describe("DailyQuestService", () => {
         first.quests.map((q) => q.id),
       );
     }
+  });
+
+  it("tops up a day already begun when a place offers more, keeping what was given", async () => {
+    let count = 3;
+    const service = new DailyQuestService(
+      new ActivityService(),
+      new MemoryQuestRepository(),
+      () => QUEST_BANK,
+      () => count,
+    );
+    const before = await service.board("p1", "kitchen", NOON);
+    expect(before.quests).toHaveLength(3);
+    count = 6;
+    const after = await service.board("p1", "kitchen", NOON);
+    expect(after.quests).toHaveLength(6);
+    expect(after.quests.slice(0, 3).map((q) => q.id)).toEqual(
+      before.quests.map((q) => q.id),
+    );
+    expect(new Set(after.quests.map((q) => q.id)).size).toBe(6);
+    expect(after.shortage).toBeNull();
+    const again = await service.board("p1", "kitchen", NOON);
+    expect(again.quests.map((q) => q.id)).toEqual(
+      after.quests.map((q) => q.id),
+    );
   });
 
   it("rewards a solved quest exactly once, even when asked twice at once", async () => {

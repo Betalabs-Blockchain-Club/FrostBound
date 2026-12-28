@@ -140,7 +140,7 @@ const TOPIC_TEXT = topics({
   quests: {
     question: "Where are the quests?",
     answer:
-      "Visit a place: each has three quests of its own, new at midnight IST.",
+      "Visit a place: each has six quests of its own, new at midnight IST.",
     target: "reindeer-stable",
   },
   tree: {

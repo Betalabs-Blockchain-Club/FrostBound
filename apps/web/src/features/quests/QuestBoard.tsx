@@ -143,7 +143,7 @@ function Player({
 const rewardText = ({ reward }: DailyQuest) =>
   [...reward.resources.map((r) => `+❄️ ${r.quantity} Snowflakes`)].join(" · ");
 
-/** Today's three quests for the place being visited. */
+/** Today's six quests for the place being visited. */
 export function QuestBoard({
   api,
   locality,
