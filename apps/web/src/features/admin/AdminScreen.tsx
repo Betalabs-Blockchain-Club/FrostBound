@@ -1,3 +1,4 @@
+import { RewardHolds } from "./RewardHolds.js";
 import { WishModeration } from "./WishModeration.js";
 import { useEffect, useState, type ReactNode } from "react";
 import type {
@@ -604,7 +605,12 @@ export function AdminScreen(props: {
           )
         }
         gameHistory={game ? <GameHistory game={game} /> : undefined}
-        wishTools={<WishModeration api={props.api} />}
+        wishTools={
+          <>
+            <RewardHolds api={props.api} />
+            <WishModeration api={props.api} />
+          </>
+        }
         santaReports={
           props.optionalFeatures.secretSanta ? (
             <SecretSantaReports api={props.optionalApi} />

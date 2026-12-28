@@ -6,6 +6,7 @@ import {
   type ResourceBalance,
 } from "@frostbound/contracts";
 import { requestApi } from "../../lib/api.js";
+import { createPlayTickets } from "../../lib/playTickets.js";
 
 /** `GET /v1/activities` response (FB-18). */
 export interface ActivityList {
@@ -27,6 +28,8 @@ export interface ActivitiesApi {
     activityId: string,
     idempotencyKey: string,
   ): Promise<ActivityCompletionResult>;
+  /** Tells the server a card was opened, so its reward can be claimed. */
+  openCard?(activityId: string): Promise<void>;
 }
 
 /**
@@ -53,13 +56,27 @@ export function createActivitiesApi(options: {
     return result.data;
   }
 
+  const tickets = createPlayTickets((kind, id) =>
+    call("/v1/play/start", {
+      method: "POST",
+      body: JSON.stringify({ kind, id }),
+    }),
+  );
+
   return {
+    openCard: (activityId) => tickets.open("activity", activityId),
     listActivities: () => call<ActivityList>("/v1/activities"),
     getTodayQuests: () => call<TodayQuests>("/v1/quests/today"),
     completeActivity: (activityId, idempotencyKey) =>
-      call<ActivityCompletionResult>(
-        `/v1/activities/${encodeURIComponent(activityId)}/complete`,
-        { method: "POST", body: JSON.stringify({ idempotencyKey }) },
+      tickets.claim("activity", activityId, (headers) =>
+        call<ActivityCompletionResult>(
+          `/v1/activities/${encodeURIComponent(activityId)}/complete`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ idempotencyKey }),
+          },
+        ),
       ),
   };
 }

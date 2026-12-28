@@ -41,6 +41,10 @@ function Story({
     );
   }, [api]);
   useEffect(load, [load]);
+  // Opening a step asks for its ticket now, so a claim never has to wait.
+  useEffect(() => {
+    for (const id of story?.remainingActivityIds ?? []) void api.openCard?.(id);
+  }, [api, story]);
   if (!story || !story.remainingActivityIds.length) return null;
   return (
     <section className="fb-quest__story" aria-label="Story quest">
@@ -162,6 +166,9 @@ export function QuestBoard({
     );
   }, [api, locality]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (playing) void api.openCard?.(playing.id);
+  }, [api, playing]);
   // Roll over at midnight IST without a reload.
   useEffect(() => {
     if (!board) return;

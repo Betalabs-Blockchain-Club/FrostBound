@@ -24,12 +24,22 @@ export interface PlayerWarningNotice {
   issuedAt: string;
 }
 
+export interface RewardHoldItem {
+  playerId: string;
+  reason: string;
+  strikes: number;
+  flaggedAt: string;
+}
+
 export interface CommunityApi {
   /** Staff: every public wish, hidden ones too, and who is locked. */
   listWishesForModeration?(): Promise<{
     items: ModerationWish[];
     locked: { playerId: string; reason: string }[];
   }>;
+  /** Staff: accounts whose rewards are paused for scripted-looking claims. */
+  listRewardHolds?(): Promise<RewardHoldItem[]>;
+  releaseRewardHold?(playerId: string): Promise<void>;
   /** Staff: player ID to college email, for the given players. */
   playerEmails?(ids: readonly string[]): Promise<Record<string, string>>;
   setWishHidden?(wishId: string, hidden: boolean): Promise<void>;
@@ -148,6 +158,18 @@ export function createCommunityApi(options: {
         items: ModerationWish[];
         locked: { playerId: string; reason: string }[];
       }>,
+    listRewardHolds: async () =>
+      (
+        (await call("/v1/admin/moderation/reward-holds")) as {
+          items: RewardHoldItem[];
+        }
+      ).items,
+    releaseRewardHold: async (playerId) => {
+      await call(
+        `/v1/admin/moderation/reward-holds/${encodeURIComponent(playerId)}/release`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+    },
     playerEmails: async (ids) => {
       // The server refuses addresses over 2,048 characters: ask in batches.
       const emails: Record<string, string> = {};

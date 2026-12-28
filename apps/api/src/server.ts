@@ -82,6 +82,11 @@ import { wardrobeItemByInventoryId } from "@frostbound/contracts";
 import { handleVisitorRoutes } from "./modules/visitors/routes.js";
 import { HttpError } from "./http.js";
 import type { PlayerRepository } from "./players/repository.js";
+import {
+  checkPlayProof,
+  handlePlayProofRoutes,
+} from "./modules/playproof/routes.js";
+import { PlayProofService } from "./modules/playproof/service.js";
 import type { Pool } from "pg";
 import {
   completeOnboarding,
@@ -124,6 +129,8 @@ export interface ApiServerDeps {
   diary?: DiaryService | undefined;
   wishes?: WishesService | undefined;
   moderation?: ModerationService | undefined;
+  /** Proof of play. Injecting one switches enforcement on. */
+  playProof?: PlayProofService | undefined;
   community?: CommunityService | undefined;
   adminAudit?: AdminAuditService | undefined;
   postOffice?: PostOfficeService | undefined;
@@ -152,7 +159,7 @@ function applyCors(
   response.setHeader("vary", "Origin");
   response.setHeader(
     "access-control-allow-headers",
-    "authorization, content-type, x-request-id",
+    "authorization, content-type, x-request-id, x-play-ticket",
   );
   response.setHeader(
     "access-control-allow-methods",
@@ -409,6 +416,16 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       },
       adminAudit,
     );
+  // Tickets are always handed out; claims are only refused when this is on
+  // (PLAY_PROOF_ENFORCE=true), so the website can be updated first.
+  const playProof =
+    deps.playProof ??
+    new PlayProofService({
+      pool: deps.databasePool,
+      secret: deps.env?.PLAY_PROOF_SECRET,
+    });
+  const enforcePlayProof =
+    deps.playProof !== undefined || deps.env?.PLAY_PROOF_ENFORCE === "true";
   const moderation =
     deps.moderation ??
     new ModerationService(
@@ -537,6 +554,23 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
           if (request.method === "POST" && MESSAGING_PATHS.has(url.pathname)) {
             const sender = await requireEligiblePlayer(request, auth);
             moderation.assertCanMessage(sender.playerId);
+          }
+
+          if (enforcePlayProof)
+            await checkPlayProof(request, url, {
+              playProof,
+              auth,
+              now: deps.now,
+            });
+          if (
+            await handlePlayProofRoutes(ctx, {
+              playProof,
+              audit: adminAudit,
+              auth,
+              now: deps.now,
+            })
+          ) {
+            return;
           }
 
           if (
@@ -806,6 +840,7 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
       diary.initialize(),
       wishes.initialize(),
       deps.moderation ? Promise.resolve() : moderation.initialize(),
+      deps.playProof ? Promise.resolve() : playProof.initialize(),
       inventoryGrants.initialize?.() ?? Promise.resolve(),
       receipts.initialize(),
       // Only the service built here: an injected one is its owner's to load.
