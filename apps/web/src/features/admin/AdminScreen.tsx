@@ -355,13 +355,15 @@ function OverviewSection(props: {
               </a>
             </li>
             <li className="fb-admin-stat">
-              <span className="fb-admin-stat__label">Village level-ups</span>
+              <span className="fb-admin-stat__label">
+                Village Snowflakes spent
+              </span>
               <strong className="fb-admin-stat__value">
                 {village.communityLevel ?? "—"}
               </strong>
               <span className="fb-admin-stat__note">
                 {village.nextStageAt
-                  ? `Next stage at level ${village.nextStageAt}`
+                  ? `Next stage at ${village.nextStageAt.toLocaleString()}`
                   : "Highest stage earned"}
               </span>
             </li>

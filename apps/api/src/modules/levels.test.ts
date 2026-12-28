@@ -125,7 +125,7 @@ describe("levels from purchases", () => {
     expect(spent % 10).toBe(0);
     expect(await village()).toMatchObject({
       eligiblePlayers: 2,
-      communityLevel: now.level - 1,
+      communityLevel: spent,
     });
     const board = await call<{
       entries: { playerId: string; level: number; lifetimeSpent: number }[];
@@ -264,14 +264,14 @@ describe("village stage", () => {
     };
     const stage = async () => (await progression.getTreeState()).currentStage;
     expect(await stage()).toBe(1);
-    // Every player at level 2 is one level-up, and the targets are 15/35/65.
-    raise(14, 100);
+    // Pooled spending, targets 3,000 / 8,000 / 18,000: a few players suffice.
+    raise(2, 1499);
     expect(await stage()).toBe(1);
-    raise(15, 100);
+    raise(2, 1500);
     expect(await stage()).toBe(2);
-    raise(35, 100);
+    raise(2, 4000);
     expect(await stage()).toBe(3);
-    raise(65, 100);
+    raise(3, 6000);
     expect(await stage()).toBe(4);
     expect((await progression.getTreeState()).nextMilestone).toBeNull();
   });
@@ -290,25 +290,25 @@ describe("village stage", () => {
           lifetimeSpent: spent.get(`p${i}`) ?? 0,
         })),
     );
-    for (let i = 0; i < 20; i++) spent.set(`p${i}`, 100);
+    for (let i = 0; i < 3; i++) spent.set(`p${i}`, 1000);
     const state = async () => progression.getTreeState();
     expect((await state()).currentStage).toBe(2);
-    expect((await state()).communityLevel).toBe(20);
+    expect((await state()).communityLevel).toBe(3000);
     // Refunds: everyone's spending goes away.
     spent.clear();
     expect(await state()).toMatchObject({
       currentStage: 2,
-      communityLevel: 20,
+      communityLevel: 3000,
     });
     // The players leave.
-    players = 5;
+    players = 1;
     expect(await state()).toMatchObject({
       currentStage: 2,
-      communityLevel: 20,
+      communityLevel: 3000,
     });
     // New progress still counts once it passes the old best.
     players = 200;
-    for (let i = 0; i < 25; i++) spent.set(`p${i}`, 100);
-    expect((await state()).communityLevel).toBe(25);
+    for (let i = 0; i < 4; i++) spent.set(`p${i}`, 1000);
+    expect((await state()).communityLevel).toBe(4000);
   });
 });

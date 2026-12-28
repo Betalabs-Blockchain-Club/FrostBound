@@ -168,9 +168,7 @@ const standings = (state: DemoState) => [
 ];
 
 function treeState(state: DemoState): TreeState {
-  const standing = communityStanding(
-    standings(state).map((s) => playerLevel(s.spent).level),
-  );
+  const standing = communityStanding(standings(state).map((s) => s.spent));
   const milestones = TREE_MILESTONE_RULES.map((rule, index) => ({
     ...rule,
     thresholdPoints: standing.stageThresholds[index]!,

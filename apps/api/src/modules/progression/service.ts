@@ -45,7 +45,7 @@ export type StandingsProvider = () => Promise<Standing[]>;
 
 export class ProgressionService {
   private totalContributionsCount = 0;
-  /** The most level-ups the village has had; progress never falls below it. */
+  /** The most Snowflakes the village has pooled (the column keeps its old name); progress never falls below it. */
   private peakLevelUps = 0;
   private readonly contributionsByKey = new Map<
     string,
@@ -184,7 +184,6 @@ export class ProgressionService {
     return playerLevel(own?.lifetimeSpent ?? 0);
   }
 
-  /** The village as the players' levels make it, worked out afresh. */
   /** An administrator's chosen stage, when there is one. */
   stageOverride: () => number | null = () => null;
 
@@ -202,9 +201,7 @@ export class ProgressionService {
   }
 
   async getTreeState(): Promise<TreeState> {
-    const levels = (await this.standings()).map(
-      (s) => playerLevel(s.lifetimeSpent).level,
-    );
+    const levels = (await this.standings()).map((s) => s.lifetimeSpent);
     // Remember the best the village has done: refunds and leavers cannot undo it.
     const reachedNow = communityStanding(levels).communityLevel;
     if (reachedNow > this.peakLevelUps) {

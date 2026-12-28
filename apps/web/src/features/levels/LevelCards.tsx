@@ -71,8 +71,9 @@ export function CommunitySummary({ api }: { api: PlayerSpacesApi }) {
         {COMMUNITY_STAGE_RULES.stages[village.currentStage - 1]?.name}
       </strong>
       <p>
-        {village.eligiblePlayers} eligible players · community level{" "}
-        {village.communityLevel} · average level {village.averageLevel}
+        {village.eligiblePlayers} eligible players · ❄️{" "}
+        {village.communityLevel.toLocaleString()} spent together · average level{" "}
+        {village.averageLevel}
       </p>
       {village.nextStageAt === null ? (
         <p>The village is at its final stage.</p>
@@ -84,7 +85,8 @@ export function CommunitySummary({ api }: { api: PlayerSpacesApi }) {
             max={village.nextStageAt}
           />
           <p>
-            {village.communityLevel} of {village.nextStageAt} for the next stage
+            ❄️ {village.communityLevel.toLocaleString()} of{" "}
+            {village.nextStageAt.toLocaleString()} spent for the next stage
           </p>
         </>
       )}

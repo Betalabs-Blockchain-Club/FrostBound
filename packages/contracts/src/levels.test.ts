@@ -24,52 +24,56 @@ describe("player levels", () => {
 });
 
 describe("community level", () => {
-  /** `ups` players each one level up (level 2), the rest at level 1. */
-  const village = (size: number, ups: number) =>
-    communityStanding(
-      Array.from({ length: size }, (_, i) => (i < ups ? 2 : 1)),
-    );
+  /** A village whose players have spent these amounts, pooled. */
+  const pooled = (...spent: number[]) => communityStanding(spent);
 
-  it("adds up the level-ups, and averages the real levels", () => {
-    expect(communityStanding([1, 3, 5])).toMatchObject({
+  it("pools every player's spending, and averages the real levels", () => {
+    expect(pooled(0, 300, 1300)).toMatchObject({
       eligiblePlayers: 3,
-      communityLevel: 6,
+      communityLevel: 1600,
       averageLevel: 3,
     });
-    expect(communityStanding([1, 1, 1]).communityLevel).toBe(0);
+    expect(pooled(0, 0, 0).communityLevel).toBe(0);
     expect(communityStanding([])).toMatchObject({ stage: 1, averageLevel: 0 });
   });
 
   it("has fixed targets whatever the size of the village", () => {
     for (const size of [1, 10, 67, 500])
-      expect(village(size, 0).stageThresholds).toEqual([0, 15, 35, 65]);
+      expect(communityStanding(Array(size).fill(0)).stageThresholds).toEqual([
+        0, 3000, 8000, 18000,
+      ]);
   });
 
   it("passes through all four stages in order", () => {
-    expect(village(200, 14).stage).toBe(1);
-    expect(village(200, 15)).toMatchObject({ stage: 2, nextStageAt: 35 });
-    expect(village(200, 34).stage).toBe(2);
-    expect(village(200, 35).stage).toBe(3);
-    expect(village(200, 64).stage).toBe(3);
-    expect(village(200, 65)).toMatchObject({
+    expect(pooled(2999).stage).toBe(1);
+    expect(pooled(3000)).toMatchObject({ stage: 2, nextStageAt: 8000 });
+    expect(pooled(7999).stage).toBe(2);
+    expect(pooled(8000).stage).toBe(3);
+    expect(pooled(17999).stage).toBe(3);
+    expect(pooled(18000)).toMatchObject({
       stage: 4,
       stageName: "Grand Celebration",
       nextStageAt: null,
     });
   });
 
+  it("lets a few dedicated players carry the village, with no cap each", () => {
+    expect(pooled(20000).stage).toBe(4);
+    expect(pooled(6000, 6000, 6000).stage).toBe(4);
+    expect(pooled(1500, 1500).stage).toBe(2);
+  });
+
   it("never falls below the best the village has reached", () => {
-    const peak = village(50, 20).communityLevel;
-    const after = communityStanding([1, 1, 2], peak);
-    expect(after).toMatchObject({ communityLevel: 20, stage: 2 });
-    expect(communityStanding([], 35).stage).toBe(3);
-    expect(communityStanding([3, 3], 0).communityLevel).toBe(4);
+    const peak = pooled(2500, 1000).communityLevel;
+    const after = communityStanding([100], peak);
+    expect(after).toMatchObject({ communityLevel: 3500, stage: 2 });
+    expect(communityStanding([], 8000).stage).toBe(3);
   });
 
   it("never goes backwards when more villagers join", () => {
-    const before = village(20, 9);
-    for (const size of [21, 40, 67, 300]) {
-      const after = village(size, 9);
+    const before = pooled(1000, 1000);
+    for (const extra of [0, 20, 500]) {
+      const after = communityStanding([1000, 1000, ...Array(extra).fill(0)]);
       expect(after.communityLevel).toBe(before.communityLevel);
       expect(after.nextStageAt).toBe(before.nextStageAt);
       expect(after.stage).toBeGreaterThanOrEqual(before.stage);

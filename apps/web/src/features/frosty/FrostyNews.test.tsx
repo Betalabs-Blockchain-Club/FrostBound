@@ -54,8 +54,8 @@ describe("Frosty's note", () => {
       level: 3,
       title: "Helper",
       stageName: "Festive",
-      communityLevel: 20,
-      nextStageAt: 35,
+      communityLevel: 5000,
+      nextStageAt: 8000,
     };
     saveNewsProgress("p1", progress);
     expect(loadNewsProgress("p1")).toEqual(progress);
@@ -84,15 +84,15 @@ describe("FrostyNewsDialogue", () => {
           level: 3,
           title: "Helper",
           stageName: "Festive",
-          communityLevel: 20,
-          nextStageAt: 35,
+          communityLevel: 5000,
+          nextStageAt: 8000,
         }}
       />,
     );
     expect(html).toContain("Hello, Ada!");
     expect(html).toContain("level 3");
     expect(html).toContain("Festive");
-    expect(html).toContain("only 15 more level-ups");
+    expect(html).toContain("only 3,000 more Snowflakes spent");
     for (const item of WHATS_NEW.items)
       expect(html).toContain(item.slice(0, 20));
     expect(html).toContain(WHATS_NEW.wish.slice(0, 20));

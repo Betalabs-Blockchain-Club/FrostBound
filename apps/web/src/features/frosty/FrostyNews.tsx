@@ -84,7 +84,7 @@ export function FrostyNewsDialogue({
           The village is in its <strong>{progress.stageName}</strong> stage
           {toNext === null
             ? ", the grandest of all!"
-            : `, only ${toNext} more level-up${toNext === 1 ? "" : "s"} to the next.`}
+            : `, only ${toNext.toLocaleString()} more Snowflakes spent together to the next.`}
         </p>
       )}
       <p className="fb-news__heading">

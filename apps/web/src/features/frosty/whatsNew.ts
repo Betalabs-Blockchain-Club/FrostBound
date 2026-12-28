@@ -4,10 +4,10 @@
  * on the home-screen mail button until they have read it.
  */
 export const WHATS_NEW = {
-  version: "2026-12-28",
+  version: "2026-12-29",
   title: "What's new in the village",
   items: [
-    "The village grows faster: each stage now needs only 15, 35 and 65 level-ups.",
+    "The village now grows from every Snowflake spent, added together: stages at 3,000, 8,000 and 18,000.",
     "The Hall of Fame lists every villager. Press Show more, and copy any Player ID.",
     "Village progress never goes backwards, whoever joins, leaves or is refunded.",
     "Places unlock as the village grows, and the guide shows which are still closed.",

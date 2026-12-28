@@ -16,7 +16,7 @@ export interface Progress {
   level: number;
   complete: boolean;
   percent: number;
-  /** Level-ups still needed; 0 when complete. */
+  /** Pooled Snowflakes still needed; 0 when complete. */
   remaining: number;
   nextName: string | null;
   manual: boolean;
@@ -126,11 +126,11 @@ export function VillageProgress({ village }: { village: TreeState }) {
       {open && (
         <div className="fb-progress__detail">
           <p className="fb-progress__numbers">
-            Village level-ups <b>{progress.level}</b>
+            Village Snowflakes spent <b>{progress.level.toLocaleString()}</b>
             {" · "}
             {progress.complete
               ? "Grand Celebration reached"
-              : `${progress.remaining} more to ${progress.nextName}`}
+              : `${progress.remaining.toLocaleString()} more to ${progress.nextName}`}
           </p>
           <p>{STAGE_STORIES[progress.stage - 1]}</p>
           {progress.manual && (

@@ -32,54 +32,60 @@ export function playerLevel(lifetimeSpent: number): PlayerLevel {
 }
 
 /**
- * Stages are reached by the level-ups the whole village has made: one for
- * every time a player moves up a level. The targets are fixed numbers, so a
+ * Stages are reached by the Snowflakes the whole village has spent, pooled:
+ * every player's lifetime spending added together, with no cap per person, so
+ * a few dedicated players can carry it. The targets are fixed numbers, so a
  * new villager can only ever help: the village never goes backwards because
  * people joined.
  */
 export const COMMUNITY_STAGE_RULES = {
   stages: [
-    { stage: 1, name: "Dormant", levelUps: 0 },
-    { stage: 2, name: "Awakening", levelUps: 15 },
-    { stage: 3, name: "Festive", levelUps: 35 },
-    { stage: 4, name: "Grand Celebration", levelUps: 65 },
+    { stage: 1, name: "Dormant", spent: 0 },
+    { stage: 2, name: "Awakening", spent: 3000 },
+    { stage: 3, name: "Festive", spent: 8000 },
+    { stage: 4, name: "Grand Celebration", spent: 18000 },
   ],
 } as const;
 
 export interface CommunityStanding {
   eligiblePlayers: number;
-  /** The village's level-ups: each player's level above Newcomer, added up. */
+  /**
+   * The village's progress: every player's lifetime Snowflakes spent, added
+   * up. (The field keeps its old name so older clients still read it.)
+   */
   communityLevel: number;
   averageLevel: number;
   stage: number;
   stageName: string;
-  /** Level-ups at which the next stage starts. */
+  /** Pooled Snowflakes at which the next stage starts. */
   nextStageAt: number | null;
-  /** Level-ups at which each stage starts. */
+  /** Pooled Snowflakes at which each stage starts. */
   stageThresholds: number[];
 }
 
 /**
- * `reached` is the most level-ups the village has ever had. The village never
+ * `spent` is each player's lifetime Snowflakes spent. `reached` is the most
+ * the village has ever pooled. The village never
  * goes below it, so a refund or a villager leaving cannot take progress back.
  */
 export function communityStanding(
-  levels: readonly number[],
+  spent: readonly number[],
   reached = 0,
 ): CommunityStanding {
   const { stages } = COMMUNITY_STAGE_RULES;
+  const levels = spent.map((s) => playerLevel(s).level);
   const eligiblePlayers = levels.length;
-  const levelUps = Math.max(
+  const pooled = Math.max(
     reached,
-    levels.reduce((sum, level) => sum + Math.max(0, level - 1), 0),
+    spent.reduce((sum, s) => sum + Math.max(0, Math.floor(s)), 0),
   );
-  const stageThresholds: number[] = stages.map((s) => s.levelUps);
+  const stageThresholds: number[] = stages.map((s) => s.spent);
   let index = 0;
-  while (index + 1 < stages.length && levelUps >= stageThresholds[index + 1]!)
+  while (index + 1 < stages.length && pooled >= stageThresholds[index + 1]!)
     index++;
   return {
     eligiblePlayers,
-    communityLevel: levelUps,
+    communityLevel: pooled,
     averageLevel: eligiblePlayers
       ? Math.round(
           (levels.reduce((sum, level) => sum + level, 0) / eligiblePlayers) *
