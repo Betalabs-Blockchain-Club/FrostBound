@@ -90,6 +90,7 @@ import {
 import { turnstileCheck } from "./modules/playproof/turnstile.js";
 import { PlayProofService } from "./modules/playproof/service.js";
 import type { Pool } from "pg";
+import { pollIntervalMs } from "./modules/receipts/pollInterval.js";
 import {
   completeOnboarding,
   getMe,
@@ -338,17 +339,24 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
   let tracking = false;
   const receiptPoll =
     receiptSetup.tracker && !deps.receipts
-      ? setInterval(() => {
-          if (tracking) return;
-          tracking = true;
-          void exclusiveReceiptPass("tracker", () =>
-            receiptSetup.tracker!.run(),
-          )
-            .catch(() => console.warn("Receipt tracking pass failed"))
-            .finally(() => {
-              tracking = false;
-            });
-        }, 10_000).unref()
+      ? setInterval(
+          () => {
+            if (tracking) return;
+            tracking = true;
+            void exclusiveReceiptPass("tracker", () =>
+              receiptSetup.tracker!.run(),
+            )
+              .catch(() => console.warn("Receipt tracking pass failed"))
+              .finally(() => {
+                tracking = false;
+              });
+          },
+          pollIntervalMs(
+            deps.env ?? process.env,
+            "RECEIPT_TRACK_INTERVAL_MS",
+            10_000,
+          ),
+        ).unref()
       : undefined;
   // Automatic publishing: one pass at a time, a failure waits for the next.
   const publisherPoll =
@@ -358,7 +366,11 @@ export function createApiServer(deps: ApiServerDeps = {}): FrostBoundApiServer {
             void exclusiveReceiptPass("publisher", () =>
               receiptSetup.publisher!.run(),
             ).catch(() => console.warn("Receipt publisher pass failed")),
-          15_000,
+          pollIntervalMs(
+            deps.env ?? process.env,
+            "RECEIPT_PUBLISH_INTERVAL_MS",
+            15_000,
+          ),
         ).unref()
       : undefined;
   const cottage =
