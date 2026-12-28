@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FrostyMailButton, FrostyNewsBody } from "./FrostyNews.js";
+import { FrostyMailButton, FrostyNewsDialogue } from "./FrostyNews.js";
 import {
   WHATS_NEW,
   hasSeenNews,
@@ -75,10 +75,10 @@ describe("Frosty's note", () => {
   });
 });
 
-describe("FrostyNewsBody", () => {
+describe("FrostyNewsDialogue", () => {
   it("greets, shows personal progress, the news and a wish", () => {
     const html = renderToStaticMarkup(
-      <FrostyNewsBody
+      <FrostyNewsDialogue
         name="Ada"
         progress={{
           level: 3,
@@ -99,7 +99,7 @@ describe("FrostyNewsBody", () => {
   });
 
   it("still reads well before the progress has loaded", () => {
-    const html = renderToStaticMarkup(<FrostyNewsBody progress={null} />);
+    const html = renderToStaticMarkup(<FrostyNewsDialogue progress={null} />);
     expect(html).toContain("Hello!");
     expect(html).not.toContain("fb-news__progress");
   });

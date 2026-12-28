@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   COMMUNITY_STAGE_RULES,
   type PlayerLevel,
@@ -6,7 +6,7 @@ import {
 } from "@frostbound/contracts";
 import { createAuthenticatedApiRequest } from "../../lib/api.js";
 import type { SessionController } from "../../session/sessionController.js";
-import { portraitFor } from "./portraits.js";
+import { DialogueButton, FrostyDialogue } from "./FrostyDialogue.js";
 import { loadOnboarding } from "./progress.js";
 import {
   NEWS_EVENT,
@@ -17,6 +17,7 @@ import {
   saveNewsProgress,
   type NewsProgress,
 } from "./whatsNew.js";
+import "./frosty.css";
 import "./news.css";
 
 /** True while the player has not yet read the current note from Frosty. */
@@ -34,13 +35,26 @@ export function useUnreadNews(playerId: string | undefined): boolean {
   return unread;
 }
 
-/** What is new, and how the player and the village are doing. */
-export function FrostyNewsBody({
+/**
+ * What is new, how the player and the village are doing, and a wish: on the
+ * same parchment as every other conversation with Frosty. A modal greeting,
+ * or an inline letter on the Post Office page.
+ */
+export function FrostyNewsDialogue({
   name,
   progress,
+  modal = false,
+  actions,
+  corner,
+  onEscape,
 }: {
   name?: string | undefined;
   progress: NewsProgress | null;
+  modal?: boolean;
+  actions?: ReactNode;
+  /** A small control at the top corner, reachable without scrolling. */
+  corner?: ReactNode;
+  onEscape?: () => void;
 }) {
   const toNext =
     progress &&
@@ -49,11 +63,21 @@ export function FrostyNewsBody({
       ? Math.max(0, progress.nextStageAt - progress.communityLevel)
       : null;
   return (
-    <div className="fb-news">
-      <p>
-        Hello{name ? `, ${name}` : ""}! It is so lovely to see you in the
-        village again.
-      </p>
+    <FrostyDialogue
+      label={modal ? "Frosty says hello!" : "A letter from Frosty"}
+      mood="welcoming"
+      variant="instructional"
+      modal={modal}
+      className={modal ? "" : "fb-fd--inline"}
+      eyebrow={modal ? "A warm welcome" : "From Frosty, always here"}
+      title={modal ? "Frosty says hello!" : "A warm hello from Frosty"}
+      lead={`Hello${name ? `, ${name}` : ""}! It is so lovely to see you in the village again.`}
+      items={WHATS_NEW.items}
+      secondary={<p className="fb-news__wish">{WHATS_NEW.wish}</p>}
+      actions={actions}
+      corner={corner}
+      {...(onEscape ? { onEscape } : {})}
+    >
       {progress && (
         <p className="fb-news__progress">
           You are <strong>level {progress.level}</strong> ({progress.title}).
@@ -63,14 +87,10 @@ export function FrostyNewsBody({
             : `, only ${toNext} more level-up${toNext === 1 ? "" : "s"} to the next.`}
         </p>
       )}
-      <h3>{WHATS_NEW.title}</h3>
-      <ul>
-        {WHATS_NEW.items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      <p className="fb-news__wish">{WHATS_NEW.wish}</p>
-    </div>
+      <p className="fb-news__heading">
+        <strong>{WHATS_NEW.title}</strong>
+      </p>
+    </FrostyDialogue>
   );
 }
 
@@ -78,13 +98,7 @@ export function FrostyNewsBody({
 export function FrostyLetter({ playerId }: { playerId: string }) {
   const [progress] = useState(() => loadNewsProgress(playerId));
   useEffect(() => markNewsSeen(playerId), [playerId]);
-  return (
-    <article className="fb-news-letter" aria-label="A letter from Frosty">
-      <p className="fb-eyebrow">From Frosty, always here</p>
-      <h2>A warm hello from Frosty</h2>
-      <FrostyNewsBody progress={progress} />
-    </article>
-  );
+  return <FrostyNewsDialogue progress={progress} />;
 }
 
 /** Warm pop-up on the first open after each new note. */
@@ -150,35 +164,33 @@ export function FrostyGreeting({
     setOpen(false);
   };
   return (
-    <div
-      className="fb-news-popup"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="fb-news-title"
-    >
-      <div className="fb-news-popup__card">
-        <img
-          className="fb-news-popup__frosty"
-          src={portraitFor("welcoming")}
-          alt=""
-        />
-        <h2 id="fb-news-title">Frosty says hello!</h2>
-        <FrostyNewsBody name={playerName} progress={progress} />
-        <div className="fb-news-popup__actions">
-          <button type="button" autoFocus onClick={close}>
-            Thank you, Frosty!
+    <div className="fb-news-stage">
+      <div className="fb-frosty-stage__backdrop" aria-hidden="true" />
+      <FrostyNewsDialogue
+        name={playerName}
+        progress={progress}
+        modal
+        onEscape={close}
+        corner={
+          <button type="button" onClick={close}>
+            Close
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              onOpenLetter();
-            }}
-          >
-            Keep this letter
-          </button>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            <DialogueButton onClick={close}>Thank you, Frosty!</DialogueButton>
+            <DialogueButton
+              primary
+              onClick={() => {
+                close();
+                onOpenLetter();
+              }}
+            >
+              Keep this letter
+            </DialogueButton>
+          </>
+        }
+      />
     </div>
   );
 }
