@@ -977,6 +977,71 @@ test("a level-locked shop item says what level it needs and cannot be bought ear
     });
 });
 
+test("a player can give Snowflakes to the village after a confirmation, and sees the donor board", async ({
+  page,
+}) => {
+  await mockServices(page);
+  let gift: { quantity: number } | null = null;
+  await page.route("**/v1/tree/donors", (route) =>
+    route.fulfill({
+      status: 200,
+      json: response({
+        donors: [
+          { rank: 1, displayNameOrAlias: "Bo", total: 200, isYou: false },
+        ],
+        you: { total: 0, rank: null },
+        villageTotal: 200,
+      }),
+    }),
+  );
+  await page.route("**/v1/tree/contributions", async (route) => {
+    gift = route.request().postDataJSON() as { quantity: number };
+    await route.fulfill({
+      status: 201,
+      json: response({
+        contributionId: "tree_e2e",
+        playerId: "player_e2e",
+        resource: "snowflakes",
+        quantity: gift.quantity,
+        deduplicated: false,
+        treeState: {
+          eligiblePlayers: 1,
+          communityLevel: 1,
+          averageLevel: 1,
+          nextStageAt: 6,
+          totalContributionsCount: 1,
+          currentStage: 1,
+          visualStateId: "seedling",
+          milestones: [],
+          nextMilestone: null,
+        },
+        balances: [{ resource: "snowflakes", quantity: 27 }],
+        unlockedAchievements: [],
+      }),
+    });
+  });
+  await page.goto(`/e2e/harness.html?path=${encodeURIComponent("/tree")}`);
+  await page
+    .getByRole("button", { name: "Visit the tree's offerings" })
+    .click({ timeout: 60_000 });
+  await expect(page.getByText("Top donors")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("1. Bo")).toBeVisible();
+  // 50 is more than the 37 Snowflakes held, so that button is off.
+  await expect(
+    page.getByRole("button", { name: "50", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "10", exact: true }).click();
+  await page.getByRole("button", { name: "Give to the village" }).click();
+  // Nothing is spent until the player confirms.
+  expect(gift).toBeNull();
+  await expect(page.getByText("They will not come back.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, give 10" }).click();
+  await expect(
+    page.getByText("Thank you! You gave 10 Snowflakes"),
+  ).toBeVisible();
+  expect(gift).toMatchObject({ quantity: 10 });
+});
+
 /* ---- The hot chocolate mini-game --------------------------------------- */
 
 async function openCocoa(page: Page) {

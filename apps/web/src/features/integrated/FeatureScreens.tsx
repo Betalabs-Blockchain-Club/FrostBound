@@ -4,6 +4,7 @@ import type {
   PlayerAchievement,
   ResourceBalance,
   TreeContributionRequest,
+  TreeDonors,
   TreeState,
 } from "@frostbound/contracts";
 import type { SessionController } from "../../session/sessionController.js";
@@ -50,6 +51,7 @@ export function TreeScreen({ controller }: { controller: SessionController }) {
     [controller],
   );
   const [treeState, setTreeState] = useState<TreeState | null>(null);
+  const [donors, setDonors] = useState<TreeDonors | null>(null);
   const [balances, setBalances] = useState<ResourceBalance[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -62,10 +64,13 @@ export function TreeScreen({ controller }: { controller: SessionController }) {
     void Promise.all([
       request<TreeState>("/v1/tree/state"),
       activitiesApi.listActivities(),
+      // The board is a nicety: if it fails the gift form still works.
+      request<TreeDonors>("/v1/tree/donors").catch(() => null),
     ])
-      .then(([tree, activityList]) => {
+      .then(([tree, activityList, board]) => {
         if (!active) return;
         setTreeState(tree);
+        setDonors(board);
         setBalances(activityList.balances);
         setError(null);
       })
@@ -106,6 +111,7 @@ export function TreeScreen({ controller }: { controller: SessionController }) {
         loading={loading}
         error={error}
         submitting={submitting}
+        donors={donors}
         onContribute={contribute}
       />
     </section>

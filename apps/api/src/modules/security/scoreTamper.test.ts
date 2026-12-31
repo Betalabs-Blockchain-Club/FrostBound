@@ -4,7 +4,11 @@
  * These drive the real routes as an ordinary player.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PlayerLevel, TreeState } from "@frostbound/contracts";
+import {
+  MAX_TREE_GIFT,
+  type PlayerLevel,
+  type TreeState,
+} from "@frostbound/contracts";
 import { InMemorySessionResolver } from "../../middleware/auth.js";
 import { createInMemoryPlayerRepository } from "../../players/repository.js";
 import { createApiServer } from "../../server.js";
@@ -146,7 +150,16 @@ describe("spending is checked on the server", () => {
     const held = balance("alice");
     const lvl = await level("alice");
     let n = 0;
-    for (const quantity of [-1, 0, 1.5, "5", 1e21, 101, null, NaN])
+    for (const quantity of [
+      -1,
+      0,
+      1.5,
+      "5",
+      1e21,
+      MAX_TREE_GIFT + 1,
+      null,
+      NaN,
+    ])
       expect(
         (await contribute("alice", quantity, `bad_${++n}_key`)).status,
         String(quantity),

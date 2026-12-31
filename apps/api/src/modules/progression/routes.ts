@@ -28,6 +28,16 @@ export async function handleProgressionRoutes(
     return true;
   }
 
+  if (method === "GET" && url.pathname === "/v1/tree/donors") {
+    const player = await requireEligiblePlayer(request, deps.auth);
+    sendSuccess(
+      response,
+      requestId,
+      await deps.progression.getTreeDonors(player.playerId),
+    );
+    return true;
+  }
+
   if (method === "GET" && url.pathname === "/v1/community/level") {
     sendSuccess(response, requestId, await deps.progression.getTreeState());
     return true;

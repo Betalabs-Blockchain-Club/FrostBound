@@ -3,6 +3,25 @@ import type { ISODateTime, PlayerId, ResourceBalance } from "./index.js";
 
 export const TREE_ELIGIBLE_RESOURCES = ["snowflakes"] as const;
 
+/** The most Snowflakes one gift to the village tree may carry. */
+export const MAX_TREE_GIFT = 10_000;
+
+/** One line of the Top Donors board: public name and total only. */
+export interface TreeDonor {
+  rank: number;
+  displayNameOrAlias: string;
+  total: number;
+  isYou: boolean;
+}
+
+export interface TreeDonors {
+  donors: TreeDonor[];
+  /** What the asking player has given in all, and their place (null if none). */
+  you: { total: number; rank: number | null };
+  /** Everything given to the tree by every player. */
+  villageTotal: number;
+}
+
 export type TreeEligibleResource = (typeof TREE_ELIGIBLE_RESOURCES)[number];
 
 export interface TreeMilestone {
@@ -137,11 +156,11 @@ export function validateTreeContributionPayload(
     typeof record.quantity !== "number" ||
     !Number.isInteger(record.quantity) ||
     record.quantity < 1 ||
-    record.quantity > 100
+    record.quantity > MAX_TREE_GIFT
   ) {
     return {
       valid: false,
-      error: "quantity must be an integer between 1 and 100",
+      error: `quantity must be an integer between 1 and ${MAX_TREE_GIFT}`,
     };
   }
 

@@ -204,6 +204,22 @@ export class ResourceLedgerService {
     return totals;
   }
 
+  /** Snowflakes each player has given to the village tree (never refunded). */
+  treeDonations(): Map<PlayerId, number> {
+    const totals = new Map<PlayerId, number>();
+    for (const entry of this.entries) {
+      if (
+        entry.resource !== "snowflakes" ||
+        entry.sourceType !== "tree_spend" ||
+        entry.delta >= 0
+      )
+        continue;
+      const id = entry.playerId as PlayerId;
+      totals.set(id, (totals.get(id) ?? 0) - entry.delta);
+    }
+    return totals;
+  }
+
   async credit(input: LedgerMutationInput): Promise<ResourceLedgerEntry[]> {
     if (this.pool) return this.mutatePersisted("credit", input);
 

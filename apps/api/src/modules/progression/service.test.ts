@@ -111,4 +111,86 @@ describe("ProgressionService — tree, milestones, leaderboard, achievements (FB
       expect(hasPrivateLeaderboardFields(entry)).toBe(false);
     }
   });
+
+  it("ranks the village tree's donors by what they gave, with only public fields", async () => {
+    const activities = new ActivityService(everyActivity);
+    const now = new Date("2026-12-30T10:00:00.000Z");
+    const standing = (playerId: string, displayName: string) => ({
+      playerId: playerId as never,
+      displayName,
+      avatarId: "avatar_01",
+      lifetimeSpent: 0,
+    });
+    const progression = new ProgressionService(
+      activities,
+      undefined,
+      undefined,
+      undefined,
+      async () => [
+        standing("player_a", "Ada"),
+        standing("player_b", "Bo"),
+        standing("player_c", "Cy"),
+      ],
+    );
+    const fund = (playerId: string, quantity: number) =>
+      activities.ledger.credit({
+        playerId: playerId as never,
+        grants: [{ resource: "snowflakes", quantity }],
+        sourceType: "admin_adjustment",
+        sourceId: "fixture",
+        reason: "Test fixture",
+        idempotencyKey: `fund_${playerId}`,
+        timestamp: now.toISOString(),
+      });
+    await Promise.all([fund("player_a", 500), fund("player_b", 500)]);
+    await progression.contributeToTree(
+      "player_a",
+      { resource: "snowflakes", quantity: 120, idempotencyKey: "gift_a1" },
+      now,
+    );
+    await progression.contributeToTree(
+      "player_a",
+      { resource: "snowflakes", quantity: 30, idempotencyKey: "gift_a2" },
+      now,
+    );
+    await progression.contributeToTree(
+      "player_b",
+      { resource: "snowflakes", quantity: 200, idempotencyKey: "gift_b1" },
+      now,
+    );
+
+    const asAda = await progression.getTreeDonors("player_a" as never);
+    expect(
+      asAda.donors.map((d) => [d.rank, d.displayNameOrAlias, d.total]),
+    ).toEqual([
+      [1, "Bo", 200],
+      [2, "Ada", 150],
+    ]);
+    expect(asAda.donors.find((d) => d.isYou)?.displayNameOrAlias).toBe("Ada");
+    expect(asAda.you).toEqual({ total: 150, rank: 2 });
+    expect(asAda.villageTotal).toBe(350);
+    expect(Object.keys(asAda.donors[0]!).sort()).toEqual([
+      "displayNameOrAlias",
+      "isYou",
+      "rank",
+      "total",
+    ]);
+    // Someone who gave nothing has a zero total and no place.
+    const asCy = await progression.getTreeDonors("player_c" as never);
+    expect(asCy.you).toEqual({ total: 0, rank: null });
+    // A refund-free ledger: giving does not credit anything back.
+    expect(activities.ledger.getBalanceOf("player_a", "snowflakes")).toBe(350);
+  });
+
+  it("allows a large gift to the tree but still refuses more than the cap", async () => {
+    const activities = new ActivityService(everyActivity);
+    const progression = new ProgressionService(activities);
+    await expect(
+      progression.contributeToTree("player_a", {
+        resource: "snowflakes",
+        quantity: 10_001,
+        idempotencyKey: "too_big",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
 });

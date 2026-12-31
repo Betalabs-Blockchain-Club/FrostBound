@@ -11,6 +11,7 @@ import {
   type PlayerAchievement,
   type PlayerId,
   type TreeContributionResult,
+  type TreeDonors,
   type TreeMilestone,
   type TreeState,
 } from "@frostbound/contracts";
@@ -371,6 +372,41 @@ export class ProgressionService {
       await this.persistPlayerStats(playerId, stats);
     }
     return result;
+  }
+
+  /** Top donors to the village tree: public name and total, nothing else. */
+  async getTreeDonors(playerId: PlayerId, limit = 10): Promise<TreeDonors> {
+    const gifts = this.activities.ledger.treeDonations();
+    const names = new Map(
+      (await this.standings()).map((row) => [row.playerId, row] as const),
+    );
+    const ranked = [...gifts.entries()]
+      .filter(([id, total]) => total > 0 && names.has(id))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const nameOf = (id: PlayerId): string => {
+      const row = names.get(id);
+      return (
+        row?.displayName ??
+        this.resolvePublicProfile(id)?.displayNameOrAlias ??
+        `Villager ${id.slice(-4)}`
+      );
+    };
+    const place = ranked.findIndex(([id]) => id === playerId);
+    return {
+      donors: ranked
+        .slice(0, Math.min(Math.max(1, limit), 25))
+        .map(([id, total], index) => ({
+          rank: index + 1,
+          displayNameOrAlias: nameOf(id),
+          total,
+          isYou: id === playerId,
+        })),
+      you: {
+        total: gifts.get(playerId) ?? 0,
+        rank: place >= 0 ? place + 1 : null,
+      },
+      villageTotal: ranked.reduce((sum, [, total]) => sum + total, 0),
+    };
   }
 
   async getLeaderboard(

@@ -1,7 +1,10 @@
-import { COMMUNITY_STAGE_RULES } from "@frostbound/contracts";
+import {
+  COMMUNITY_STAGE_RULES,
+  MAX_TREE_GIFT,
+  type TreeDonors,
+} from "@frostbound/contracts";
 import { useState, type FormEvent } from "react";
 import {
-  TREE_ELIGIBLE_RESOURCES,
   type ResourceBalance,
   type TreeContributionRequest,
   type TreeEligibleResource,
@@ -14,12 +17,10 @@ export interface TreePanelProps {
   loading?: boolean;
   error?: string | null;
   submitting?: boolean;
+  /** Top donors to the tree; null while loading or if it could not load. */
+  donors?: TreeDonors | null;
   onContribute?: (request: TreeContributionRequest) => Promise<void> | void;
 }
-
-const RESOURCE_LABELS: Record<TreeEligibleResource, string> = {
-  snowflakes: "Snowflakes",
-};
 
 export function TreePanel({
   treeState,
@@ -27,9 +28,11 @@ export function TreePanel({
   loading = false,
   error = null,
   submitting = false,
+  donors = null,
   onContribute,
 }: TreePanelProps) {
-  const [resource, setResource] = useState<TreeEligibleResource>("snowflakes");
+  const [confirming, setConfirming] = useState(false);
+  const resource: TreeEligibleResource = "snowflakes";
   const [quantity, setQuantity] = useState<number>(1);
   const [localMessage, setLocalMessage] = useState<string | null>(null);
 
@@ -71,13 +74,24 @@ export function TreePanel({
   const availableQty =
     balances.find((item) => item.resource === resource)?.quantity ?? 0;
 
-  async function handleSubmit(event: FormEvent) {
+  const gift = Math.min(Math.max(1, quantity), MAX_TREE_GIFT);
+  const canGive = !submitting && availableQty >= gift && !!onContribute;
+
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!onContribute) return;
+    if (canGive) setConfirming(true);
+  }
+
+  async function give() {
+    if (!onContribute || !canGive) return;
     setLocalMessage(null);
+    setConfirming(false);
     const idempotencyKey = `tree_${resource}_${Date.now()}`;
-    await onContribute({ resource, quantity, idempotencyKey });
-    setLocalMessage("Offering submitted for server verification.");
+    await onContribute({ resource, quantity: gift, idempotencyKey });
+    setQuantity(1);
+    setLocalMessage(
+      `Thank you! You gave ${gift.toLocaleString()} Snowflakes to the village.`,
+    );
   }
 
   return (
@@ -158,55 +172,140 @@ export function TreePanel({
         ))}
       </ol>
 
-      <form className="fb-form" onSubmit={(e) => void handleSubmit(e)}>
-        <label htmlFor="tree-resource-select">
-          Free resource to offer
-          <select
-            id="tree-resource-select"
-            value={resource}
-            onChange={(e) =>
-              setResource(e.target.value as TreeEligibleResource)
-            }
+      <form
+        className="fb-form fb-dump"
+        aria-label="Give Snowflakes to the village"
+        onSubmit={handleSubmit}
+      >
+        <h3>Give Snowflakes to the village</h3>
+        <p className="note">
+          You have{" "}
+          <strong className="fb-tabular">
+            {availableQty.toLocaleString()}
+          </strong>{" "}
+          Snowflakes. Whatever you give is spent for good and counts toward the
+          village stage and your level.
+        </p>
+        <div className="fb-dump__quick" role="group" aria-label="Quick amounts">
+          {[10, 50, 100].map((amount) => (
+            <button
+              key={amount}
+              type="button"
+              className="fb-btn-secondary"
+              disabled={availableQty < amount}
+              onClick={() => {
+                setConfirming(false);
+                setQuantity(amount);
+              }}
+            >
+              {amount}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="fb-btn-secondary"
+            disabled={availableQty < 1}
+            onClick={() => {
+              setConfirming(false);
+              setQuantity(Math.min(availableQty, MAX_TREE_GIFT));
+            }}
           >
-            {TREE_ELIGIBLE_RESOURCES.map((res) => {
-              const qty =
-                balances.find((item) => item.resource === res)?.quantity ?? 0;
-              return (
-                <option key={res} value={res}>
-                  {RESOURCE_LABELS[res]} ({qty} available)
-                </option>
-              );
-            })}
-          </select>
-        </label>
+            All
+          </button>
+        </div>
 
         <label htmlFor="tree-quantity-input">
-          Quantity
+          Amount
           <input
             id="tree-quantity-input"
             type="number"
+            inputMode="numeric"
             min={1}
-            max={Math.max(1, availableQty)}
+            max={Math.min(Math.max(1, availableQty), MAX_TREE_GIFT)}
             value={quantity}
-            onChange={(e) =>
-              setQuantity(Math.max(1, Number(e.target.value) || 1))
-            }
+            onChange={(e) => {
+              setConfirming(false);
+              setQuantity(Math.max(1, Math.floor(Number(e.target.value)) || 1));
+            }}
           />
         </label>
+        {availableQty < gift ? (
+          <p className="fb-error" role="alert">
+            You only have {availableQty.toLocaleString()} Snowflakes.
+          </p>
+        ) : null}
 
-        <button
-          type="submit"
-          className="fb-btn-primary"
-          disabled={submitting || availableQty < quantity || !onContribute}
-        >
-          {submitting ? "Contributing..." : "Contribute to Tree"}
-        </button>
+        {confirming ? (
+          <div
+            className="fb-dump__confirm"
+            role="alertdialog"
+            aria-label="Confirm gift"
+          >
+            <p>
+              Give <strong>{gift.toLocaleString()}</strong> Snowflakes to the
+              village? They will not come back.
+            </p>
+            <button
+              type="button"
+              className="fb-btn-primary"
+              disabled={!canGive}
+              onClick={() => void give()}
+            >
+              {submitting ? "Giving..." : `Yes, give ${gift.toLocaleString()}`}
+            </button>
+            <button
+              type="button"
+              className="fb-btn-secondary"
+              onClick={() => setConfirming(false)}
+            >
+              Keep them
+            </button>
+          </div>
+        ) : (
+          <button type="submit" className="fb-btn-primary" disabled={!canGive}>
+            Give to the village
+          </button>
+        )}
       </form>
 
-      <p className="note">
-        The stage follows the players' levels. Offerings are gifts to the tree
-        and do not raise a level.
-      </p>
+      {donors ? (
+        <div className="fb-dump__board">
+          <h3>Top donors</h3>
+          {donors.donors.length === 0 ? (
+            <p className="note">Nobody has given yet. Be the first!</p>
+          ) : (
+            <ol>
+              {donors.donors.map((donor) => (
+                <li
+                  key={donor.rank}
+                  className={donor.isYou ? "fb-dump__you" : undefined}
+                >
+                  <span>
+                    {donor.rank}. {donor.displayNameOrAlias}
+                    {donor.isYou ? " (you)" : ""}
+                  </span>
+                  <span className="fb-tabular">
+                    {donor.total.toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="note">
+            You have given{" "}
+            <strong className="fb-tabular">
+              {donors.you.total.toLocaleString()}
+            </strong>
+            {donors.you.rank ? ` (place ${donors.you.rank})` : ""}. The village
+            has received{" "}
+            <strong className="fb-tabular">
+              {donors.villageTotal.toLocaleString()}
+            </strong>{" "}
+            in all.
+          </p>
+        </div>
+      ) : null}
+
       {localMessage ? <p className="note">{localMessage}</p> : null}
     </section>
   );
